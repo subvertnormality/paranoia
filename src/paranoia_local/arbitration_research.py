@@ -211,8 +211,11 @@ def parse_discovery(text: str, *, forbidden: Iterable[str] = ()) -> tuple[Discov
             ))
         except ValueError as exc:  # SourceError, and urlparse's bare ValueError
             # Echoed into the UTF-8-strict retry prompt, and urlparse can quote a
-            # raw lone surrogate from the reply: escape non-ASCII.
-            detail = str(exc).encode("ascii", "backslashreplace").decode("ascii")
+            # raw lone surrogate or control character from the reply: escape
+            # everything non-printable-ASCII and bound the length.
+            detail = ascii(str(exc))[1:-1]
+            if len(detail) > 200:
+                detail = detail[:200] + "..."
             raise ResearchError(f"claim {index} candidate is invalid: {detail}") from exc
         quote = item.get("quote")
         if "quote" in item:

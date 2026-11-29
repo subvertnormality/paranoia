@@ -345,3 +345,13 @@ def test_candidate_error_diagnostic_is_utf8_safe():
     message = str(excinfo.value)
     assert message.startswith("claim 0 candidate is invalid: netloc ")
     message.encode("utf-8")
+
+
+def test_candidate_error_diagnostic_escapes_controls_and_is_bounded():
+    # Codex round 6: control characters must not reach the prompt or report.
+    with pytest.raises(ar.ResearchError) as excinfo:
+        ar.parse_discovery(_one({"url": "https://a\x1b[2J℀" + "b" * 3000 + "/x"}))
+    message = str(excinfo.value)
+    assert message.startswith("claim 0 candidate is invalid: netloc ")
+    assert message.isprintable()
+    assert len(message) < 400
