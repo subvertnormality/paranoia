@@ -335,3 +335,13 @@ def test_deeply_nested_reply_is_a_research_error(depth_offset):
     text = ar.DISCOVERY_MARKER + '\n{"claims":[{"kind":"behavior","proposition":"x","candidate":' + nested + "}]}"
     with pytest.raises(ar.ResearchError):
         ar.parse_discovery(text)
+
+
+def test_candidate_error_diagnostic_is_utf8_safe():
+    # Codex rounds 4-5: urlparse's NFKC netloc error echoes the raw netloc, and
+    # the error is echoed into the UTF-8-strict retry prompt.
+    with pytest.raises(ar.ResearchError) as excinfo:
+        ar.parse_discovery(_one({"url": "https://a\ud800℀b/x"}))
+    message = str(excinfo.value)
+    assert message.startswith("claim 0 candidate is invalid: netloc ")
+    message.encode("utf-8")

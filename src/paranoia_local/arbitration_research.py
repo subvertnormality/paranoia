@@ -210,7 +210,10 @@ def parse_discovery(text: str, *, forbidden: Iterable[str] = ()) -> tuple[Discov
                 relation=_one_line(raw_source["relation"], "relation", 40),
             ))
         except ValueError as exc:  # SourceError, and urlparse's bare ValueError
-            raise ResearchError(f"claim {index} candidate is invalid: {exc}") from exc
+            # Echoed into the UTF-8-strict retry prompt, and urlparse can quote a
+            # raw lone surrogate from the reply: escape non-ASCII.
+            detail = str(exc).encode("ascii", "backslashreplace").decode("ascii")
+            raise ResearchError(f"claim {index} candidate is invalid: {detail}") from exc
         quote = item.get("quote")
         if "quote" in item:
             _check_quote(quote, index)
