@@ -88,6 +88,14 @@ def _no_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
 
 
 def _json_after(text: str, marker: str) -> object:
+    try:
+        return _decode_after(text, marker)
+    except RecursionError as exc:
+        # Keep pathological nesting on the ResearchError retry/audit path.
+        raise ResearchError(f"JSON after {marker} is nested too deeply") from exc
+
+
+def _decode_after(text: str, marker: str) -> object:
     if text.count(marker) != 1:
         raise ResearchError(f"expected exactly one {marker!r} marker")
     # Engines intermittently wrap the object in a markdown fence despite the

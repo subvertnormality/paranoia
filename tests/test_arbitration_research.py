@@ -324,3 +324,14 @@ def test_invalid_candidate_quote_names_its_field():
     # Codex round 2: the retry must say which quote placement is wrong.
     with pytest.raises(ar.ResearchError, match=r"^claim 0 candidate\.quote must be nonempty"):
         ar.parse_discovery(_one({"quote": " "}, {"quote": "retries twice"}))
+
+
+@pytest.mark.parametrize("depth_offset", [-60, -20, 0, 200])
+def test_deeply_nested_reply_is_a_research_error(depth_offset):
+    # Codex round 3: decoder depth failures must stay on the retry path.
+    import sys
+    depth = sys.getrecursionlimit() + depth_offset
+    nested = '{"a":' * depth + "1" + "}" * depth
+    text = ar.DISCOVERY_MARKER + '\n{"claims":[{"kind":"behavior","proposition":"x","candidate":' + nested + "}]}"
+    with pytest.raises(ar.ResearchError):
+        ar.parse_discovery(text)
