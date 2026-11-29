@@ -109,6 +109,21 @@ def _json_after(text: str, marker: str) -> object:
     return value
 
 
+def _key_diff(actual: Iterable[str], allowed: set[str], required: set[str]) -> str:
+    keys = set(actual)
+    parts = []
+    if keys - allowed:
+        parts.append(f"unexpected {sorted(keys - allowed)}")
+    if required - keys:
+        parts.append(f"missing {sorted(required - keys)}")
+    return f" ({'; '.join(parts)}; got {sorted(keys)})" if parts else ""
+
+
+def _check_quote(quote: object, index: int) -> None:
+    if not isinstance(quote, str) or not quote.strip() or len(quote) > 1200:
+        raise ResearchError(f"claim {index} quote must be nonempty text through 1200 characters")
+
+
 def parse_discovery(text: str, *, forbidden: Iterable[str] = ()) -> tuple[DiscoveryClaim, ...]:
     value = _json_after(text, DISCOVERY_MARKER)
     if not isinstance(value, dict) or set(value) != {"claims"}:
@@ -121,8 +136,13 @@ def parse_discovery(text: str, *, forbidden: Iterable[str] = ()) -> tuple[Discov
     seen: set[str] = set()
     for index, item in enumerate(raw_claims):
         required = {"kind", "proposition", "candidate"}
-        if not isinstance(item, dict) or set(item) not in (required, required | {"quote"}):
+        if not isinstance(item, dict):
             raise ResearchError(f"claim {index} has invalid fields")
+        if set(item) not in (required, required | {"quote"}):
+            raise ResearchError(
+                f"claim {index} has invalid fields"
+                + _key_diff(item, required | {"quote"}, required)
+            )
         kind = item["kind"]
         if kind not in CLAIM_KINDS:
             raise ResearchError(f"claim {index} kind must be one of {sorted(CLAIM_KINDS)}")
@@ -135,8 +155,18 @@ def parse_discovery(text: str, *, forbidden: Iterable[str] = ()) -> tuple[Discov
             raise ResearchError(f"claim {index} leaks a reserved option token")
         raw_source = item["candidate"]
         required = {"url", "title", "publisher", "source_kind", "authority_basis", "relation"}
-        if not isinstance(raw_source, dict) or set(raw_source) != required:
+        if not isinstance(raw_source, dict):
             raise ResearchError(f"claim {index} candidate fields are invalid")
+        # Issues #152/#153: claude-opus-5 consistently nests the claim's quote
+        # locator inside `candidate` (every failing 2026-11-29 audit). The quote
+        # is untrusted locator data either way, so hoist exactly that one key;
+        # any other unknown or missing key still fails closed, and names itself
+        # so the one validation retry can correct it.
+        if set(raw_source) not in (required, required | {"quote"}):
+            raise ResearchError(
+                f"claim {index} candidate fields are invalid"
+                + _key_diff(raw_source, required | {"quote"}, required)
+            )
         candidate = sources.normalize_candidate(sources.CandidateSource(
             url=_one_line(raw_source["url"], "url", 2048),
             title=_one_line(raw_source["title"], "title", 400),
@@ -146,8 +176,14 @@ def parse_discovery(text: str, *, forbidden: Iterable[str] = ()) -> tuple[Discov
             relation=_one_line(raw_source["relation"], "relation", 40),
         ))
         quote = item.get("quote")
-        if "quote" in item and (not isinstance(quote, str) or not quote.strip() or len(quote) > 1200):
-            raise ResearchError(f"claim {index} quote must be nonempty text through 1200 characters")
+        if "quote" in item:
+            _check_quote(quote, index)
+        if "quote" in raw_source:
+            nested = raw_source["quote"]
+            _check_quote(nested, index)
+            if "quote" in item and nested != quote:
+                raise ResearchError(f"claim {index} has conflicting quote and candidate.quote")
+            quote = nested
         claims.append(DiscoveryClaim(kind, proposition, candidate, quote))
     return tuple(claims)
 

@@ -222,3 +222,68 @@ def test_binding_does_not_guess_at_internal_or_multi_character_json_repairs(brok
     captures = [captured(claims[0])]
     with pytest.raises(ar.ResearchError, match="invalid JSON"):
         ar.parse_binding(f"{ar.BINDING_MARKER}\n{broken}", claims, captures)
+
+
+# Issues #152/#153: Claude (claude-opus-5) nests the quote locator inside
+# `candidate`. Captured verbatim from audit 20261129T173230-arbitrate-42ecd5b0
+# (the discovery-validation-retry reply), which failed the whole decision.
+CAPTURED_CANDIDATE_QUOTE = (
+    __import__("pathlib").Path(__file__).parent
+    / "fixtures" / "claude_discovery_candidate_quote_20261129T173230.txt"
+)
+
+
+def test_captured_claude_reply_with_candidate_quote_parses_and_hoists_quote():
+    text = CAPTURED_CANDIDATE_QUOTE.read_text()
+    raw = json.loads(text.split(ar.DISCOVERY_MARKER, 1)[1])["claims"]
+    claims = ar.parse_discovery(text)
+    assert len(claims) == len(raw)
+    assert claims[8].quote == "0001362310-09-002974"
+    assert claims[10].quote == raw[10]["candidate"]["quote"]
+    for item, claim in zip(raw, claims):
+        if "quote" not in item and "quote" not in item["candidate"]:
+            assert claim.quote is None
+
+
+def _one(candidate_extra=None, claim_extra=None):
+    value = json.loads(discovery().split("\n", 1)[1])
+    value["claims"][0]["candidate"].update(candidate_extra or {})
+    value["claims"][0].update(claim_extra or {})
+    return ar.DISCOVERY_MARKER + "\n" + json.dumps(value)
+
+
+def test_candidate_quote_equal_to_claim_quote_is_accepted():
+    claims = ar.parse_discovery(_one({"quote": "retries twice"}, {"quote": "retries twice"}))
+    assert claims[0].quote == "retries twice"
+
+
+def test_conflicting_candidate_and_claim_quote_is_rejected():
+    with pytest.raises(ar.ResearchError, match="conflicting quote"):
+        ar.parse_discovery(_one({"quote": "retries twice"}, {"quote": "retries thrice"}))
+
+
+def test_invalid_candidate_quote_is_rejected():
+    with pytest.raises(ar.ResearchError, match="quote must be nonempty"):
+        ar.parse_discovery(_one({"quote": ""}))
+
+
+def test_unknown_candidate_key_is_rejected_and_named():
+    with pytest.raises(ar.ResearchError) as excinfo:
+        ar.parse_discovery(_one({"snippet": "x"}))
+    message = str(excinfo.value)
+    assert message.startswith("claim 0 candidate fields are invalid")
+    assert "unexpected ['snippet']" in message
+
+
+def test_missing_candidate_key_is_rejected_and_named():
+    value = json.loads(discovery().split("\n", 1)[1])
+    del value["claims"][0]["candidate"]["publisher"]
+    with pytest.raises(ar.ResearchError) as excinfo:
+        ar.parse_discovery(ar.DISCOVERY_MARKER + "\n" + json.dumps(value))
+    assert "missing ['publisher']" in str(excinfo.value)
+
+
+def test_unknown_claim_key_is_rejected_and_named():
+    with pytest.raises(ar.ResearchError) as excinfo:
+        ar.parse_discovery(_one(claim_extra={"notes": "x"}))
+    assert "unexpected ['notes']" in str(excinfo.value)
