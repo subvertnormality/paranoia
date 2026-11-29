@@ -78,6 +78,15 @@ def _one_line(value: object, field: str, limit: int) -> str:
     return text
 
 
+def _no_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    out: dict[str, object] = {}
+    for key, value in pairs:
+        if key in out:
+            raise ResearchError(f"duplicate JSON key {_short_key(key)!r}")
+        out[key] = value
+    return out
+
+
 def _json_after(text: str, marker: str) -> object:
     if text.count(marker) != 1:
         raise ResearchError(f"expected exactly one {marker!r} marker")
@@ -87,7 +96,7 @@ def _json_after(text: str, marker: str) -> object:
     # deciders never voted and the run was lost to formatting. Same tolerance,
     # same helper, as the settlement and lane parsers.
     tail = _unfence(text.split(marker, 1)[1].strip())
-    decoder = json.JSONDecoder()
+    decoder = json.JSONDecoder(object_pairs_hook=_no_duplicate_keys)
     try:
         value, end = decoder.raw_decode(tail)
     except json.JSONDecodeError as exc:
@@ -109,14 +118,30 @@ def _json_after(text: str, marker: str) -> object:
     return value
 
 
+MAX_DIAGNOSTIC_KEYS = 8
+MAX_DIAGNOSTIC_KEY_CHARS = 40
+
+
+def _short_key(key: str) -> str:
+    return key if len(key) <= MAX_DIAGNOSTIC_KEY_CHARS else key[:MAX_DIAGNOSTIC_KEY_CHARS] + "..."
+
+
+def _key_list(keys: Iterable[str]) -> str:
+    ordered = sorted(keys)
+    shown = [_short_key(key) for key in ordered[:MAX_DIAGNOSTIC_KEYS]]
+    more = len(ordered) - len(shown)
+    return repr(shown) + (f" +{more} more" if more else "")
+
+
 def _key_diff(actual: Iterable[str], allowed: set[str], required: set[str]) -> str:
+    """Name the offending keys, bounded: the text is echoed into the retry prompt."""
     keys = set(actual)
     parts = []
     if keys - allowed:
-        parts.append(f"unexpected {sorted(keys - allowed)}")
+        parts.append(f"unexpected {_key_list(keys - allowed)}")
     if required - keys:
-        parts.append(f"missing {sorted(required - keys)}")
-    return f" ({'; '.join(parts)}; got {sorted(keys)})" if parts else ""
+        parts.append(f"missing {_key_list(required - keys)}")
+    return f" ({'; '.join(parts)})" if parts else ""
 
 
 def _check_quote(quote: object, index: int) -> None:
@@ -167,14 +192,17 @@ def parse_discovery(text: str, *, forbidden: Iterable[str] = ()) -> tuple[Discov
                 f"claim {index} candidate fields are invalid"
                 + _key_diff(raw_source, required | {"quote"}, required)
             )
-        candidate = sources.normalize_candidate(sources.CandidateSource(
-            url=_one_line(raw_source["url"], "url", 2048),
-            title=_one_line(raw_source["title"], "title", 400),
-            publisher=_one_line(raw_source["publisher"], "publisher", 200),
-            source_kind=_one_line(raw_source["source_kind"], "source_kind", 30),
-            authority_basis=_one_line(raw_source["authority_basis"], "authority_basis", 600),
-            relation=_one_line(raw_source["relation"], "relation", 40),
-        ))
+        try:
+            candidate = sources.normalize_candidate(sources.CandidateSource(
+                url=_one_line(raw_source["url"], "url", 2048),
+                title=_one_line(raw_source["title"], "title", 400),
+                publisher=_one_line(raw_source["publisher"], "publisher", 200),
+                source_kind=_one_line(raw_source["source_kind"], "source_kind", 30),
+                authority_basis=_one_line(raw_source["authority_basis"], "authority_basis", 600),
+                relation=_one_line(raw_source["relation"], "relation", 40),
+            ))
+        except sources.SourceError as exc:
+            raise ResearchError(f"claim {index} candidate is invalid: {exc}") from exc
         quote = item.get("quote")
         if "quote" in item:
             _check_quote(quote, index)

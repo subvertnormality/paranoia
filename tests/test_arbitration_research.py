@@ -234,7 +234,7 @@ CAPTURED_CANDIDATE_QUOTE = (
 
 
 def test_captured_claude_reply_with_candidate_quote_parses_and_hoists_quote():
-    text = CAPTURED_CANDIDATE_QUOTE.read_text()
+    text = CAPTURED_CANDIDATE_QUOTE.read_text(encoding="utf-8")
     raw = json.loads(text.split(ar.DISCOVERY_MARKER, 1)[1])["claims"]
     claims = ar.parse_discovery(text)
     assert len(claims) == len(raw)
@@ -287,3 +287,28 @@ def test_unknown_claim_key_is_rejected_and_named():
     with pytest.raises(ar.ResearchError) as excinfo:
         ar.parse_discovery(_one(claim_extra={"notes": "x"}))
     assert "unexpected ['notes']" in str(excinfo.value)
+
+
+def test_candidate_normalization_failure_is_a_claim_indexed_research_error():
+    # Codex round 1: SourceError escaped the ResearchError-only retry path.
+    with pytest.raises(ar.ResearchError, match=r"^claim 0 candidate is invalid: "):
+        ar.parse_discovery(_one({"quote": "retries twice", "source_kind": "official"}))
+
+
+def test_duplicate_json_keys_are_rejected():
+    # Codex round 1: a repeated `quote` would silently keep the last value.
+    text = _one({"quote": "retries twice"}).replace(
+        '"quote": "retries twice"', '"quote": "retries thrice", "quote": "retries twice"')
+    with pytest.raises(ar.ResearchError, match=r"duplicate JSON key 'quote'"):
+        ar.parse_discovery(text)
+
+
+def test_rejected_key_diagnostics_are_bounded():
+    # Codex round 1: rejected key names flow into the retry prompt; bound them.
+    extra = {("k%02d" % i) + "x" * 5000: "v" for i in range(20)}
+    with pytest.raises(ar.ResearchError) as excinfo:
+        ar.parse_discovery(_one(extra))
+    message = str(excinfo.value)
+    assert message.startswith("claim 0 candidate fields are invalid (unexpected [")
+    assert len(message) < 1200
+    assert "more" in message
