@@ -78,7 +78,24 @@ def _one_line(value: object, field: str, limit: int) -> str:
     return text
 
 
+def _no_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    out: dict[str, object] = {}
+    for key, value in pairs:
+        if key in out:
+            raise ResearchError(f"duplicate JSON key {_short_key(key)!r}")
+        out[key] = value
+    return out
+
+
 def _json_after(text: str, marker: str) -> object:
+    try:
+        return _decode_after(text, marker)
+    except RecursionError as exc:
+        # Keep pathological nesting on the ResearchError retry/audit path.
+        raise ResearchError(f"JSON after {marker} is nested too deeply") from exc
+
+
+def _decode_after(text: str, marker: str) -> object:
     if text.count(marker) != 1:
         raise ResearchError(f"expected exactly one {marker!r} marker")
     # Engines intermittently wrap the object in a markdown fence despite the
@@ -87,7 +104,7 @@ def _json_after(text: str, marker: str) -> object:
     # deciders never voted and the run was lost to formatting. Same tolerance,
     # same helper, as the settlement and lane parsers.
     tail = _unfence(text.split(marker, 1)[1].strip())
-    decoder = json.JSONDecoder()
+    decoder = json.JSONDecoder(object_pairs_hook=_no_duplicate_keys)
     try:
         value, end = decoder.raw_decode(tail)
     except json.JSONDecodeError as exc:
@@ -109,6 +126,37 @@ def _json_after(text: str, marker: str) -> object:
     return value
 
 
+MAX_DIAGNOSTIC_KEYS = 8
+MAX_DIAGNOSTIC_KEY_CHARS = 40
+
+
+def _short_key(key: str) -> str:
+    return key if len(key) <= MAX_DIAGNOSTIC_KEY_CHARS else key[:MAX_DIAGNOSTIC_KEY_CHARS] + "..."
+
+
+def _key_list(keys: Iterable[str]) -> str:
+    ordered = sorted(keys)
+    shown = [_short_key(key) for key in ordered[:MAX_DIAGNOSTIC_KEYS]]
+    more = len(ordered) - len(shown)
+    return repr(shown) + (f" +{more} more" if more else "")
+
+
+def _key_diff(actual: Iterable[str], allowed: set[str], required: set[str]) -> str:
+    """Name the offending keys, bounded: the text is echoed into the retry prompt."""
+    keys = set(actual)
+    parts = []
+    if keys - allowed:
+        parts.append(f"unexpected {_key_list(keys - allowed)}")
+    if required - keys:
+        parts.append(f"missing {_key_list(required - keys)}")
+    return f" ({'; '.join(parts)})" if parts else ""
+
+
+def _check_quote(quote: object, index: int, field: str = "quote") -> None:
+    if not isinstance(quote, str) or not quote.strip() or len(quote) > 1200:
+        raise ResearchError(f"claim {index} {field} must be nonempty text through 1200 characters")
+
+
 def parse_discovery(text: str, *, forbidden: Iterable[str] = ()) -> tuple[DiscoveryClaim, ...]:
     value = _json_after(text, DISCOVERY_MARKER)
     if not isinstance(value, dict) or set(value) != {"claims"}:
@@ -121,8 +169,13 @@ def parse_discovery(text: str, *, forbidden: Iterable[str] = ()) -> tuple[Discov
     seen: set[str] = set()
     for index, item in enumerate(raw_claims):
         required = {"kind", "proposition", "candidate"}
-        if not isinstance(item, dict) or set(item) not in (required, required | {"quote"}):
+        if not isinstance(item, dict):
             raise ResearchError(f"claim {index} has invalid fields")
+        if set(item) not in (required, required | {"quote"}):
+            raise ResearchError(
+                f"claim {index} has invalid fields"
+                + _key_diff(item, required | {"quote"}, required)
+            )
         kind = item["kind"]
         if kind not in CLAIM_KINDS:
             raise ResearchError(f"claim {index} kind must be one of {sorted(CLAIM_KINDS)}")
@@ -135,19 +188,44 @@ def parse_discovery(text: str, *, forbidden: Iterable[str] = ()) -> tuple[Discov
             raise ResearchError(f"claim {index} leaks a reserved option token")
         raw_source = item["candidate"]
         required = {"url", "title", "publisher", "source_kind", "authority_basis", "relation"}
-        if not isinstance(raw_source, dict) or set(raw_source) != required:
+        if not isinstance(raw_source, dict):
             raise ResearchError(f"claim {index} candidate fields are invalid")
-        candidate = sources.normalize_candidate(sources.CandidateSource(
-            url=_one_line(raw_source["url"], "url", 2048),
-            title=_one_line(raw_source["title"], "title", 400),
-            publisher=_one_line(raw_source["publisher"], "publisher", 200),
-            source_kind=_one_line(raw_source["source_kind"], "source_kind", 30),
-            authority_basis=_one_line(raw_source["authority_basis"], "authority_basis", 600),
-            relation=_one_line(raw_source["relation"], "relation", 40),
-        ))
+        # Issues #152/#153: claude-opus-5 consistently nests the claim's quote
+        # locator inside `candidate` (every failing 2026-11-29 audit). The quote
+        # is untrusted locator data either way, so hoist exactly that one key;
+        # any other unknown or missing key still fails closed, and names itself
+        # so the one validation retry can correct it.
+        if set(raw_source) not in (required, required | {"quote"}):
+            raise ResearchError(
+                f"claim {index} candidate fields are invalid"
+                + _key_diff(raw_source, required | {"quote"}, required)
+            )
+        try:
+            candidate = sources.normalize_candidate(sources.CandidateSource(
+                url=_one_line(raw_source["url"], "url", 2048),
+                title=_one_line(raw_source["title"], "title", 400),
+                publisher=_one_line(raw_source["publisher"], "publisher", 200),
+                source_kind=_one_line(raw_source["source_kind"], "source_kind", 30),
+                authority_basis=_one_line(raw_source["authority_basis"], "authority_basis", 600),
+                relation=_one_line(raw_source["relation"], "relation", 40),
+            ))
+        except ValueError as exc:  # SourceError, and urlparse's bare ValueError
+            # Echoed into the UTF-8-strict retry prompt, and urlparse can quote a
+            # raw lone surrogate or control character from the reply: escape
+            # everything non-printable-ASCII and bound the length.
+            detail = ascii(str(exc))[1:-1]
+            if len(detail) > 200:
+                detail = detail[:200] + "..."
+            raise ResearchError(f"claim {index} candidate is invalid: {detail}") from exc
         quote = item.get("quote")
-        if "quote" in item and (not isinstance(quote, str) or not quote.strip() or len(quote) > 1200):
-            raise ResearchError(f"claim {index} quote must be nonempty text through 1200 characters")
+        if "quote" in item:
+            _check_quote(quote, index)
+        if "quote" in raw_source:
+            nested = raw_source["quote"]
+            _check_quote(nested, index, "candidate.quote")
+            if "quote" in item and nested != quote:
+                raise ResearchError(f"claim {index} has conflicting quote and candidate.quote")
+            quote = nested
         claims.append(DiscoveryClaim(kind, proposition, candidate, quote))
     return tuple(claims)
 

@@ -222,3 +222,136 @@ def test_binding_does_not_guess_at_internal_or_multi_character_json_repairs(brok
     captures = [captured(claims[0])]
     with pytest.raises(ar.ResearchError, match="invalid JSON"):
         ar.parse_binding(f"{ar.BINDING_MARKER}\n{broken}", claims, captures)
+
+
+# Issues #152/#153: Claude (claude-opus-5) nests the quote locator inside
+# `candidate`. Captured verbatim from audit 20261129T173230-arbitrate-42ecd5b0
+# (the discovery-validation-retry reply), which failed the whole decision.
+CAPTURED_CANDIDATE_QUOTE = (
+    __import__("pathlib").Path(__file__).parent
+    / "fixtures" / "claude_discovery_candidate_quote_20261129T173230.txt"
+)
+
+
+def test_captured_claude_reply_with_candidate_quote_parses_and_hoists_quote():
+    text = CAPTURED_CANDIDATE_QUOTE.read_text(encoding="utf-8")
+    raw = json.loads(text.split(ar.DISCOVERY_MARKER, 1)[1])["claims"]
+    claims = ar.parse_discovery(text)
+    assert len(claims) == len(raw)
+    assert claims[8].quote == "0001362310-09-002974"
+    assert claims[10].quote == raw[10]["candidate"]["quote"]
+    for item, claim in zip(raw, claims):
+        if "quote" not in item and "quote" not in item["candidate"]:
+            assert claim.quote is None
+
+
+def _one(candidate_extra=None, claim_extra=None):
+    value = json.loads(discovery().split("\n", 1)[1])
+    value["claims"][0]["candidate"].update(candidate_extra or {})
+    value["claims"][0].update(claim_extra or {})
+    return ar.DISCOVERY_MARKER + "\n" + json.dumps(value)
+
+
+def test_candidate_quote_equal_to_claim_quote_is_accepted():
+    claims = ar.parse_discovery(_one({"quote": "retries twice"}, {"quote": "retries twice"}))
+    assert claims[0].quote == "retries twice"
+
+
+def test_conflicting_candidate_and_claim_quote_is_rejected():
+    with pytest.raises(ar.ResearchError, match="conflicting quote"):
+        ar.parse_discovery(_one({"quote": "retries twice"}, {"quote": "retries thrice"}))
+
+
+def test_invalid_candidate_quote_is_rejected():
+    with pytest.raises(ar.ResearchError, match="quote must be nonempty"):
+        ar.parse_discovery(_one({"quote": ""}))
+
+
+def test_unknown_candidate_key_is_rejected_and_named():
+    with pytest.raises(ar.ResearchError) as excinfo:
+        ar.parse_discovery(_one({"snippet": "x"}))
+    message = str(excinfo.value)
+    assert message.startswith("claim 0 candidate fields are invalid")
+    assert "unexpected ['snippet']" in message
+
+
+def test_missing_candidate_key_is_rejected_and_named():
+    value = json.loads(discovery().split("\n", 1)[1])
+    del value["claims"][0]["candidate"]["publisher"]
+    with pytest.raises(ar.ResearchError) as excinfo:
+        ar.parse_discovery(ar.DISCOVERY_MARKER + "\n" + json.dumps(value))
+    assert "missing ['publisher']" in str(excinfo.value)
+
+
+def test_unknown_claim_key_is_rejected_and_named():
+    with pytest.raises(ar.ResearchError) as excinfo:
+        ar.parse_discovery(_one(claim_extra={"notes": "x"}))
+    assert "unexpected ['notes']" in str(excinfo.value)
+
+
+def test_candidate_normalization_failure_is_a_claim_indexed_research_error():
+    # Codex round 1: SourceError escaped the ResearchError-only retry path.
+    with pytest.raises(ar.ResearchError, match=r"^claim 0 candidate is invalid: "):
+        ar.parse_discovery(_one({"quote": "retries twice", "source_kind": "official"}))
+
+
+def test_duplicate_json_keys_are_rejected():
+    # Codex round 1: a repeated `quote` would silently keep the last value.
+    text = _one({"quote": "retries twice"}).replace(
+        '"quote": "retries twice"', '"quote": "retries thrice", "quote": "retries twice"')
+    with pytest.raises(ar.ResearchError, match=r"duplicate JSON key 'quote'"):
+        ar.parse_discovery(text)
+
+
+def test_rejected_key_diagnostics_are_bounded():
+    # Codex round 1: rejected key names flow into the retry prompt; bound them.
+    extra = {("k%02d" % i) + "x" * 5000: "v" for i in range(20)}
+    with pytest.raises(ar.ResearchError) as excinfo:
+        ar.parse_discovery(_one(extra))
+    message = str(excinfo.value)
+    assert message.startswith("claim 0 candidate fields are invalid (unexpected [")
+    assert len(message) < 1200
+    assert "more" in message
+
+
+def test_malformed_candidate_url_is_a_claim_indexed_research_error():
+    # Codex round 2: urlparse raises a plain ValueError on an unmatched bracket.
+    with pytest.raises(ar.ResearchError, match=r"^claim 0 candidate is invalid: "):
+        ar.parse_discovery(_one({"quote": "retries twice", "url": "https://[docs.example.com/api"}))
+
+
+def test_invalid_candidate_quote_names_its_field():
+    # Codex round 2: the retry must say which quote placement is wrong.
+    with pytest.raises(ar.ResearchError, match=r"^claim 0 candidate\.quote must be nonempty"):
+        ar.parse_discovery(_one({"quote": " "}, {"quote": "retries twice"}))
+
+
+@pytest.mark.parametrize("depth_offset", [-60, -20, 0, 200])
+def test_deeply_nested_reply_is_a_research_error(depth_offset):
+    # Codex round 3: decoder depth failures must stay on the retry path.
+    import sys
+    depth = sys.getrecursionlimit() + depth_offset
+    nested = '{"a":' * depth + "1" + "}" * depth
+    text = ar.DISCOVERY_MARKER + '\n{"claims":[{"kind":"behavior","proposition":"x","candidate":' + nested + "}]}"
+    with pytest.raises(ar.ResearchError):
+        ar.parse_discovery(text)
+
+
+def test_candidate_error_diagnostic_is_utf8_safe():
+    # Codex rounds 4-5: urlparse's NFKC netloc error echoes the raw netloc, and
+    # the error is echoed into the UTF-8-strict retry prompt.
+    with pytest.raises(ar.ResearchError) as excinfo:
+        ar.parse_discovery(_one({"url": "https://a\ud800℀b/x"}))
+    message = str(excinfo.value)
+    assert message.startswith("claim 0 candidate is invalid: netloc ")
+    message.encode("utf-8")
+
+
+def test_candidate_error_diagnostic_escapes_controls_and_is_bounded():
+    # Codex round 6: control characters must not reach the prompt or report.
+    with pytest.raises(ar.ResearchError) as excinfo:
+        ar.parse_discovery(_one({"url": "https://a\x1b\x07℀" + "b" * 1500 + "/x"}))
+    message = str(excinfo.value)
+    assert message.startswith("claim 0 candidate is invalid: netloc ")
+    assert message.isprintable()
+    assert len(message) < 400
