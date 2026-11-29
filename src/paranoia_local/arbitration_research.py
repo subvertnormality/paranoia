@@ -144,9 +144,9 @@ def _key_diff(actual: Iterable[str], allowed: set[str], required: set[str]) -> s
     return f" ({'; '.join(parts)})" if parts else ""
 
 
-def _check_quote(quote: object, index: int) -> None:
+def _check_quote(quote: object, index: int, field: str = "quote") -> None:
     if not isinstance(quote, str) or not quote.strip() or len(quote) > 1200:
-        raise ResearchError(f"claim {index} quote must be nonempty text through 1200 characters")
+        raise ResearchError(f"claim {index} {field} must be nonempty text through 1200 characters")
 
 
 def parse_discovery(text: str, *, forbidden: Iterable[str] = ()) -> tuple[DiscoveryClaim, ...]:
@@ -201,14 +201,14 @@ def parse_discovery(text: str, *, forbidden: Iterable[str] = ()) -> tuple[Discov
                 authority_basis=_one_line(raw_source["authority_basis"], "authority_basis", 600),
                 relation=_one_line(raw_source["relation"], "relation", 40),
             ))
-        except sources.SourceError as exc:
+        except ValueError as exc:  # SourceError, and urlparse's bare ValueError
             raise ResearchError(f"claim {index} candidate is invalid: {exc}") from exc
         quote = item.get("quote")
         if "quote" in item:
             _check_quote(quote, index)
         if "quote" in raw_source:
             nested = raw_source["quote"]
-            _check_quote(nested, index)
+            _check_quote(nested, index, "candidate.quote")
             if "quote" in item and nested != quote:
                 raise ResearchError(f"claim {index} has conflicting quote and candidate.quote")
             quote = nested

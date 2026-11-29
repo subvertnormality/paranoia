@@ -312,3 +312,15 @@ def test_rejected_key_diagnostics_are_bounded():
     assert message.startswith("claim 0 candidate fields are invalid (unexpected [")
     assert len(message) < 1200
     assert "more" in message
+
+
+def test_malformed_candidate_url_is_a_claim_indexed_research_error():
+    # Codex round 2: urlparse raises a plain ValueError on an unmatched bracket.
+    with pytest.raises(ar.ResearchError, match=r"^claim 0 candidate is invalid: "):
+        ar.parse_discovery(_one({"quote": "retries twice", "url": "https://[docs.example.com/api"}))
+
+
+def test_invalid_candidate_quote_names_its_field():
+    # Codex round 2: the retry must say which quote placement is wrong.
+    with pytest.raises(ar.ResearchError, match=r"^claim 0 candidate\.quote must be nonempty"):
+        ar.parse_discovery(_one({"quote": " "}, {"quote": "retries twice"}))
