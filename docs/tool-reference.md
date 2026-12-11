@@ -61,8 +61,8 @@ phase and is reported as `custom-override`; an effort setting is `custom-overrid
 when it changes the cold final's release effort, so `{"sol": "high"}` stays qualified. Claim discovery/binding/attestation,
 one-shot review, `query` and `rebut` keep the call-level `model`/`effort`. Model IDs are
 release-pinned and passed verbatim; an unsupported model is a visible staged execution
-failure, never a silent substitution. The earlier CLI 0.159.3 qualification was
-for Sol 6.1, not current 6.2 defaults. If Astra works but Sol is unavailable,
+failure, never a silent substitution. The Sol 6.2 correction route was qualified
+with CLI 0.169.0. If Astra works but Sol is unavailable,
 `review_model_policy: "strongest"` avoids Sol correction. If Astra is unavailable,
 upgrade or explicitly select a supported review model; that is a custom override
 without qualified acceptance and does not replace the fixed arbitration attester.
