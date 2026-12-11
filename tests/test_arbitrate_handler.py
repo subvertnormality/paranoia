@@ -374,10 +374,11 @@ def _decider_efforts(agent) -> dict[tuple[str, str], set[str]]:
     return efforts
 
 
-def test_decider_effort_is_keyed_by_each_deciders_model(repo: Path, tmp_path: Path):
+def test_default_decider_models_use_their_own_effort(repo: Path, tmp_path: Path):
     agent = Agent(lambda engine, rnd: "opt-decimal")
-    report = run(repo, agent, tmp_path,
-                 models={"codex": "gpt-6.3-astra", "claude": "claude-fable-5-2"})
+    report = ah.arbitrate(
+        {**BASE, "repo_path": str(repo)}, log_dir=tmp_path / "logs", run_agent=agent,
+    )
     assert trailer_field(report, "ARBITRATION") == "CONVERGED"
     assert _decider_efforts(agent) == {
         ("codex", "gpt-6.3-astra"): {"high"},

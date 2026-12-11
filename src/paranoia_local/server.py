@@ -387,7 +387,7 @@ TOOLS: list[Tool] = [
         name="query",
         description=(
             "Quick adversarial double-check of a single fact or point — NOT a full review, no five-section "
-            "scaffold, lower reasoning effort. The reviewer reads the repo (if given) and returns a direct "
+            "scaffold. The reviewer reads the repo (if given) and returns a direct "
             "answer with citations and a stated confidence level."
         ),
         inputSchema={

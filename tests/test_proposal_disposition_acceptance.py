@@ -150,6 +150,11 @@ def test_native_proposal_disposition_acceptance(name, current):
                     1,
                 )
                 source = source.replace(b"fable medium, astra/sol/opus high", b"astra/fable medium, sol/opus high", 1)
+                source = source.replace(
+                    b"scaffold. The reviewer reads the repo",
+                    b"scaffold, lower reasoning effort. The reviewer reads the repo",
+                    1,
+                )
             elif path == "prompts.py":
                 def proposal_route_ast(raw):
                     tree = ast.parse(raw)
