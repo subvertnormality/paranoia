@@ -377,11 +377,11 @@ def _decider_efforts(agent) -> dict[tuple[str, str], set[str]]:
 def test_decider_effort_is_keyed_by_each_deciders_model(repo: Path, tmp_path: Path):
     agent = Agent(lambda engine, rnd: "opt-decimal")
     report = run(repo, agent, tmp_path,
-                 models={"codex": "gpt-6-astra", "claude": "claude-opus-5"})
+                 models={"codex": "gpt-6.3-astra", "claude": "claude-fable-5-2"})
     assert trailer_field(report, "ARBITRATION") == "CONVERGED"
     assert _decider_efforts(agent) == {
-        ("codex", "gpt-6-astra"): {"medium"},
-        ("claude", "claude-opus-5"): {"high"},
+        ("codex", "gpt-6.3-astra"): {"high"},
+        ("claude", "claude-fable-5-2"): {"medium"},
     }
 
 

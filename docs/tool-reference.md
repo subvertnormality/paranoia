@@ -32,28 +32,28 @@ Changing `cleaner_model` to evade a safeguard is unsupported.
 |---|---|---|
 | `engine` | `codex` or `claude` | Server configuration |
 | `model` | Provider model name | `gpt-6.3-astra` or `claude-fable-5-2` |
-| `effort` | `low`, `medium`, or `high` | By model: Fable/Astra `medium`, Opus/Sol `high`; otherwise `high` (`query` `medium`) |
+| `effort` | `low`, `medium`, or `high` | Fable `medium`, Astra/Opus/Sol `high`. Other models use `high` (`query` `medium`). |
 | `web_search` | Boolean | `true` |
 | `review_model_policy` (`critique_branch`, `critique_plan`) | `tiered` or `strongest` | `tiered` |
 | `effort_by_model` (`critique_branch`, `critique_plan`) | Object mapping `astra`, `sol`, `fable`, `opus` to `low`/`medium`/`high` | Release family defaults |
 
 Use Codex CLI 0.177.1 or later for the Astra 6.3 default and fixed arbitration
-attester. Ordinary calls with explicit older-model overrides retain the general
-evidence-profile minimum. Unsupported models fail visibly.
+attester, which runs at low effort. Ordinary calls with explicit older-model
+overrides retain the general evidence-profile minimum. Unsupported models fail visibly.
 
 Structural model routing applies only to tracked staged `critique_branch` and
 `critique_plan` roles and is resolved after the authoritative durable phase:
 
-| Phase | Codex | Claude | Effort |
-|---|---|---|---|
-| Census lanes and consolidation | `gpt-6.3-astra` | `claude-fable-5-2` | medium |
-| Correction (`tiered`) | `gpt-6.2-sol` | `claude-opus-5-5` | high |
-| Correction (`strongest`) | `gpt-6.3-astra` | `claude-fable-5-2` | medium |
-| Cold final | `gpt-6.3-astra` | `claude-fable-5-2` | medium |
-| Proposal and its validation retry | source review's model | source review's model | source review's effort |
+| Phase | Codex model / effort | Claude model / effort |
+|---|---|---|
+| Census lanes and consolidation | `gpt-6.3-astra` / high | `claude-fable-5-2` / medium |
+| Correction (`tiered`) | `gpt-6.2-sol` / high | `claude-opus-5-5` / high |
+| Correction (`strongest`) | `gpt-6.3-astra` / high | `claude-fable-5-2` / medium |
+| Cold final | `gpt-6.3-astra` / high | `claude-fable-5-2` / medium |
+| Proposal and its validation retry | Source review's model and effort | Source review's model and effort |
 
 Effort for a routed phase resolves as: that model family's `effort_by_model` entry, then
-the global `effort`, then the release family default (Astra/Fable medium, Sol/Opus high).
+the global `effort`, then the release family default (Fable medium, Astra/Sol/Opus high).
 `effort_by_model` merges per family: an argument key beats the same `.paranoia.toml`
 `[effort_by_model]` key, and other configured keys still apply. Unknown families or
 values are rejected before any provider call. An explicit `model` pins every structural
@@ -263,7 +263,7 @@ the same pinned evidence. Python computes the outcome.
 | `order_seed` | string | Generated | Reproduce labels and ordering from an earlier run |
 | `retain_snapshot` | boolean | `false` | Create `refs/paranoia/arbitrate/<stamp>` to survive Git GC |
 | `research` | boolean | `true` | Discover and server-capture shared authoritative web evidence |
-| `effort` | `low`, `medium`, or `high` | Per decider model: Fable/Astra `medium`, Opus/Sol `high`, otherwise `medium` | Both deciders' effort |
+| `effort` | `low`, `medium`, or `high` | Astra/Opus/Sol `high`, Fable and other models `medium` | Both deciders' effort |
 | `web_search` | boolean | `true` | Discovery authorization; required by `research: true` |
 
 Input design is load-bearing:

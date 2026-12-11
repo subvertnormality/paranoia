@@ -325,8 +325,8 @@ phases:
    A clean census also advances to a final rather than clearing directly.
 
 Model routing (`review_model_policy`, default `tiered`): census lanes, consolidation
-and the cold final use the engine's strongest model (`gpt-6.3-astra` / `claude-fable-5-2`,
-medium effort); targeted correction uses `gpt-6.2-sol` / `claude-opus-5-5` at high effort.
+and the cold final use `gpt-6.3-astra` at high effort or `claude-fable-5-2` at medium
+effort. Targeted correction uses `gpt-6.2-sol` / `claude-opus-5-5` at high effort.
 `strongest` uses the strongest model for every structural phase. Use Codex CLI 0.177.1
 or later for Astra 6.3. The Sol 6.2 correction route was qualified with CLI 0.169.0.
 Unsupported models fail visibly. If Astra works but Sol is unavailable, use

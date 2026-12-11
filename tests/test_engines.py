@@ -194,10 +194,10 @@ def test_codex_terminal_error_remains_a_failure() -> None:
 @pytest.mark.parametrize("model, expected", [
     ("claude-fable-5-2", "medium"),
     ("claude-fable-5-1", "medium"),
-    ("gpt-6.3-astra", "medium"),
-    ("gpt-6.2-astra", "medium"),
+    ("gpt-6.3-astra", "high"),
+    ("gpt-6.2-astra", "high"),
     ("gpt-6.2-sol", "high"),
-    ("gpt-6-astra", "medium"),
+    ("gpt-6-astra", "high"),
     ("claude-opus-5", "high"),
     ("gpt-5.6-sol", "high"),
 ])

@@ -50,11 +50,11 @@ class ModelEngine(FakeEngine):
 
 
 class TestModelKeyedEffort:
-    """Fable/Astra default to medium effort; Opus/Sol default to high."""
+    """Fable defaults to medium effort. Astra, Opus and Sol default to high."""
 
     @pytest.mark.parametrize("default_model, override, expected", [
         ("claude-fable-5-2", None, "medium"),
-        ("gpt-6.3-astra", None, "medium"),
+        ("gpt-6.3-astra", None, "high"),
         ("claude-fable-5-2", "claude-opus-5", "high"),
         ("gpt-6.3-astra", "gpt-5.6-sol", "high"),
     ])
@@ -94,7 +94,7 @@ class TestModelKeyedEffort:
         assert eng.calls[0]["effort"] == expected
 
     @pytest.mark.parametrize("model, expected", [
-        ("gpt-6.3-astra", "medium"), ("claude-opus-5", "high"),
+        ("gpt-6.3-astra", "high"), ("claude-opus-5", "high"),
     ])
     def test_query(self, repo: Path, tmp_path: Path, model, expected) -> None:
         eng = ModelEngine(model)

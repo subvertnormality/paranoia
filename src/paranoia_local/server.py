@@ -40,8 +40,8 @@ _COMMON = {
         "type": "string",
         "enum": ["low", "medium", "high"],
         "description": (
-            "Reasoning effort. Default is keyed by model: Fable and Astra use medium, "
-            "Opus and Sol use high; any other model uses high for reviews and medium "
+            "Reasoning effort. Default is keyed by model: Fable uses medium, "
+            "Astra, Opus and Sol use high. Any other model uses high for reviews and medium "
             "for query and arbitrate. An explicit value or .paranoia.toml effort wins."
         ),
     },
@@ -131,7 +131,7 @@ _EFFORT_BY_MODEL = {
         ".paranoia.toml table; argument keys win per family). A family's entry beats "
         "the global effort for that family's model; e.g. {\"sol\": \"high\", "
         "\"opus\": \"high\"} keeps correction at high whatever the global effort. "
-        "Defaults: astra/fable medium, sol/opus high. Changing the strongest model's "
+        "Defaults: fable medium, astra/sol/opus high. Changing the strongest model's "
         "final effort marks the run custom-override (not beta-qualified)."
     ),
 }
