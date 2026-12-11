@@ -454,7 +454,7 @@ class Engine(ABC):
 
 class CodexEngine(Engine):
     name = "codex"
-    default_model = "gpt-6.2-astra"
+    default_model = "gpt-6.3-astra"
     # Release-pinned beta structural-correction model (docs/beta-tiered-review-plan.md).
     correction_model = "gpt-6.2-sol"
     binary = "codex"
@@ -772,7 +772,7 @@ _ENGINES: dict[str, type[Engine]] = {
 CLEANER_ENGINE = "claude"
 CLEANER_MODEL = "claude-opus-5"
 ATTESTER_ENGINE = "codex"
-ATTESTER_MODEL = "gpt-6.2-astra"
+ATTESTER_MODEL = "gpt-6.3-astra"
 
 
 # Default reasoning effort by model family, used only when neither the call nor

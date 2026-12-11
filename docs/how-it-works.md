@@ -61,12 +61,12 @@ then the global `effort`, then the release family default. Validation retries ke
 Claim discovery, binding and attestation keep the call-level model, so routing a
 correction never weakens external claim adjudication.
 Model IDs pass verbatim; an unsupported model fails the round visibly and is never
-substituted. Current Astra/Sol 6.2 routes are qualified with CLI 0.169.0; the
-earlier CLI 0.159.3 qualification applied to Sol 6.1 only. If Astra is available
+substituted. Use Codex CLI 0.177.1 or later for Astra 6.3. The Sol 6.2 correction
+route was qualified with CLI 0.169.0. If Astra is available
 but Sol is not, `review_model_policy: "strongest"` keeps correction on Astra.
 If Astra is unavailable, upgrade or explicitly select a supported review model;
 that is a custom override without qualified acceptance. The fixed arbitration
-attester still requires Astra 6.2 regardless of decider-model overrides.
+attester requires Astra 6.3 regardless of decider-model overrides.
 
 A clean census advances to a cold final owned by its engine instead of clearing.
 A final that settles clear writes a closed `acceptance` record (release, engine, model,

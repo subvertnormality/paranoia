@@ -35,7 +35,7 @@ You need:
 - Python 3.11 or later;
 - Git 2.36 or later on `PATH`; and
 - the reviewing agent's stable CLI, installed and signed in:
-  [Codex CLI](https://developers.openai.com/codex) 0.169.0 or later for the default Astra/Sol 6.2 models, or
+  [Codex CLI](https://developers.openai.com/codex) 0.177.1 or later for the default Astra 6.3 model, or
   [Claude Code](https://code.claude.com) 2.1.251 or later.
   Default tiered Codex review also needs a CLI that offers the `gpt-6.2-sol`
   correction model; see [model routing](#tracked-reviews).
@@ -325,16 +325,15 @@ phases:
    A clean census also advances to a final rather than clearing directly.
 
 Model routing (`review_model_policy`, default `tiered`): census lanes, consolidation
-and the cold final use the engine's strongest model (`gpt-6.2-astra` / `claude-fable-5-2`,
+and the cold final use the engine's strongest model (`gpt-6.3-astra` / `claude-fable-5-2`,
 medium effort); targeted correction uses `gpt-6.2-sol` / `claude-opus-5-5` at high effort.
-`strongest` uses the strongest model for every structural phase. Current Astra 6.2
-and Sol 6.2 routes are qualified with Codex CLI 0.169.0; use that version or later.
-The earlier CLI 0.159.3 qualification applied to Sol 6.1, not these 6.2 routes.
+`strongest` uses the strongest model for every structural phase. Use Codex CLI 0.177.1
+or later for Astra 6.3. The Sol 6.2 correction route was qualified with CLI 0.169.0.
 Unsupported models fail visibly. If Astra works but Sol is unavailable, use
 `review_model_policy: "strongest"`. If Astra is unavailable, upgrade the CLI or
 explicitly select a supported review model; that is a custom override without
 qualified acceptance. Model overrides do not replace the fixed arbitration
-attester, which still requires Astra 6.2. Set effort per model family with `effort_by_model` (argument or a `.paranoia.toml` `[effort_by_model]` table,
+attester, which requires Astra 6.3. Set effort per model family with `effort_by_model` (argument or a `.paranoia.toml` `[effort_by_model]` table,
 merged per family); a family entry beats the global `effort`, so
 `{"sol": "high", "opus": "high"}` keeps correction at high. The model is chosen from
 the authoritative durable phase, never from round labels. An explicit `model` (argument or

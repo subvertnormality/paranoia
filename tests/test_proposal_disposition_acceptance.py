@@ -124,15 +124,15 @@ def test_native_proposal_disposition_acceptance(name, current):
                     1,
                 )
                 source = source.replace(
-                    b'default_model = "gpt-6.2-astra"',
+                    b'default_model = "gpt-6.3-astra"',
                     b'default_model = "gpt-6-astra"',
                     1,
-                ).replace(b'ATTESTER_MODEL = "gpt-6.2-astra"', b'ATTESTER_MODEL = "gpt-6-astra"', 1)
+                ).replace(b'ATTESTER_MODEL = "gpt-6.3-astra"', b'ATTESTER_MODEL = "gpt-6-astra"', 1)
                 source = source.replace(b'correction_model = "gpt-6.2-sol"', b'correction_model = "gpt-6.1-sol"', 1)
                 source = _historical_codex_no_web_source(source)
             elif path == "server.py":
                 source = source.replace(b"claude-fable-5-2", b"claude-fable-5-1")
-                source = source.replace(b"gpt-6.2-astra", b"gpt-6-astra")
+                source = source.replace(b"gpt-6.3-astra", b"gpt-6-astra")
                 source = source.replace(b"gpt-6.2-sol", b"gpt-6.1-sol")
             elif path == "prompts.py":
                 def proposal_route_ast(raw):

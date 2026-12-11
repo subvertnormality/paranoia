@@ -26,11 +26,10 @@ override that cannot claim a qualified acceptance. Use `effort_by_model` (keys `
 override only if it changes the cold final's release effort. A clean census is followed by a
 required cold final on the same snapshot; parse `REVIEW-ROUTING`, `FINAL-REGRESSION`
 and `BETA-ACCEPTANCE` from the trailer (`tiered-review-beta-1` and `BETA-ACCEPTANCE` are
-stable wire names, not an opt-in). Current Astra/Sol 6.2 routes are qualified with
-CLI 0.169.0; the earlier 0.159.3 qualification was for Sol 6.1 only. If Astra works
+stable wire names, not an opt-in). Use Codex CLI 0.177.1 or later for Astra 6.3. If Astra works
 but Sol is unavailable, use `review_model_policy: "strongest"`. If Astra is unavailable,
 upgrade or select a supported review model explicitly (custom override, not qualified).
-The fixed arbitration attester still requires Astra 6.2.
+The fixed arbitration attester requires Astra 6.3.
 
 ## Identity
 
@@ -40,10 +39,10 @@ The fixed arbitration attester still requires Astra 6.2.
 - Engines: `codex`, `claude`
 - Minimum evidence-profile CLIs: Codex 0.144.6; Claude Code 2.1.251
 - Tiered correction models: `gpt-6.2-sol` (Codex CLI 0.169.0 qualified); `claude-opus-5-5`
-- Default Astra/Sol 6.2 CLI qualification: Codex 0.169.0; ordinary older-model overrides retain the evidence-profile minimum
-- Default models: `gpt-6.2-astra`; `claude-fable-5-2`
+- Default Astra 6.3 CLI: Codex 0.177.1 or later. Ordinary older-model overrides retain the evidence-profile minimum
+- Default models: `gpt-6.3-astra`; `claude-fable-5-2`
 - Arbitration cleaner: `claude-opus-5`
-- Arbitration attester: `gpt-6.2-astra`
+- Arbitration attester: `gpt-6.3-astra`
 - Tools: `critique_branch`, `critique_plan`, `query`, `rebut`, `arbitrate`
 
 ## Host/reviewer invariant
