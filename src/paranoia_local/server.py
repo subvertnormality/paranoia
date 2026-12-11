@@ -34,14 +34,14 @@ _COMMON = {
     },
     "model": {
         "type": "string",
-        "description": "Override the reviewer model (default: the engine's strongest — gpt-6.2-astra / claude-fable-5-2).",
+        "description": "Override the reviewer model (default: the engine's strongest — gpt-6.3-astra / claude-fable-5-2).",
     },
     "effort": {
         "type": "string",
         "enum": ["low", "medium", "high"],
         "description": (
-            "Reasoning effort. Default is keyed by model: Fable and Astra use medium, "
-            "Opus and Sol use high; any other model uses high for reviews and medium "
+            "Reasoning effort. Default is keyed by model: Fable uses medium, "
+            "Astra, Opus and Sol use high. Any other model uses high for reviews and medium "
             "for query and arbitrate. An explicit value or .paranoia.toml effort wins."
         ),
     },
@@ -109,7 +109,7 @@ _REVIEW_MODEL_POLICY = {
     "description": (
         f"BETA ({review_policy.BETA_RELEASE}) structural model routing for tracked staged "
         "reviews (default tiered; precedence: argument, .paranoia.toml, release default). "
-        "tiered: census and cold final use the strongest model (gpt-6.2-astra / "
+        "tiered: census and cold final use the strongest model (gpt-6.3-astra / "
         "claude-fable-5-2), targeted correction uses gpt-6.2-sol / claude-opus-5-5. "
         "strongest: every structural phase uses the strongest model. An explicit model pins "
         "every structural phase as a custom override that cannot claim beta qualification. "
@@ -131,7 +131,7 @@ _EFFORT_BY_MODEL = {
         ".paranoia.toml table; argument keys win per family). A family's entry beats "
         "the global effort for that family's model; e.g. {\"sol\": \"high\", "
         "\"opus\": \"high\"} keeps correction at high whatever the global effort. "
-        "Defaults: astra/fable medium, sol/opus high. Changing the strongest model's "
+        "Defaults: fable medium, astra/sol/opus high. Changing the strongest model's "
         "final effort marks the run custom-override (not beta-qualified)."
     ),
 }
@@ -387,7 +387,7 @@ TOOLS: list[Tool] = [
         name="query",
         description=(
             "Quick adversarial double-check of a single fact or point — NOT a full review, no five-section "
-            "scaffold, lower reasoning effort. The reviewer reads the repo (if given) and returns a direct "
+            "scaffold. The reviewer reads the repo (if given) and returns a direct "
             "answer with citations and a stated confidence level."
         ),
         inputSchema={

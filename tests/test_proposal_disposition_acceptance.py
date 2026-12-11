@@ -104,7 +104,7 @@ def test_native_proposal_disposition_acceptance(name, current):
     for path, digest in record["source"]["files"].items():
         assert hashlib.sha256(blob(path)).hexdigest() == digest
     # Bind the critical route while preserving the trace's historical model.
-    # Default/description model spelling and exact no-web flag additions may differ.
+    # Default model and effort, their descriptions, and exact no-web flag additions may differ.
     # Reversals bind each original command builder. Arbitration-only instruction
     # constants are outside this proposal route; all other prompt AST stays exact.
     # The retained run does not qualify these later changes as new native evidence.
@@ -124,16 +124,37 @@ def test_native_proposal_disposition_acceptance(name, current):
                     1,
                 )
                 source = source.replace(
-                    b'default_model = "gpt-6.2-astra"',
+                    b'default_model = "gpt-6.3-astra"',
                     b'default_model = "gpt-6-astra"',
                     1,
-                ).replace(b'ATTESTER_MODEL = "gpt-6.2-astra"', b'ATTESTER_MODEL = "gpt-6-astra"', 1)
+                ).replace(b'ATTESTER_MODEL = "gpt-6.3-astra"', b'ATTESTER_MODEL = "gpt-6-astra"', 1)
                 source = source.replace(b'correction_model = "gpt-6.2-sol"', b'correction_model = "gpt-6.1-sol"', 1)
+                source = source.replace(
+                    b'# `.paranoia.toml` sets `effort`. Other model families keep the tool\'s own default.\n'
+                    b'MODEL_FAMILY_EFFORT = {"fable": "medium", "astra": "high", "opus": "high", "sol": "high"}',
+                    b'# `.paranoia.toml` sets `effort`. Fable and Astra review at medium; Opus and Sol,\n'
+                    b'# the fallbacks when those are unavailable, run at high. Any other model keeps the\n'
+                    b'# tool\'s own default.\n'
+                    b'MODEL_FAMILY_EFFORT = {"fable": "medium", "astra": "medium", "opus": "high", "sol": "high"}',
+                    1,
+                )
                 source = _historical_codex_no_web_source(source)
             elif path == "server.py":
                 source = source.replace(b"claude-fable-5-2", b"claude-fable-5-1")
-                source = source.replace(b"gpt-6.2-astra", b"gpt-6-astra")
+                source = source.replace(b"gpt-6.3-astra", b"gpt-6-astra")
                 source = source.replace(b"gpt-6.2-sol", b"gpt-6.1-sol")
+                source = source.replace(b"Fable uses medium,", b"Fable and Astra use medium,", 1)
+                source = source.replace(
+                    b"Astra, Opus and Sol use high. Any other model",
+                    b"Opus and Sol use high; any other model",
+                    1,
+                )
+                source = source.replace(b"fable medium, astra/sol/opus high", b"astra/fable medium, sol/opus high", 1)
+                source = source.replace(
+                    b"scaffold. The reviewer reads the repo",
+                    b"scaffold, lower reasoning effort. The reviewer reads the repo",
+                    1,
+                )
             elif path == "prompts.py":
                 def proposal_route_ast(raw):
                     tree = ast.parse(raw)

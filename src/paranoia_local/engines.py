@@ -454,7 +454,7 @@ class Engine(ABC):
 
 class CodexEngine(Engine):
     name = "codex"
-    default_model = "gpt-6.2-astra"
+    default_model = "gpt-6.3-astra"
     # Release-pinned beta structural-correction model (docs/beta-tiered-review-plan.md).
     correction_model = "gpt-6.2-sol"
     binary = "codex"
@@ -772,14 +772,12 @@ _ENGINES: dict[str, type[Engine]] = {
 CLEANER_ENGINE = "claude"
 CLEANER_MODEL = "claude-opus-5"
 ATTESTER_ENGINE = "codex"
-ATTESTER_MODEL = "gpt-6.2-astra"
+ATTESTER_MODEL = "gpt-6.3-astra"
 
 
 # Default reasoning effort by model family, used only when neither the call nor
-# `.paranoia.toml` sets `effort`. Fable and Astra review at medium; Opus and Sol,
-# the fallbacks when those are unavailable, run at high. Any other model keeps the
-# tool's own default.
-MODEL_FAMILY_EFFORT = {"fable": "medium", "astra": "medium", "opus": "high", "sol": "high"}
+# `.paranoia.toml` sets `effort`. Other model families keep the tool's own default.
+MODEL_FAMILY_EFFORT = {"fable": "medium", "astra": "high", "opus": "high", "sol": "high"}
 
 
 def model_family(model: str) -> str | None:

@@ -35,10 +35,11 @@ through production verification, then compares canonical claim state, attempts a
 the report with the retained receipt. Serial claim attempts and the claim phase
 must fit within the measured live dispatch, with millisecond rounding accounted for.
 
-The default Codex model and fixed arbitration attester use `gpt-6.2-astra`.
-Keep tiered correction on `gpt-6.2-sol` and the general evidence-profile CLI
-minimum unchanged; CLI 0.169.0 qualifies both current 6.2 routes. Explicitly
-disable web search on ordinary fresh and resumed calls when web_search is false.
+The default Codex model is `gpt-6.3-astra` at high effort. The fixed arbitration
+attester uses that model at low effort.
+Tiered correction uses `gpt-6.2-sol`. Use CLI 0.177.1 or later for Astra 6.3.
+Preserve the general evidence-profile CLI minimum. Explicitly disable web search
+on ordinary fresh and resumed calls when web_search is false.
 
 The default Claude model is `ClaudeEngine.default_model` (`claude-fable-5-2`).
 Current tool descriptions and documentation follow that default. Keep historical

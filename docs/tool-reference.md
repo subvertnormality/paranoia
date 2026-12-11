@@ -31,30 +31,29 @@ Changing `cleaner_model` to evade a safeguard is unsupported.
 | Argument | Values | Default |
 |---|---|---|
 | `engine` | `codex` or `claude` | Server configuration |
-| `model` | Provider model name | `gpt-6.2-astra` or `claude-fable-5-2` |
-| `effort` | `low`, `medium`, or `high` | By model: Fable/Astra `medium`, Opus/Sol `high`; otherwise `high` (`query` `medium`) |
+| `model` | Provider model name | `gpt-6.3-astra` or `claude-fable-5-2` |
+| `effort` | `low`, `medium`, or `high` | Fable `medium`, Astra/Opus/Sol `high`. Other models use `high` (`query` `medium`). |
 | `web_search` | Boolean | `true` |
 | `review_model_policy` (`critique_branch`, `critique_plan`) | `tiered` or `strongest` | `tiered` |
 | `effort_by_model` (`critique_branch`, `critique_plan`) | Object mapping `astra`, `sol`, `fable`, `opus` to `low`/`medium`/`high` | Release family defaults |
 
-The default Astra/Sol 6.2 routes are qualified with Codex CLI 0.169.0. Use that
-version or later for current defaults. Ordinary calls with explicit older-model
-overrides retain the general evidence-profile minimum; the fixed arbitration
-attester still requires Astra 6.2. Unsupported models fail visibly.
+Use Codex CLI 0.177.1 or later for the Astra 6.3 default and fixed arbitration
+attester, which runs at low effort. Ordinary calls with explicit older-model
+overrides retain the general evidence-profile minimum. Unsupported models fail visibly.
 
 Structural model routing applies only to tracked staged `critique_branch` and
 `critique_plan` roles and is resolved after the authoritative durable phase:
 
-| Phase | Codex | Claude | Effort |
-|---|---|---|---|
-| Census lanes and consolidation | `gpt-6.2-astra` | `claude-fable-5-2` | medium |
-| Correction (`tiered`) | `gpt-6.2-sol` | `claude-opus-5-5` | high |
-| Correction (`strongest`) | `gpt-6.2-astra` | `claude-fable-5-2` | medium |
-| Cold final | `gpt-6.2-astra` | `claude-fable-5-2` | medium |
-| Proposal and its validation retry | source review's model | source review's model | source review's effort |
+| Phase | Codex model / effort | Claude model / effort |
+|---|---|---|
+| Census lanes and consolidation | `gpt-6.3-astra` / high | `claude-fable-5-2` / medium |
+| Correction (`tiered`) | `gpt-6.2-sol` / high | `claude-opus-5-5` / high |
+| Correction (`strongest`) | `gpt-6.3-astra` / high | `claude-fable-5-2` / medium |
+| Cold final | `gpt-6.3-astra` / high | `claude-fable-5-2` / medium |
+| Proposal and its validation retry | Source review's model and effort | Source review's model and effort |
 
 Effort for a routed phase resolves as: that model family's `effort_by_model` entry, then
-the global `effort`, then the release family default (Astra/Fable medium, Sol/Opus high).
+the global `effort`, then the release family default (Fable medium, Astra/Sol/Opus high).
 `effort_by_model` merges per family: an argument key beats the same `.paranoia.toml`
 `[effort_by_model]` key, and other configured keys still apply. Unknown families or
 values are rejected before any provider call. An explicit `model` pins every structural
@@ -62,8 +61,8 @@ phase and is reported as `custom-override`; an effort setting is `custom-overrid
 when it changes the cold final's release effort, so `{"sol": "high"}` stays qualified. Claim discovery/binding/attestation,
 one-shot review, `query` and `rebut` keep the call-level `model`/`effort`. Model IDs are
 release-pinned and passed verbatim; an unsupported model is a visible staged execution
-failure, never a silent substitution. The earlier CLI 0.159.3 qualification was
-for Sol 6.1, not current 6.2 defaults. If Astra works but Sol is unavailable,
+failure, never a silent substitution. The Sol 6.2 correction route was qualified
+with CLI 0.169.0. If Astra works but Sol is unavailable,
 `review_model_policy: "strongest"` avoids Sol correction. If Astra is unavailable,
 upgrade or explicitly select a supported review model; that is a custom override
 without qualified acceptance and does not replace the fixed arbitration attester.
@@ -264,7 +263,7 @@ the same pinned evidence. Python computes the outcome.
 | `order_seed` | string | Generated | Reproduce labels and ordering from an earlier run |
 | `retain_snapshot` | boolean | `false` | Create `refs/paranoia/arbitrate/<stamp>` to survive Git GC |
 | `research` | boolean | `true` | Discover and server-capture shared authoritative web evidence |
-| `effort` | `low`, `medium`, or `high` | Per decider model: Fable/Astra `medium`, Opus/Sol `high`, otherwise `medium` | Both deciders' effort |
+| `effort` | `low`, `medium`, or `high` | Astra/Opus/Sol `high`, Fable and other models `medium` | Both deciders' effort |
 | `web_search` | boolean | `true` | Discovery authorization; required by `research: true` |
 
 Input design is load-bearing:

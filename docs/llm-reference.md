@@ -19,18 +19,17 @@ the proposal's addressed IDs. The optional API reports `none-recorded` on omissi
 with a pending receipt. This accounting never establishes repair or clearance.
 
 Routing rule: `review_model_policy` defaults to `tiered` (census/final strongest at
-medium, correction `gpt-6.2-sol` / `claude-opus-5-5` at high); `strongest` keeps every
+high for Astra or medium for Fable, correction `gpt-6.2-sol` / `claude-opus-5-5` at high). `strongest` keeps every
 structural phase on the strongest model. Do not pass `model` unless you intend a custom
 override that cannot claim a qualified acceptance. Use `effort_by_model` (keys `astra`, `sol`,
 `fable`, `opus`) for per-family effort; it beats the global `effort` and is a custom
 override only if it changes the cold final's release effort. A clean census is followed by a
 required cold final on the same snapshot; parse `REVIEW-ROUTING`, `FINAL-REGRESSION`
 and `BETA-ACCEPTANCE` from the trailer (`tiered-review-beta-1` and `BETA-ACCEPTANCE` are
-stable wire names, not an opt-in). Current Astra/Sol 6.2 routes are qualified with
-CLI 0.169.0; the earlier 0.159.3 qualification was for Sol 6.1 only. If Astra works
+stable wire names, not an opt-in). Use Codex CLI 0.177.1 or later for Astra 6.3. If Astra works
 but Sol is unavailable, use `review_model_policy: "strongest"`. If Astra is unavailable,
 upgrade or select a supported review model explicitly (custom override, not qualified).
-The fixed arbitration attester still requires Astra 6.2.
+The fixed arbitration attester requires Astra 6.3.
 
 ## Identity
 
@@ -40,10 +39,10 @@ The fixed arbitration attester still requires Astra 6.2.
 - Engines: `codex`, `claude`
 - Minimum evidence-profile CLIs: Codex 0.144.6; Claude Code 2.1.251
 - Tiered correction models: `gpt-6.2-sol` (Codex CLI 0.169.0 qualified); `claude-opus-5-5`
-- Default Astra/Sol 6.2 CLI qualification: Codex 0.169.0; ordinary older-model overrides retain the evidence-profile minimum
-- Default models: `gpt-6.2-astra`; `claude-fable-5-2`
+- Default Astra 6.3 CLI: Codex 0.177.1 or later. Ordinary older-model overrides retain the evidence-profile minimum
+- Default models: `gpt-6.3-astra`; `claude-fable-5-2`
 - Arbitration cleaner: `claude-opus-5`
-- Arbitration attester: `gpt-6.2-astra`
+- Arbitration attester: `gpt-6.3-astra` at low effort
 - Tools: `critique_branch`, `critique_plan`, `query`, `rebut`, `arbitrate`
 
 ## Host/reviewer invariant
@@ -99,7 +98,7 @@ as a full code review.
 - `focus`: optional narrowing; does not replace intent or stakes.
 - `engine`: `codex` or `claude` single-reviewer override.
 - `model`: provider-specific override.
-- `effort`: `low|medium|high`; default keyed by model — Fable/Astra medium, Opus/Sol
+- `effort`: `low|medium|high`. Default keyed by model — Fable medium, Astra/Opus/Sol
   high; any other model: review high, `query` medium.
 - `web_search`: default true. Required by enabled plan claim verification.
 
@@ -261,7 +260,7 @@ stakes 20000; 32 files; each stripped reason 1200.
 
 Defaults: `clean=true`, `cleaner_model=claude-opus-5`,
 `retain_snapshot=false`, `research=true`, `web_search=true`, `effort` keyed per
-decider model (Fable/Astra medium, Opus/Sol high, otherwise medium).
+decider model (Astra/Opus/Sol high, Fable and other models medium).
 
 Optional: `subject`, `models`, `cleaner_model`, `order_seed`, `retain_snapshot`,
 `research`, `effort`, `web_search`.

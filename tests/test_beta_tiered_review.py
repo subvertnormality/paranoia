@@ -25,7 +25,7 @@ from tests.test_review_census import _task_from_prompt, lane, payload, wire
 GOOD_PLAN = "The value is two.\n"
 BAD_PLAN = "The value is broken.\n"
 ENGINES = {
-    "codex": (engines.CodexEngine, "gpt-6.2-astra", "gpt-6.2-sol"),
+    "codex": (engines.CodexEngine, "gpt-6.3-astra", "gpt-6.2-sol"),
     "claude": (engines.ClaudeEngine, "claude-fable-5-2", "claude-opus-5-5"),
 }
 
@@ -277,19 +277,20 @@ def test_tiered_lifecycle_routes_each_phase_and_proposes_by_default(
     tmp_path, monkeypatch, mode, engine_name,
 ):
     strongest, correction = ENGINES[engine_name][1:]
+    strongest_effort = "high" if engine_name == "codex" else "medium"
     h = Harness(tmp_path, monkeypatch, mode=mode, engine_name=engine_name)
 
     first = h.review()
     # Lanes and consolidation (task role "census") all use the strongest tier.
-    assert call_models(h, 0) == {("census", strongest, "medium")}
+    assert call_models(h, 0) == {("census", strongest, strongest_effort)}
     assert h.state()["phase"] == "correction"
     assert "PATCH-PROPOSAL: PROPOSED" in first
     assert h.provider.proposals == [{
-        "session": h.provider.proposals[0]["session"], "model": strongest, "effort": "medium",
+        "session": h.provider.proposals[0]["session"], "model": strongest, "effort": strongest_effort,
     }]
     assert h.provider.proposals[0]["session"].startswith("census-")
     assert f"REVIEW-ROUTING: beta={rp.BETA_RELEASE} policy=tiered" in first
-    assert f"phase=census tier=strongest model={strongest} effort=medium" in first
+    assert f"phase=census tier=strongest model={strongest} effort={strongest_effort}" in first
     assert h.audit()["review_routing"]["model"] == strongest
     assert all(row["model"] == strongest for row in h.audit()["attempt_ledger"])
 
@@ -306,12 +307,12 @@ def test_tiered_lifecycle_routes_each_phase_and_proposes_by_default(
 
     seen = len(h.provider.calls)
     final = h.review()
-    assert call_models(h, seen) == {("final", strongest, "medium")}
+    assert call_models(h, seen) == {("final", strongest, strongest_effort)}
     state = h.state()
     assert state["phase"] == "clear"
     assert state["acceptance"] == {
         "version": 1, "release": rp.BETA_RELEASE, "engine": engine_name,
-        "model": strongest, "effort": "medium", "policy": "tiered",
+        "model": strongest, "effort": strongest_effort, "policy": "tiered",
         "custom_override": False, "snapshot_digest": state["snapshot_digest"],
     }
     assert "BETA-ACCEPTANCE: qualified" in final
@@ -331,7 +332,7 @@ def test_clean_census_still_requires_strongest_cold_final(tmp_path, monkeypatch,
     assert h.provider.proposals == []
     seen = len(h.provider.calls)
     final = h.review()
-    assert call_models(h, seen) == {("final", "gpt-6.2-astra", "medium")}
+    assert call_models(h, seen) == {("final", "gpt-6.3-astra", "high")}
     assert verdict(final).startswith("CONVERGENCE: NOT-BLOCKED")
     assert "BETA-ACCEPTANCE: qualified" in final
 
@@ -342,6 +343,7 @@ def test_blocked_final_catches_false_closure_and_proposes_from_final_session(
     tmp_path, monkeypatch, mode, engine_name,
 ):
     strongest, correction = ENGINES[engine_name][1:]
+    strongest_effort = "high" if engine_name == "codex" else "medium"
     h = Harness(tmp_path, monkeypatch, mode=mode, engine_name=engine_name)
     h.review(propose_patch=False)
     class_id = next(iter(cc.load_lineage(
@@ -375,7 +377,7 @@ def test_blocked_final_catches_false_closure_and_proposes_from_final_session(
     assert verdict(final).startswith("CONVERGENCE: BLOCKED")
     assert "PATCH-PROPOSAL: PROPOSED" in final
     assert h.provider.proposals[-1] == {
-        "session": final_call["session"], "model": strongest, "effort": "medium",
+        "session": final_call["session"], "model": strongest, "effort": strongest_effort,
     }
 
     h.repair()
@@ -384,7 +386,7 @@ def test_blocked_final_catches_false_closure_and_proposes_from_final_session(
     assert call_models(h, seen) == {("correction", correction, "high")}
     seen = len(h.provider.calls)
     accepted = h.review()
-    assert call_models(h, seen) == {("final", strongest, "medium")}
+    assert call_models(h, seen) == {("final", strongest, strongest_effort)}
     assert verdict(accepted).startswith("CONVERGENCE: NOT-BLOCKED")
 
 
@@ -394,7 +396,7 @@ def test_strongest_policy_routes_correction_to_strongest(tmp_path, monkeypatch):
     h.repair()
     seen = len(h.provider.calls)
     corrected = h.review(review_model_policy="strongest", propose_patch=False)
-    assert call_models(h, seen) == {("correction", "gpt-6.2-astra", "medium")}
+    assert call_models(h, seen) == {("correction", "gpt-6.3-astra", "high")}
     assert "policy=strongest policy-source=argument" in corrected
 
 
@@ -407,13 +409,13 @@ def test_repository_config_policy_and_argument_precedence(tmp_path, monkeypatch)
     h.repair()
     seen = len(h.provider.calls)
     out = h.review(propose_patch=False)
-    assert call_models(h, seen) == {("correction", "gpt-6.2-astra", "medium")}
+    assert call_models(h, seen) == {("correction", "gpt-6.3-astra", "high")}
     assert "policy=strongest policy-source=repository-config" in out
     h.write_code("value = 4\n")
     seen = len(h.provider.calls)
     h.review(propose_patch=False)
     # The pending final runs on the changed snapshot, finds the regression, and reopens.
-    assert call_models(h, seen) == {("final", "gpt-6.2-astra", "medium")}
+    assert call_models(h, seen) == {("final", "gpt-6.3-astra", "high")}
     assert h.state()["phase"] == "correction"
     h.repair()
     seen = len(h.provider.calls)
@@ -438,7 +440,7 @@ def test_explicit_model_pins_every_phase_and_cannot_claim_beta_qualification(
     # The same snapshot without the override needs its own strongest cold final.
     seen = len(h.provider.calls)
     requalified = h.review(propose_patch=False)
-    assert call_models(h, seen) == {("final", "gpt-6.2-astra", "medium")}
+    assert call_models(h, seen) == {("final", "gpt-6.3-astra", "high")}
     assert "BETA-ACCEPTANCE: qualified" in requalified
 
 
@@ -449,7 +451,7 @@ def test_explicit_effort_wins_and_is_a_custom_override(tmp_path, monkeypatch):
     h.review(effort="low", propose_patch=False)
     final = h.review(effort="low", propose_patch=False)
     assert {row["effort"] for row in h.provider.calls} == {"low"}
-    assert {row["model"] for row in h.provider.calls} == {"gpt-6.2-astra", "gpt-6.2-sol"}
+    assert {row["model"] for row in h.provider.calls} == {"gpt-6.3-astra", "gpt-6.2-sol"}
     assert "custom-override=yes (not beta-qualified)" in final
     assert "BETA-ACCEPTANCE: custom-override (not beta-qualified)" in final
     assert h.state()["acceptance"]["custom_override"] is True
@@ -471,7 +473,7 @@ def test_legacy_clear_without_acceptance_requires_beta_final(tmp_path, monkeypat
     assert verdict(rc.trailer(lineage.review_state)).startswith("CONVERGENCE: BLOCKED")
     seen = len(h.provider.calls)
     out = h.review(propose_patch=False)
-    assert call_models(h, seen) == {("final", "gpt-6.2-astra", "medium")}
+    assert call_models(h, seen) == {("final", "gpt-6.3-astra", "high")}
     assert "BETA-ACCEPTANCE: qualified" in out
 
 
@@ -558,7 +560,7 @@ def test_invalid_policy_and_non_boolean_proposal_refuse_before_provider(tmp_path
 def test_census_cache_binding_includes_policy():
     common = dict(
         mode=cc.BRANCH_MODE, snapshot="s", stakes="k", body="b", active_classes=[],
-        existing_debt=[], engine_name="codex", model="gpt-6.2-astra", effort="medium",
+        existing_debt=[], engine_name="codex", model="gpt-6.3-astra", effort="high",
         web_search=False, plan_lines=None, lane_prompts={},
     )
     assert handlers._census_cache_binding(**common, policy="tiered") != \
@@ -613,18 +615,18 @@ def test_routing_select_never_substitutes_for_non_native_engines():
 
 def test_effort_by_model_beats_global_effort_and_keeps_final_qualified(tmp_path, monkeypatch):
     h = Harness(tmp_path, monkeypatch, mode="branch", engine_name="codex")
-    efforts = {"effort": "low", "effort_by_model": {"astra": "medium", "sol": "high"}}
+    efforts = {"effort": "low", "effort_by_model": {"astra": "high", "sol": "high"}}
     h.review(propose_patch=False, **efforts)
     h.repair()
     corrected = h.review(propose_patch=False, **efforts)
     final = h.review(propose_patch=False, **efforts)
     assert h.provider.roles()[-2:] == [
-        ("correction", "gpt-6.2-sol", "high"), ("final", "gpt-6.2-astra", "medium"),
+        ("correction", "gpt-6.2-sol", "high"), ("final", "gpt-6.3-astra", "high"),
     ]
     assert {row["effort"] for row in h.provider.calls if row["role"] != "correction"} == {
-        "medium",
+        "high",
     }
-    assert "effort-by-model=astra/medium(argument),sol/high(argument)" in corrected
+    assert "effort-by-model=astra/high(argument),sol/high(argument)" in corrected
     assert "BETA-ACCEPTANCE: qualified" in final
     assert h.state()["acceptance"]["custom_override"] is False
 
@@ -691,7 +693,7 @@ def test_acceptance_is_dropped_when_the_snapshot_changes(tmp_path, monkeypatch):
     seen = len(h.provider.calls)
     out = h.review(propose_patch=False)
     # A changed snapshot re-enters a broad census; the old acceptance cannot clear it.
-    assert call_models(h, seen) == {("census", "gpt-6.2-astra", "medium")}
+    assert call_models(h, seen) == {("census", "gpt-6.3-astra", "high")}
     assert "acceptance" not in h.state()
     assert not verdict(out).startswith("CONVERGENCE: NOT-BLOCKED")
 
@@ -705,7 +707,7 @@ def test_repository_configured_routing_values_cannot_forge_trailer_fields(
     tmp_path, monkeypatch, key, provider_failure,
 ):
     h = Harness(tmp_path, monkeypatch, mode="branch", engine_name="codex")
-    value = ("gpt-6.2-astra" if key == "model" else "medium") + FORGED
+    value = ("gpt-6.3-astra" if key == "model" else "medium") + FORGED
     (h.repo / ".paranoia.toml").write_bytes(f"{key} = {json.dumps(value)}\n".encode())
     git(h.repo, "add", ".paranoia.toml")
     git(h.repo, "-c", "commit.gpgsign=false", "commit", "-qm", "config")
@@ -764,6 +766,7 @@ def test_verified_plan_claim_roles_keep_call_model_while_correction_is_routed(
     from tests.test_plan_claims import _audit, _claim, _source
 
     engine_cls, strongest, correction = ENGINES[engine_name]
+    strongest_effort = "high" if engine_name == "codex" else "medium"
     monkeypatch.setenv("PARANOIA_STATE_ROOT", str(tmp_path / "state"))
     repo = repository(tmp_path)
     good, bad = GOOD_PLAN, BAD_PLAN
@@ -844,8 +847,8 @@ def test_verified_plan_claim_roles_keep_call_model_while_correction_is_routed(
         return {(model, effort) for role, model, effort, k in calls if k.startswith(kind)}
 
     first = review(1)
-    assert models("claim") == {(strongest, "medium")}
-    assert models("structural") == {(strongest, "medium")}
+    assert models("claim") == {(strongest, strongest_effort)}
+    assert models("structural") == {(strongest, strongest_effort)}
     assert verdict(first).startswith("CONVERGENCE: BLOCKED")
 
     # Edited, still-refuted claim during a structural correction: the complete evidence
@@ -857,7 +860,7 @@ def test_verified_plan_claim_roles_keep_call_model_while_correction_is_routed(
                    if kind.startswith("claim")}
     claim_roles = {role for role, _, _ in claim_calls}
     assert claim_roles == {engines.ROLE_DISCOVERY, engines.ROLE_BINDING, engines.ROLE_TEXT}
-    assert claim_calls == {(role, strongest, "medium") for role in claim_roles}
+    assert claim_calls == {(role, strongest, strongest_effort) for role in claim_roles}
     assert models("structural") == {(correction, "high")}
     assert "STRUCTURAL-PHASE: correction" in edited
     assert verdict(edited).startswith("CONVERGENCE: BLOCKED — external claim closure remains open.")
@@ -865,7 +868,7 @@ def test_verified_plan_claim_roles_keep_call_model_while_correction_is_routed(
     # Structure repaired; claim discovery now fails validation twice (audit failure).
     current["text"], current["discovery_broken"] = good, True
     second = review(3)
-    assert models("claim") == {(strongest, "medium")}
+    assert models("claim") == {(strongest, strongest_effort)}
     assert models("structural") == {(correction, "high")}
     assert "CLAIM-CLOSURE: AUDIT-FAILED" in second
     assert "STRUCTURAL-PHASE: final" in second
@@ -874,7 +877,7 @@ def test_verified_plan_claim_roles_keep_call_model_while_correction_is_routed(
 
     current["discovery_broken"] = False
     third = review(4)
-    assert models("claim") == {(strongest, "medium")}
-    assert models("structural") == {(strongest, "medium")}
+    assert models("claim") == {(strongest, strongest_effort)}
+    assert models("structural") == {(strongest, strongest_effort)}
     assert "BETA-ACCEPTANCE: qualified" in third
     assert verdict(third).startswith("CONVERGENCE: NOT-BLOCKED")
