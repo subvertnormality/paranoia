@@ -4338,13 +4338,15 @@ def test_consolidation_prompt_ceiling_is_noncacheable_structured_validation(
     assert "census_cache" not in closure.lineage.review_state
 
 
-def test_real_consolidation_path_accepts_150_independent_sources(tmp_path):
+def test_real_consolidation_path_accepts_150_independent_unicode_sources(tmp_path):
     closure = handlers._PlanClassClosure(
         "aggregate-150", round_no=1, state_root=tmp_path, stamp="T",
     )
     closure.prepare()
     lanes = sp.LANES[cc.PLAN_MODE]
-    source_ids = [f"{lane_name}:F{index}" for lane_name in lanes for index in range(50)]
+    lane_ids = [f"F{index}-" + "\U0001f642" * 110 for index in range(50)]
+    source_ids = [f"{lane_name}:{finding_id}" for lane_name in lanes for finding_id in lane_ids]
+    stakes = "s" * 199_000
     calls: list[str] = []
 
     class Engine:
@@ -4359,14 +4361,18 @@ def test_real_consolidation_path_accepts_150_independent_sources(tmp_path):
                 )
                 findings = [
                     {
-                        "id":f"F{index}", "severity":"MAJOR",
-                        "summary":f"defect {index}", "evidence":["plan:1"],
-                        "remedy":"repair it",
+                        "id":finding_id, "severity":"MAJOR",
+                        "summary":f"defect {index} " + "s" * 1_950, "evidence":["plan:1"],
+                        "remedy":"repair it " + "r" * 1_950,
                     }
-                    for index in range(50)
+                    for index, finding_id in enumerate(lane_ids)
                 ]
-                text = lane(lane_name, findings=findings)
+                text = json.dumps(json.loads(lane(lane_name, findings=findings)), ensure_ascii=False)
             else:
+                header = "Expected census source IDs (150): "
+                inventory = next(line.removeprefix(header) for line in prompt.splitlines()
+                                 if line.startswith(header))
+                assert json.loads(inventory) == source_ids
                 text = wire({
                     "role":"census",
                     "governing_findings":[
@@ -4386,7 +4392,7 @@ def test_real_consolidation_path_accepts_150_independent_sources(tmp_path):
 
     review, trailer, attempts = handlers._staged_structural_review(
         engine=Engine(), cwd=tmp_path, model="m", effort="high",
-        mode=cc.PLAN_MODE, body="artifact", closure=closure, stakes="s",
+        mode=cc.PLAN_MODE, body="artifact", closure=closure, stakes=stakes,
         snapshot="p", round_no=1, on_progress=None, plan_lines=1,
     )
     closure.release()

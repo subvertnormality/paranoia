@@ -1373,7 +1373,7 @@ def _engine_failure_error(
 
 
 def _census_source_coverage(source_ids: Sequence[str]) -> str:
-    inventory = json.dumps(list(source_ids), separators=(",", ":"))
+    inventory = json.dumps(list(source_ids), ensure_ascii=False, separators=(",", ":"))
     return (
         f"Expected census source IDs ({len(source_ids)}): {inventory}\n"
         "Each ID names a validated lane finding. Before replying, check that the union "
