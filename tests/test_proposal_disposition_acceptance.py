@@ -45,6 +45,42 @@ def _branch_proposal_handler_ast(raw):
     return ast.dump(tree, include_attributes=False)
 
 
+def _historical_census_consolidation_source(source):
+    text = source.decode("utf-8")
+    helpers = [
+        node for node in ast.parse(text).body
+        if isinstance(node, ast.FunctionDef) and node.name == "_census_source_coverage"
+    ]
+    assert len(helpers) == 1
+    helper = ast.get_source_segment(text, helpers[0])
+    # The retained proposal run predates the source checklist. Reverse its exact
+    # wiring while preserving every other branch handler node in the comparison.
+    changes = (
+        (helper + "\n\n\ndef _staged_call(", "def _staged_call("),
+        (
+            "        sources = census.CensusSources.capture(manifests)\n"
+            "        source_coverage = _census_source_coverage(sources.source_ids)\n",
+            "        sources = census.CensusSources.capture(manifests)\n",
+        ),
+        (
+            'prior_concessions=prior_concessions)}\\n\\n"\n'
+            '                f"{source_coverage}",\n'
+            '                consolidation_body,',
+            'prior_concessions=prior_concessions)}",\n'
+            '                consolidation_body,',
+        ),
+        (
+            'prompts.staged_consolidation_instructions(mode, plan_contract=plan_contract)\n'
+            '                    + "\\n\\n" + source_coverage\n',
+            'prompts.staged_consolidation_instructions(mode, plan_contract=plan_contract)\n',
+        ),
+    )
+    for current, historical in changes:
+        assert text.count(current) == 1
+        text = text.replace(current, historical, 1)
+    return text.encode("utf-8")
+
+
 def _historical_codex_no_web_source(source):
     text = source.decode("utf-8")
     classes = [node for node in ast.parse(text).body
@@ -115,6 +151,7 @@ def test_native_proposal_disposition_acceptance(name, current):
             relative = f"src/paranoia_local/{path}"
             source = (ROOT / relative).read_bytes()
             if path == "handlers.py":
+                source = _historical_census_consolidation_source(source)
                 assert _branch_proposal_handler_ast(source) == _branch_proposal_handler_ast(blob(relative))
                 continue
             if path == "engines.py":
