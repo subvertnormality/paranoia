@@ -4338,13 +4338,32 @@ def test_consolidation_prompt_ceiling_is_noncacheable_structured_validation(
     assert "census_cache" not in closure.lineage.review_state
 
 
-def test_real_consolidation_path_accepts_150_independent_sources(tmp_path):
+def test_consolidation_budget_preserves_complete_near_limit_unicode_census(tmp_path):
+    stakes = "s" * 128_300
     closure = handlers._PlanClassClosure(
-        "aggregate-150", round_no=1, state_root=tmp_path, stamp="T",
+        "aggregate-300", round_no=2, state_root=tmp_path, stamp="T",
     )
     closure.prepare()
+    history = []
+    for index in range(14):
+        class_id = f"class-{index}"
+        closure.lineage.classes[class_id] = cc.TrackedClass(
+            class_id, f"invariant {index}", cc.MAJOR, 1, cc.CLOSED,
+            procedure="inspect it", members=("reviewed-path",),
+        )
+        row = _unit_debt(f"H{index}", class_ids=[class_id], status="closed")
+        row["evidence"] = ["plan:1"]
+        row["concession"] = {
+            "version": 1, "reason": "r" * 4_000, "evidence": ["plan:1"],
+            "snapshot_digest": rc.digest("p"), "round": 1,
+        }
+        history.append(row)
+    state = rc.normalize_state(None, stakes=stakes, snapshot="p")
+    state.update(debt=history, last_round=1)
+    closure.lineage.review_state = state
     lanes = sp.LANES[cc.PLAN_MODE]
-    source_ids = [f"{lane_name}:F{index}" for lane_name in lanes for index in range(50)]
+    lane_ids = [f"F{index:03d}-" + "\U0001f642" * 110 for index in range(100)]
+    source_ids = [f"{lane_name}:{finding_id}" for lane_name in lanes for finding_id in lane_ids]
     calls: list[str] = []
 
     class Engine:
@@ -4359,14 +4378,34 @@ def test_real_consolidation_path_accepts_150_independent_sources(tmp_path):
                 )
                 findings = [
                     {
-                        "id":f"F{index}", "severity":"MAJOR",
+                        "id":finding_id, "severity":"MAJOR",
                         "summary":f"defect {index}", "evidence":["plan:1"],
                         "remedy":"repair it",
                     }
-                    for index in range(50)
+                    for index, finding_id in enumerate(lane_ids)
                 ]
-                text = lane(lane_name, findings=findings)
+                assessments = [
+                    {"class_id": cid, "verdict": "satisfied", "finding_id": None,
+                     "evidence": ["plan:1"]}
+                    for cid in closure.lineage.classes
+                ] if lane_name == "integrity" else []
+                value = json.loads(lane(lane_name, findings=findings, assessments=assessments))
+                base = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+                padding = (sp.MAX_LANE_RESPONSE_CHARS - len(base)) // (2 * len(findings))
+                for finding in value["findings"]:
+                    finding["summary"] += "s" * padding
+                    finding["remedy"] += "r" * padding
+                text = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+                assert sp.MAX_LANE_RESPONSE_CHARS - 200 < len(text) <= sp.MAX_LANE_RESPONSE_CHARS
             else:
+                header = "Expected census source IDs (300): "
+                inventory = next(line.removeprefix(header) for line in prompt.splitlines()
+                                 if line.startswith(header))
+                assert json.loads(inventory) == source_ids
+                coverage = "\n\n" + handlers._census_source_coverage(source_ids)
+                assert len(prompt) - len(coverage) <= rc.MAX_CONSOLIDATION_PROMPT_CHARS < len(prompt)
+                task = _task_from_prompt(prompt)
+                assert set(task["prior_concessions"]) == set(closure.lineage.classes)
                 text = wire({
                     "role":"census",
                     "governing_findings":[
@@ -4380,32 +4419,24 @@ def test_real_consolidation_path_accepts_150_independent_sources(tmp_path):
                         }
                         for index, source_id in enumerate(source_ids)
                     ],
-                    "debt_outcomes":[], "class_actions":[],
+                    "debt_outcomes":[],
+                    "class_actions": dict.fromkeys(closure.lineage.classes),
+                    "concession_challenges": dict.fromkeys(closure.lineage.classes),
                 })
             return Review(text=text, session_ref="s", raw=text)
 
     review, trailer, attempts = handlers._staged_structural_review(
         engine=Engine(), cwd=tmp_path, model="m", effort="high",
-        mode=cc.PLAN_MODE, body="artifact", closure=closure, stakes="s",
-        snapshot="p", round_no=1, on_progress=None, plan_lines=1,
+        mode=cc.PLAN_MODE, body="artifact", closure=closure, stakes=stakes,
+        snapshot="p", round_no=2, on_progress=None, plan_lines=1,
     )
     closure.release()
     assert not review.error
     assert len(calls) == 4
     assert len(attempts) == 4
-    assert len(closure.staged_settlement["findings"]) == 150
-    assert len(closure.lineage.review_state["debt"]) == 150
-    assert "STRUCTURAL-DEBT: 150 blocking open" in trailer
-
-
-def test_consolidation_packet_budgets_are_coherent():
-    # Three independently valid lane replies plus the separately bounded static
-    # context and prompt instructions fit the one consolidation circuit breaker.
-    assert (
-        len(sp.LANES[cc.PLAN_MODE]) * sp.MAX_LANE_RESPONSE_CHARS
-        + sp.MAX_CONSOLIDATION_CONTEXT_CHARS
-        + 50_000
-    ) <= rc.MAX_CONSOLIDATION_PROMPT_CHARS
+    assert len(closure.staged_settlement["findings"]) == 300
+    assert len(closure.lineage.review_state["debt"]) == 300 + len(history)
+    assert "STRUCTURAL-DEBT: 300 blocking open" in trailer
 
 
 def test_staged_settlement_save_failure_retains_latch_and_five_heading_result(
@@ -5699,18 +5730,34 @@ def test_final_collision_audit_preserves_class_and_debt_lifecycle(
     assert "final_engine" not in persisted.review_state
 
 
+@pytest.mark.parametrize("has_source", [False, True])
 def test_branch_reuses_complete_census_after_settlement_rejection(
-    repo_with_branch, tmp_path, monkeypatch,
+    repo_with_branch, tmp_path, monkeypatch, has_source,
 ):
     calls: list[str] = []
     accept_settlement = False
+    finding = {
+        "id": "F1", "severity": "MINOR", "summary": "One fixture issue.",
+        "remedy": "Repair the fixture.", "evidence": ["repository/README.md:1"],
+    }
+    expected_ids = ["behaviour:F1"] if has_source else []
+    inventory = json.dumps(expected_ids, separators=(",", ":"))
 
     def invalid_settlement():
+        if has_source:
+            return wire({
+                "role": "census", "governing_findings": [], "debt_outcomes": [],
+                "class_actions": {},
+            })
         return wire({"role":"census"})
 
     def valid_settlement():
+        findings = [{
+            **finding, "source_ids": expected_ids,
+            "classification": {"kind": "one_off", "reason": "One fixture."},
+        }] if has_source else []
         return wire({
-            "role":"census", "governing_findings":[], "debt_outcomes":[],
+            "role":"census", "governing_findings":findings, "debt_outcomes":[],
             "class_actions":[],
         })
 
@@ -5722,18 +5769,21 @@ def test_branch_reuses_complete_census_after_settlement_rejection(
                 if row.startswith("ROLE: census lane")
             )
             calls.append(f"lane:{lane_name}")
-            value = payload(lane(lane_name))
+            findings = [finding] if has_source and lane_name == "behaviour" else []
+            value = payload(lane(lane_name, findings=findings))
             for row in value["coverage"]:
                 row["evidence"] = ["repository/README.md:1"]
             text = wire(value)
         else:
+            assert f"Expected census source IDs ({len(expected_ids)}): {inventory}\n" in prompt
             calls.append("consolidation")
-            text = valid_settlement() if accept_settlement else invalid_settlement()
+            text = valid_settlement() if accept_settlement and not has_source else invalid_settlement()
         return Review(text=text, session_ref="cache-session", raw=text)
 
-    def resume(self, *args, **kwargs):
+    def resume(self, session_ref, prompt, *args, **kwargs):
+        assert f"Expected census source IDs ({len(expected_ids)}): {inventory}\n" in prompt
         calls.append("consolidation-retry")
-        text = invalid_settlement()
+        text = valid_settlement() if accept_settlement else invalid_settlement()
         return Review(text=text, session_ref="cache-session", raw=text)
 
     monkeypatch.setattr(handlers.eng.CodexEngine, "run", run)
@@ -5763,6 +5813,9 @@ def test_branch_reuses_complete_census_after_settlement_rejection(
         "consolidation", "consolidation-validation-retry",
     ]
     assert all(item["excerpt"] == invalid_settlement() for item in rejected)
+    if has_source:
+        assert all(f"every source must be mapped; missing {expected_ids}" in item["validation_issue"]
+                   for item in rejected)
     assert "staged_failure" not in lineage.review_state
     assert calls.count("consolidation") == 1
     assert sum(call.startswith("lane:") for call in calls) == 3
@@ -5787,7 +5840,11 @@ def test_branch_reuses_complete_census_after_settlement_rejection(
     )
     assert "census_cache" not in lineage.review_state
     audit = json.loads(next((tmp_path / "logs").glob("C2-critique_branch-*.json")).read_text())
-    assert [row["role"] for row in audit["attempt_ledger"]] == ["consolidation"]
+    expected_roles = ["consolidation"]
+    if has_source:
+        expected_roles.append("consolidation-validation-retry")
+    assert [row["role"] for row in audit["attempt_ledger"]] == expected_roles
+    assert [row["source_id"] for row in audit["staged_settlement"]["source_dispositions"]] == expected_ids
 
 
 def test_impossible_integrity_manifest_is_not_cached_across_invocations(

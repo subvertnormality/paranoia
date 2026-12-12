@@ -1,5 +1,12 @@
 # Repository agent instructions
 
+Issue #160 requires the exact validated census source inventory in initial and
+same-session retry consolidation prompts for branch and plan, including cached
+censuses. Require coverage of advisory as well as blocking lane findings.
+Preserve the existing prompt allowance for the original content and add only the
+measured checklist within the overall staged limit. Keep the schema, source
+validation and retry ceiling.
+
 Issue #150 follows docs/claim-binding-150-plan.md. The executable evidence budget
 authority is handlers.py: its claim-count batch allowance, source-count capture
 reserve, correction count, role windows and derived complete-graph/whole-call/client

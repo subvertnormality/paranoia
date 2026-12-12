@@ -12,7 +12,7 @@ from tests.test_review_census import lane, payload, wire, _unit_debt
 
 
 @pytest.mark.parametrize("mode", [cc.PLAN_MODE, cc.BRANCH_MODE])
-@pytest.mark.parametrize("reply", ["initial", "retry", "invalid"])
+@pytest.mark.parametrize("reply", ["initial", "retry", "partial", "invalid"])
 def test_consolidation_canonical_evidence_contract(repo_with_branch, tmp_path, monkeypatch, mode, reply):
     repo = repo_with_branch
     lineage_id = "canonical-consolidation"
@@ -26,12 +26,12 @@ def test_consolidation_canonical_evidence_contract(repo_with_branch, tmp_path, m
     source_ids = [f"{name}:F1" for name in source_lanes]
     consolidation_prompts = []
 
-    def decision(valid):
+    def decision(valid, *, partial=False):
         return wire({
             "role":"census", "governing_findings":[{
                 "id":"G1", "severity":"BLOCKER", "summary":"Missing a required guard.",
                 "evidence":anchors[:1] if valid else ["repository/extra.py:1"],
-                "remedy":"Add the guard.", "source_ids":source_ids,
+                "remedy":"Add the guard.", "source_ids":source_ids[:1] if partial else source_ids,
                 "classification":{"kind":"one_off", "reason":"Single fixture guard."},
             }], "debt_outcomes":[], "class_actions":{},
         })
@@ -41,7 +41,7 @@ def test_consolidation_canonical_evidence_contract(repo_with_branch, tmp_path, m
             name = next(row.split()[-1] for row in prompt.splitlines() if row.startswith("ROLE: census lane"))
             findings = []
             if name in source_lanes:
-                findings = [{"id":"F1", "severity":"MAJOR" if name == source_lanes[0] else "BLOCKER",
+                findings = [{"id":"F1", "severity":"BLOCKER" if name == source_lanes[0] else "MINOR",
                              "summary":"Missing a required guard.", "remedy":"Add the guard.",
                              "evidence":[anchors[source_lanes.index(name)]]}]
             value = payload(lane(name, findings=findings))
@@ -50,13 +50,13 @@ def test_consolidation_canonical_evidence_contract(repo_with_branch, tmp_path, m
             text = wire(value)
         else:
             consolidation_prompts.append(prompt)
-            text = decision(reply == "initial")
+            text = decision(reply in {"initial", "partial"}, partial=reply == "partial")
         return Review(text=text, raw=text, session_ref="canonical-session")
 
     def resume(self, session_ref, prompt, *args, **kwargs):
         assert session_ref == "canonical-session"
         consolidation_prompts.append(prompt)
-        text = decision(reply == "retry")
+        text = decision(reply in {"retry", "partial"})
         return Review(text=text, raw=text, session_ref=session_ref)
 
     monkeypatch.setattr(engines.CodexEngine, "run", run)
@@ -74,6 +74,11 @@ def test_consolidation_canonical_evidence_contract(repo_with_branch, tmp_path, m
         assert "Canonical manifest evidence intentionally contains bare anchor strings" in prompt
         assert "derive each output rationale from the mapped source summary, remedy and evidence" in prompt
         assert "Missing source rationale objects are not a defect in the reviewed artifact" in prompt
+        inventory = json.dumps(source_ids, separators=(",", ":"))
+        assert f"Expected census source IDs (2): {inventory}\n" in prompt
+        assert "including advisory findings" in prompt
+    if reply == "partial":
+        assert f"every source must be mapped; missing {[source_ids[1]]}" in consolidation_prompts[1]
     durable = cc.load_lineage(cc.default_state_root(), lineage_id, stamp="after", mode=mode)
     assert durable.review_state["debt"][0] == old
     if reply == "invalid":
