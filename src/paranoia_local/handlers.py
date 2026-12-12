@@ -2751,7 +2751,7 @@ def _staged_structural_review(
                 on_progress("reusing validated census lanes after settlement rejection")
         closure.staged_manifests = manifests
         sources = census.CensusSources.capture(manifests)
-        source_coverage = _census_source_coverage(sources.source_ids)
+        source_coverage = "\n\n" + _census_source_coverage(sources.source_ids)
         consolidation_body = json.dumps({
             "role": "census", "stakes": stakes, "manifests": manifests,
             "active_classes": active_classes,
@@ -2763,13 +2763,18 @@ def _staged_structural_review(
                 f"{prompts.staged_consolidation_instructions(mode, plan_contract=plan_contract)}\n"
                 f"{sp.citation_instructions(mode, plan_contract=plan_contract)}\n"
                 f"PRIOR CONCESSIONS: {prior_concessions_text}\n"
-                f"{sp.class_decision_instructions(mode, 'census', active_classes=active_classes, prior_concessions=prior_concessions)}\n\n"
+                f"{sp.class_decision_instructions(mode, 'census', active_classes=active_classes, prior_concessions=prior_concessions)}"
                 f"{source_coverage}",
                 consolidation_body,
             )
             prompt_issue = _staged_prompt_issue(
                 prompt, "consolidation prompt",
-                maximum=rc.MAX_CONSOLIDATION_PROMPT_CHARS,
+                # Preserve the original prompt allowance and add exactly the
+                # projection of the bounded, validated lane IDs.
+                maximum=min(
+                    rc.MAX_STAGED_PROMPT_CHARS,
+                    rc.MAX_CONSOLIDATION_PROMPT_CHARS + len(source_coverage),
+                ),
             )
             if prompt_issue is not None:
                 raise _staged_error(
@@ -2795,7 +2800,7 @@ def _staged_structural_review(
                 ),
                 retry_context=(
                     prompts.staged_consolidation_instructions(mode, plan_contract=plan_contract)
-                    + "\n\n" + source_coverage
+                    + source_coverage
                     + ("\n\n" + _plan_anchor_retry_context(plan_lines)
                        if plan_lines is not None else "")
                 ),

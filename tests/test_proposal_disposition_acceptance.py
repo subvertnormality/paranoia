@@ -59,11 +59,11 @@ def _historical_census_consolidation_source(source):
         (helper + "\n\n\ndef _staged_call(", "def _staged_call("),
         (
             "        sources = census.CensusSources.capture(manifests)\n"
-            "        source_coverage = _census_source_coverage(sources.source_ids)\n",
+            '        source_coverage = "\\n\\n" + _census_source_coverage(sources.source_ids)\n',
             "        sources = census.CensusSources.capture(manifests)\n",
         ),
         (
-            'prior_concessions=prior_concessions)}\\n\\n"\n'
+            'prior_concessions=prior_concessions)}"\n'
             '                f"{source_coverage}",\n'
             '                consolidation_body,',
             'prior_concessions=prior_concessions)}",\n'
@@ -71,8 +71,15 @@ def _historical_census_consolidation_source(source):
         ),
         (
             'prompts.staged_consolidation_instructions(mode, plan_contract=plan_contract)\n'
-            '                    + "\\n\\n" + source_coverage\n',
+            '                    + source_coverage\n',
             'prompts.staged_consolidation_instructions(mode, plan_contract=plan_contract)\n',
+        ),
+        (
+            "                maximum=min(\n"
+            "                    rc.MAX_STAGED_PROMPT_CHARS,\n"
+            "                    rc.MAX_CONSOLIDATION_PROMPT_CHARS + len(source_coverage),\n"
+            "                ),",
+            "                maximum=rc.MAX_CONSOLIDATION_PROMPT_CHARS,",
         ),
     )
     for current, historical in changes:

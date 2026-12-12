@@ -4338,15 +4338,32 @@ def test_consolidation_prompt_ceiling_is_noncacheable_structured_validation(
     assert "census_cache" not in closure.lineage.review_state
 
 
-def test_real_consolidation_path_accepts_150_independent_unicode_sources(tmp_path):
+def test_consolidation_budget_preserves_complete_near_limit_unicode_census(tmp_path):
+    stakes = "s" * 128_300
     closure = handlers._PlanClassClosure(
-        "aggregate-150", round_no=1, state_root=tmp_path, stamp="T",
+        "aggregate-300", round_no=2, state_root=tmp_path, stamp="T",
     )
     closure.prepare()
+    history = []
+    for index in range(14):
+        class_id = f"class-{index}"
+        closure.lineage.classes[class_id] = cc.TrackedClass(
+            class_id, f"invariant {index}", cc.MAJOR, 1, cc.CLOSED,
+            procedure="inspect it", members=("reviewed-path",),
+        )
+        row = _unit_debt(f"H{index}", class_ids=[class_id], status="closed")
+        row["evidence"] = ["plan:1"]
+        row["concession"] = {
+            "version": 1, "reason": "r" * 4_000, "evidence": ["plan:1"],
+            "snapshot_digest": rc.digest("p"), "round": 1,
+        }
+        history.append(row)
+    state = rc.normalize_state(None, stakes=stakes, snapshot="p")
+    state.update(debt=history, last_round=1)
+    closure.lineage.review_state = state
     lanes = sp.LANES[cc.PLAN_MODE]
-    lane_ids = [f"F{index}-" + "\U0001f642" * 110 for index in range(50)]
+    lane_ids = [f"F{index:03d}-" + "\U0001f642" * 110 for index in range(100)]
     source_ids = [f"{lane_name}:{finding_id}" for lane_name in lanes for finding_id in lane_ids]
-    stakes = "s" * 199_000
     calls: list[str] = []
 
     class Engine:
@@ -4362,17 +4379,33 @@ def test_real_consolidation_path_accepts_150_independent_unicode_sources(tmp_pat
                 findings = [
                     {
                         "id":finding_id, "severity":"MAJOR",
-                        "summary":f"defect {index} " + "s" * 1_950, "evidence":["plan:1"],
-                        "remedy":"repair it " + "r" * 1_950,
+                        "summary":f"defect {index}", "evidence":["plan:1"],
+                        "remedy":"repair it",
                     }
                     for index, finding_id in enumerate(lane_ids)
                 ]
-                text = json.dumps(json.loads(lane(lane_name, findings=findings)), ensure_ascii=False)
+                assessments = [
+                    {"class_id": cid, "verdict": "satisfied", "finding_id": None,
+                     "evidence": ["plan:1"]}
+                    for cid in closure.lineage.classes
+                ] if lane_name == "integrity" else []
+                value = json.loads(lane(lane_name, findings=findings, assessments=assessments))
+                base = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+                padding = (sp.MAX_LANE_RESPONSE_CHARS - len(base)) // (2 * len(findings))
+                for finding in value["findings"]:
+                    finding["summary"] += "s" * padding
+                    finding["remedy"] += "r" * padding
+                text = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+                assert sp.MAX_LANE_RESPONSE_CHARS - 200 < len(text) <= sp.MAX_LANE_RESPONSE_CHARS
             else:
-                header = "Expected census source IDs (150): "
+                header = "Expected census source IDs (300): "
                 inventory = next(line.removeprefix(header) for line in prompt.splitlines()
                                  if line.startswith(header))
                 assert json.loads(inventory) == source_ids
+                coverage = "\n\n" + handlers._census_source_coverage(source_ids)
+                assert len(prompt) - len(coverage) <= rc.MAX_CONSOLIDATION_PROMPT_CHARS < len(prompt)
+                task = _task_from_prompt(prompt)
+                assert set(task["prior_concessions"]) == set(closure.lineage.classes)
                 text = wire({
                     "role":"census",
                     "governing_findings":[
@@ -4386,32 +4419,24 @@ def test_real_consolidation_path_accepts_150_independent_unicode_sources(tmp_pat
                         }
                         for index, source_id in enumerate(source_ids)
                     ],
-                    "debt_outcomes":[], "class_actions":[],
+                    "debt_outcomes":[],
+                    "class_actions": dict.fromkeys(closure.lineage.classes),
+                    "concession_challenges": dict.fromkeys(closure.lineage.classes),
                 })
             return Review(text=text, session_ref="s", raw=text)
 
     review, trailer, attempts = handlers._staged_structural_review(
         engine=Engine(), cwd=tmp_path, model="m", effort="high",
         mode=cc.PLAN_MODE, body="artifact", closure=closure, stakes=stakes,
-        snapshot="p", round_no=1, on_progress=None, plan_lines=1,
+        snapshot="p", round_no=2, on_progress=None, plan_lines=1,
     )
     closure.release()
     assert not review.error
     assert len(calls) == 4
     assert len(attempts) == 4
-    assert len(closure.staged_settlement["findings"]) == 150
-    assert len(closure.lineage.review_state["debt"]) == 150
-    assert "STRUCTURAL-DEBT: 150 blocking open" in trailer
-
-
-def test_consolidation_packet_budgets_are_coherent():
-    # Three independently valid lane replies plus the separately bounded static
-    # context and prompt instructions fit the one consolidation circuit breaker.
-    assert (
-        len(sp.LANES[cc.PLAN_MODE]) * sp.MAX_LANE_RESPONSE_CHARS
-        + sp.MAX_CONSOLIDATION_CONTEXT_CHARS
-        + 50_000
-    ) <= rc.MAX_CONSOLIDATION_PROMPT_CHARS
+    assert len(closure.staged_settlement["findings"]) == 300
+    assert len(closure.lineage.review_state["debt"]) == 300 + len(history)
+    assert "STRUCTURAL-DEBT: 300 blocking open" in trailer
 
 
 def test_staged_settlement_save_failure_retains_latch_and_five_heading_result(
