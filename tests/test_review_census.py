@@ -5699,18 +5699,34 @@ def test_final_collision_audit_preserves_class_and_debt_lifecycle(
     assert "final_engine" not in persisted.review_state
 
 
+@pytest.mark.parametrize("has_source", [False, True])
 def test_branch_reuses_complete_census_after_settlement_rejection(
-    repo_with_branch, tmp_path, monkeypatch,
+    repo_with_branch, tmp_path, monkeypatch, has_source,
 ):
     calls: list[str] = []
     accept_settlement = False
+    finding = {
+        "id": "F1", "severity": "MINOR", "summary": "One fixture issue.",
+        "remedy": "Repair the fixture.", "evidence": ["repository/README.md:1"],
+    }
+    expected_ids = ["behaviour:F1"] if has_source else []
+    inventory = json.dumps(expected_ids, separators=(",", ":"))
 
     def invalid_settlement():
+        if has_source:
+            return wire({
+                "role": "census", "governing_findings": [], "debt_outcomes": [],
+                "class_actions": {},
+            })
         return wire({"role":"census"})
 
     def valid_settlement():
+        findings = [{
+            **finding, "source_ids": expected_ids,
+            "classification": {"kind": "one_off", "reason": "One fixture."},
+        }] if has_source else []
         return wire({
-            "role":"census", "governing_findings":[], "debt_outcomes":[],
+            "role":"census", "governing_findings":findings, "debt_outcomes":[],
             "class_actions":[],
         })
 
@@ -5722,18 +5738,21 @@ def test_branch_reuses_complete_census_after_settlement_rejection(
                 if row.startswith("ROLE: census lane")
             )
             calls.append(f"lane:{lane_name}")
-            value = payload(lane(lane_name))
+            findings = [finding] if has_source and lane_name == "behaviour" else []
+            value = payload(lane(lane_name, findings=findings))
             for row in value["coverage"]:
                 row["evidence"] = ["repository/README.md:1"]
             text = wire(value)
         else:
+            assert f"Expected census source IDs ({len(expected_ids)}): {inventory}\n" in prompt
             calls.append("consolidation")
-            text = valid_settlement() if accept_settlement else invalid_settlement()
+            text = valid_settlement() if accept_settlement and not has_source else invalid_settlement()
         return Review(text=text, session_ref="cache-session", raw=text)
 
-    def resume(self, *args, **kwargs):
+    def resume(self, session_ref, prompt, *args, **kwargs):
+        assert f"Expected census source IDs ({len(expected_ids)}): {inventory}\n" in prompt
         calls.append("consolidation-retry")
-        text = invalid_settlement()
+        text = valid_settlement() if accept_settlement else invalid_settlement()
         return Review(text=text, session_ref="cache-session", raw=text)
 
     monkeypatch.setattr(handlers.eng.CodexEngine, "run", run)
@@ -5763,6 +5782,9 @@ def test_branch_reuses_complete_census_after_settlement_rejection(
         "consolidation", "consolidation-validation-retry",
     ]
     assert all(item["excerpt"] == invalid_settlement() for item in rejected)
+    if has_source:
+        assert all(f"every source must be mapped; missing {expected_ids}" in item["validation_issue"]
+                   for item in rejected)
     assert "staged_failure" not in lineage.review_state
     assert calls.count("consolidation") == 1
     assert sum(call.startswith("lane:") for call in calls) == 3
@@ -5787,7 +5809,11 @@ def test_branch_reuses_complete_census_after_settlement_rejection(
     )
     assert "census_cache" not in lineage.review_state
     audit = json.loads(next((tmp_path / "logs").glob("C2-critique_branch-*.json")).read_text())
-    assert [row["role"] for row in audit["attempt_ledger"]] == ["consolidation"]
+    expected_roles = ["consolidation"]
+    if has_source:
+        expected_roles.append("consolidation-validation-retry")
+    assert [row["role"] for row in audit["attempt_ledger"]] == expected_roles
+    assert [row["source_id"] for row in audit["staged_settlement"]["source_dispositions"]] == expected_ids
 
 
 def test_impossible_integrity_manifest_is_not_cached_across_invocations(

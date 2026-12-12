@@ -436,6 +436,9 @@ Consolidation consumes canonical lane manifests whose evidence is bare citation
 strings. It derives required output citation rationales from validated source
 summaries, remedies and evidence, on both initial and validation-retry calls.
 Missing rationale objects in that canonical input are not reviewed-artifact defects.
+Both consolidation attempts include the complete list of validated lane finding
+IDs. The governing findings must cover every ID, including advisory findings.
+An empty governing list is valid only when the source list is empty.
 
 A completed review uses these headings in order: `What works`, `What doesn't
 work`, `Risks`, `Gaps`, and `Improvements`.

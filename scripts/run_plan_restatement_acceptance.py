@@ -240,6 +240,18 @@ def _invocation(prompt: str, args: tuple, kwargs: dict) -> dict:
 
 def _historical_no_concession_prompt(prompt: str) -> str:
     """Project a current empty-concession prompt to this pre-cutover artifact."""
+    # The historical consolidation did not repeat the source inventory outside the task.
+    instructions, separator, body = prompt.partition("\n\n===== TASK INPUT =====\n\n")
+    if separator and body.startswith('{"role":"census",'):
+        source_ids = [
+            finding["id"]
+            for manifest in json.loads(body)["manifests"]
+            for finding in manifest["findings"]
+        ]
+        suffix = "\n\n" + handlers._census_source_coverage(source_ids)
+        if not instructions.endswith(suffix):
+            raise ValueError("current consolidation source inventory differs from its manifests")
+        prompt = instructions.removesuffix(suffix) + separator + body
     # Exact inverse of #131's canonical-input explanation, historical replay only.
     # Original provider bytes and complete equality checks remain authoritative.
     prompt = prompt.replace(
@@ -588,7 +600,8 @@ def _reconstruct_prompts(row: dict, roles: list[str]) -> list[str]:
             f"{prompts.staged_consolidation_instructions(cc.PLAN_MODE)}\n"
             f"{sp.citation_instructions(cc.PLAN_MODE)}\n"
             "PRIOR CONCESSIONS: {}\n"
-            f"{sp.class_decision_instructions(cc.PLAN_MODE, 'census', active_classes=[], prior_concessions={})}",
+            f"{sp.class_decision_instructions(cc.PLAN_MODE, 'census', active_classes=[], prior_concessions={})}\n\n"
+            f"{handlers._census_source_coverage([finding['id'] for manifest in manifests for finding in manifest['findings']])}",
             consolidation_body,
         ))
         return [_historical_no_concession_prompt(item) for item in expected]

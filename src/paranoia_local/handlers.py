@@ -1372,6 +1372,18 @@ def _engine_failure_error(
     return error
 
 
+def _census_source_coverage(source_ids: Sequence[str]) -> str:
+    inventory = json.dumps(list(source_ids), separators=(",", ":"))
+    return (
+        f"Expected census source IDs ({len(source_ids)}): {inventory}\n"
+        "Each ID names a validated lane finding. Before replying, check that the union "
+        "of governing_findings[*].source_ids equals this complete inventory, including "
+        "advisory findings. Merge only when the result preserves the source findings. "
+        "Use separate governing rows for distinct findings. Return an empty "
+        "governing_findings array only when the inventory is empty."
+    )
+
+
 def _staged_call(
     *, role: str, engine: Engine, prompt: str, cwd: Path, model: str, effort: str,
     timeout: int, parser: Callable[[str], dict[str, Any]],
@@ -2739,6 +2751,7 @@ def _staged_structural_review(
                 on_progress("reusing validated census lanes after settlement rejection")
         closure.staged_manifests = manifests
         sources = census.CensusSources.capture(manifests)
+        source_coverage = _census_source_coverage(sources.source_ids)
         consolidation_body = json.dumps({
             "role": "census", "stakes": stakes, "manifests": manifests,
             "active_classes": active_classes,
@@ -2750,7 +2763,8 @@ def _staged_structural_review(
                 f"{prompts.staged_consolidation_instructions(mode, plan_contract=plan_contract)}\n"
                 f"{sp.citation_instructions(mode, plan_contract=plan_contract)}\n"
                 f"PRIOR CONCESSIONS: {prior_concessions_text}\n"
-                f"{sp.class_decision_instructions(mode, 'census', active_classes=active_classes, prior_concessions=prior_concessions)}",
+                f"{sp.class_decision_instructions(mode, 'census', active_classes=active_classes, prior_concessions=prior_concessions)}\n\n"
+                f"{source_coverage}",
                 consolidation_body,
             )
             prompt_issue = _staged_prompt_issue(
@@ -2781,6 +2795,7 @@ def _staged_structural_review(
                 ),
                 retry_context=(
                     prompts.staged_consolidation_instructions(mode, plan_contract=plan_contract)
+                    + "\n\n" + source_coverage
                     + ("\n\n" + _plan_anchor_retry_context(plan_lines)
                        if plan_lines is not None else "")
                 ),
