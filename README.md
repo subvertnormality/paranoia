@@ -123,6 +123,79 @@ default, constraint, result, and failure mode.
 
 ## Common workflows
 
+### Build acceptance criteria and evals as the executor
+
+Before you choose a design, write down **what the consumer must be able to
+observe** and **how you will tell if it went wrong**. The first is an acceptance
+criterion. The second is its eval. You own both and run the eval in the project.
+Ask Paranoia to challenge them while changes are still cheap.
+
+1. **Start from the operator's goal.** Give `critique_plan` the strategy in
+   `context` and the operating conditions, risk and exclusions in `stakes`.
+   Identify the consumer, the entry point they use, the result they need and
+   anything that must stay unchanged. Ask the owner about a missing decision
+   only if it changes what counts as success.
+2. **Write the smallest useful check into the plan.** For a concrete input and
+   starting state, name the expected result, its independent source and the
+   observation that would disprove it. Include relevant side effects. Justify
+   any tolerance. Reuse an existing test if it distinguishes success from failure.
+   For an uncertain real-world premise, probe a real input and a control before
+   committing to a design. Say which decision the result changes.
+3. **Try to fool the check.** Construct a plausible bug that would still pass.
+   A checker using the same generator can miss the same records. Compare both
+   missing and unexpected rows against an independent population. Then try a
+   correct, simpler implementation. If it fails only because the check assumes
+   your design, test the observable property instead. Keep methods mandated by
+   the operator, policy or an external interface binding.
+4. **Show the failure and the fix.** Where feasible, run the check on the
+   starting version, then through the real consumer path on the candidate.
+   Include a passing control. Preserve a regression case for the underlying
+   failure. A small change may need only one example and its regression test.
+
+#### Example of an eval that catches the wrong result
+
+Suppose the owner permits spending the entire balance and forbids overdrafts.
+“Run the debit tests” says nothing about what they prove. Checking only the
+response code lets a service reject the request **after** writing a debit.
+Use the owner's rule and fixed starting balances to calculate the answers
+independently of the debit implementation.
+
+| Starting balance | Request through the public API | Expected response and independently read ledger |
+| --- | --- | --- |
+| 100 cents | Debit 101 cents | Declined, balance remains 100, no debit entry |
+| 100 cents on a fresh account | Debit 100 cents | Accepted, balance becomes zero, exactly one debit entry |
+
+The second case catches a repair that declines everything. Either a guard or a
+transactional rollback can satisfy the rule if all required effects hold. A log
+saying the request was checked cannot establish the final balance.
+
+#### Carry the evidence into CODE
+
+After PLAN converges, pass the exact agreed plan to `critique_branch` as
+`plan_text` or an absolute `plan_path` on round 1 of the branch lineage.
+On each call, use `diff_intent` to give the goal, candidate revision, inputs,
+environment, command or observation source, and actual results against each
+criterion. For example, after running the two cases above, a handoff might read
+
+> Prevent overdrafts. On revision abc1234 in the isolated integration database,
+> the public debit API declined 101 against 100 and accepted 100 against 100.
+> Ledger reads on fresh accounts returned 100 with no entry and zero with one
+> debit respectively. See the debit integration test report for both requests.
+
+Supply only observations you actually made. After edits, rerun affected cases
+and interactions. Reuse results only where equivalence is demonstrated and
+project policy permits it. Respect required whole-candidate checks. A failing
+case calls for a repair. Changing the agreed target requires an explicit owner
+decision, preservation of the earlier result and a new lineage.
+
+The independent CODE final reports **outcome acceptance** separately from
+`CONVERGENCE`. PASS needs evidence for all binding criteria and constraints.
+FAIL identifies a contradiction. UNVERIFIED identifies a gap or absent contract.
+A defective check or material counterexample still needs a finding, even with
+a green suite. If review is clear and only a future observation remains, name
+who will collect it, when and what would settle it. Repeating review cannot
+produce that evidence. The project decides completion and release.
+
 ### Review a branch or working tree
 
 `critique_branch` reviews `base_ref..head_ref` in an isolated temporary worktree
@@ -131,7 +204,7 @@ mode necessarily reads the live working tree, but the reviewer remains read-only
 
 Useful inputs are:
 
-- `diff_intent`: what the change is supposed to accomplish;
+- `diff_intent`: the intended outcome and candidate-specific eval observations;
 - `project_summary`: neutral project context;
 - `stakes`: the actual deployment, trust, scale, and failure consequences;
 - `focus`: an optional narrow concern; and
@@ -185,6 +258,7 @@ have a branch name that can identify their history.
     "repo_path": "/absolute/path/to/project",
     "plan_path": "/absolute/path/to/project/docs/overdraft-plan.md",
     "lineage": "payments-42-plan",
+    "context": "Allow spending the full balance. Declined overdrafts must leave the ledger unchanged.",
     "round": 1,
     "stakes": "Internal API; one service team; about 1,000 requests/minute."
   }
@@ -315,23 +389,7 @@ exclusion and model rejection. See [capture and binding policy](docs/tool-refere
 
 ## Tracked reviews
 
-Give PLAN the operator’s strategy in `context` and constraints in `stakes`.
-Write observable criteria and independent checks into the plan. Include a plausible
-wrong result the check would reject. Prove simpler alternatives against the same
-constraints. A technique mandated by the operator, policy or interface stays binding.
-
-Pass that exact plan to tracked CODE with `plan_text` or `plan_path` on round one.
-Send `diff_intent` on each call with the goal and actual observations, including
-candidate revision, inputs, environment, expected result and observed side effects.
-The project runs the checks. Treat results as evidence to inspect. After edits,
-refresh affected results and respect whole-candidate rerun requirements. Only the
-owner can change the target, preserving the prior result and starting a new lineage.
-
-The independent CODE final reports **outcome acceptance** separately from
-`CONVERGENCE`. PASS needs demonstrated coverage, FAIL identifies a contradiction,
-and UNVERIFIED identifies a gap or absent contract. A missing future observation
-can coexist with a clean review. A defective check or a material counterexample
-still needs a finding. The assessment grants no release or completion authority.
+### Review phases and model routing
 
 Tracking is on by default for branch and plan reviews. A tracked review has three
 phases:
