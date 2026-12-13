@@ -36,10 +36,23 @@ def historical_inventory(root: Path, revision: str, configured) -> set[str]:
     return package | {name for name in paths if not name.startswith("src/paranoia_local/")}
 
 
+def historical_class_block(block: str) -> str:
+    """Restore only the exact server instruction before packet hashing or replay."""
+    from paranoia_local import class_closure as cc
+
+    prefix = cc.UNMECHANIZED_HEADER + "\n" + cc._UNMECHANIZED_INSTRUCTION
+    if not block.startswith(prefix):
+        raise ValueError("expected the unmechanized class block")
+    return prefix.replace(
+        "Report all severities every round. Where ",
+        "The ROUND severity floor does not apply to any entry here, and where ",
+    ) + block[len(prefix):]
+
+
 def before_outcome_guidance(prompt: str, mode: str) -> str:
     """Undo only the new reviewer guidance for pre-outcome prompt comparisons.
 
-    Leave task bytes and consolidation intact. Callers still compare the entire
+    Leave caller data and consolidation intact. Callers still compare the entire
     reconstructed prompt or its original digest against frozen evidence.
     """
     from paranoia_local import prompts

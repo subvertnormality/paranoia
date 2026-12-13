@@ -454,10 +454,11 @@ def validate_artifact(
             )
 
         def historical_render_unmechanized(lineage):
+            from scripts.acceptance_sources import historical_class_block
             rendered = original_render_unmechanized(lineage)
             if rendered is None:
                 return None
-            return rendered.replace(
+            return historical_class_block(rendered).replace(
                 "\n  authoritative members: MISSING — replace before satisfaction", "",
             )
 

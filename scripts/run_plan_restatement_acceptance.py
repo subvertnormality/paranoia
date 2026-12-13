@@ -577,6 +577,7 @@ def _replay_validated_payloads(row: dict, roles: list[str]) -> dict:
 
 def _reconstruct_prompts(row: dict, roles: list[str]) -> list[str]:
     """Render the exact expected provider inputs through production prompt builders."""
+    from scripts.acceptance_sources import historical_class_block
     if roles[0].startswith("census-"):
         body = handlers._plan_body(
             sp.ArtifactView.from_text(DISCOVERY_PLAN), None, None, [], True,
@@ -622,7 +623,7 @@ def _reconstruct_prompts(row: dict, roles: list[str]) -> list[str]:
         )
     body = handlers._plan_body(
         sp.ArtifactView.from_text(TARGETED_PLAN), None, None, [], True,
-        class_blocks=[cc.render_unmechanized(lineage)],
+        class_blocks=[historical_class_block(cc.render_unmechanized(lineage))],
     )
     body += (
         "\n\nThe pinned repository evidence root is `repository/`. Treat that prefix "
@@ -665,6 +666,13 @@ def _reconstruct_prompts(row: dict, roles: list[str]) -> list[str]:
 
 def _replay_public_handler(artifact: dict, source_tree: str) -> None:
     """Rebuild results and durable successors through the production public handler."""
+    from scripts.acceptance_sources import historical_class_block
+    original_render = cc.render_unmechanized
+
+    def historical_render(lineage):
+        block = original_render(lineage)
+        return historical_class_block(block) if block else block
+
     routes = (
         ("discovery", artifact["discovery"], DISCOVERY_PLAN, 1),
         ("targeted", artifact["targeted_control"], TARGETED_PLAN, 2),
@@ -693,6 +701,7 @@ def _replay_public_handler(artifact: dict, source_tree: str) -> None:
         orientation.resolve_head = lambda repo: artifact["source_revision"]
         orientation.snapshot_tree = lambda repo, parent: source_tree
         try:
+            cc.render_unmechanized = historical_render
             for name, row, plan, round_no in routes:
                 if name == "targeted":
                     source_snapshot = orientation.wrap_commit(
@@ -768,6 +777,7 @@ def _replay_public_handler(artifact: dict, source_tree: str) -> None:
                 )) != row["audit_projection"]:
                     raise ValueError("public-handler replay did not reconstruct audit settlement")
         finally:
+            cc.render_unmechanized = original_render
             engines.CodexEngine.run = original_run
             engines.CodexEngine.resume = original_resume
             sp.decode_decision_with_issues = original_decode
