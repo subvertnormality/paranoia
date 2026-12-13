@@ -138,6 +138,14 @@ def test_both_standalone_rubrics_preserve_advice():
     assert "independent expected" in prompts.PLAN_REVIEW_INSTRUCTIONS
 
 
+def test_plan_and_branch_proposals_favour_cause_level_repairs():
+    from tests.test_patch_proposals import branch_context, plan_context, pp
+    for context in (branch_context()[0], plan_context()):
+        prompt = pp.render_prompt(context)
+        assert "Repair the shared cause, prefer deletion or reuse" in prompt
+        assert "preserve independent checks and frozen criteria" in prompt
+
+
 @pytest.mark.parametrize("mode", ["plan", "branch"])
 def test_late_defect_and_advisory_take_different_paths(make_case, monkeypatch, mode):
     """Settlement test, not evidence that a model discovers the defect."""
@@ -351,3 +359,79 @@ def test_final_checks_frozen_inventory_and_current_observations(
     assert f"Outcome acceptance: {expected}" in report
     assert h.audit()["staged_settlement"]["outcome"] == claimed
     assert not h.state()["debt"] and len(h.provider.calls) == 5
+
+
+@pytest.mark.parametrize("label", ["C1.", "C1)", "AC-1:", "C1:"])
+def test_label_punctuation_and_cross_reference(label):
+    row = dict(assessment()["criteria"][0], criterion=label[:-1])
+    rows, exact = rc._supported_rows(
+        [row], f"{label} Export two. See {label[:-1]}.", f"{label} Consumer read two.")
+    assert exact and rows == [row]
+
+
+@pytest.mark.parametrize("plan, evidence", [
+    ("C1: first. C1: second.", "C1: consumer read two"),
+    ("C1: first.", "C1: consumer read two. C1: consumer read three."),
+    ("C1: first.", "C1: consumer read three. Consumer read two."),
+    ("C1: first.", "C1: consumer read two; actually this failed"),
+    ("C1: first.", "Candidate: stale\nC1: consumer read two"),
+])
+def test_ambiguous_or_unbound_row_loses_credit(plan, evidence):
+    rows, _ = rc._supported_rows(assessment()["criteria"], plan, evidence)
+    assert rows[0]["status"] == "UNVERIFIED"
+
+
+def test_numbered_contract_public_handoff(make_case, monkeypatch):
+    import subprocess
+    h = make_case("branch")
+    h.repair()
+    sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=h.repo, text=True).strip()
+    plan = "# Acceptance\nAgreed goals.\n\n1. Export two.\n2. Read account A."
+    original = h.provider._decision
+    claimed = assessment()
+    first = claimed["criteria"][0]
+    first["criterion"] = "1"
+    second = dict(first, criterion="2", observed="Account A returned", expected="Account A")
+
+    def decide(task, role, defective):
+        value = json.loads(original(task, role, defective))
+        if role == "final":
+            value["outcome"] = claimed
+        return json.dumps(value)
+
+    monkeypatch.setattr(h.provider, "_decision", decide)
+    evidence = f"Candidate: {sha}\nAcceptance: numbered items\n1: Consumer read two.\n2: Account A returned."
+    h.review(plan_text=plan, propose_patch=False)
+    def final(intent):
+        result = h.review(diff_intent=intent, propose_patch=False)
+        if h.state()["phase"] == "final":  # New intent can change the reviewed packet.
+            result = h.review(diff_intent=intent, propose_patch=False)
+        assert "NOT-BLOCKED" in verdict(result)
+        assert h.audit()["staged_settlement"]["outcome"] == claimed
+        assert not h.state()["debt"]
+        return result
+    assert "Missing assessment for 2" in final(evidence)
+    claimed["criteria"].append(second)
+    assert "Outcome acceptance: PASS" in final(evidence)
+    assert "Candidate mismatch" in final(evidence.replace(sha, "0" * 40))
+    assert "UNVERIFIED" in final("3037 tests passed")
+    assert "UNVERIFIED" in final(evidence.replace("2: Account A returned.", ""))
+    assert "Outcome acceptance: PASS" in final(evidence)
+
+
+@pytest.mark.parametrize("plan", [
+    "1. One.\n1. Two.", "1. One.\n3. Three.", "1. One.\nC2: Two.",
+    "1. One.\n## More\n2. Two.", "1. One.\n  1. Nested.\n2. Two.",
+])
+def test_numbered_items_must_be_unambiguous(plan):
+    rows = [dict(assessment()["criteria"][0], criterion=k) for k in ("1", "2")]
+    evidence = "Acceptance: numbered items\n1: consumer read two\n2: consumer read two"
+    projected, exact = rc._supported_rows(rows, plan, evidence)
+    assert not exact and all(r["status"] == "UNVERIFIED" for r in projected)
+
+
+@pytest.mark.parametrize("claim", ["3037 tests passed", "All 3,037 tests passed", "Suite passed"])
+def test_aggregate_cannot_stand_for_a_consumer_observation(claim):
+    row = dict(assessment()["criteria"][0], observed=claim)
+    projected, _ = rc._supported_rows([row], "C1: export two", claim)
+    assert projected[0]["status"] == "UNVERIFIED"

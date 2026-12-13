@@ -1,5 +1,12 @@
 # Repository agent instructions
 
+Start each binding plan criterion with a unique ID such as C1:. In each CODE
+diff_intent include Candidate: followed by the full reviewed hash on its own
+line, then the procedure, supporting artifacts and one observed sentence per ID.
+For previously agreed numbered criteria use the README's numbered-item handoff.
+On UNVERIFIED collect the specific missing observation before reassessment.
+Preserve the original lineage, contract and evidence. Keep future runs pending.
+
 For a CODE final, reconcile explicit acceptance IDs against the captured plan
 and ground PASS observations in the current diff_intent. Unmatched coverage or
 observations leave acceptance unverified. Keep the original reviewer assessment

@@ -51,6 +51,8 @@ def before_outcome_guidance(prompt: str, mode: str) -> str:
             head = head.replace(addition, "", 1)
             break
     if mode == "branch":
+        head = head.replace("Report recurrences at every round for each class listed in an ",
+                            "The ROUND severity floor NEVER applies to a class listed in an ")
         head = head.replace(
             "Challenge unsupported load-bearing premises. Distinguish pending external observations.",
             "An unverified premise is itself a finding.",

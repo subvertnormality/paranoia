@@ -173,22 +173,45 @@ saying the request was checked cannot establish the final balance.
 
 After PLAN converges, pass the exact agreed plan to `critique_branch` as
 `plan_text` or an absolute `plan_path` on round 1 of the branch lineage.
-On each call, use `diff_intent` to give the goal, candidate revision, inputs,
+During PLAN, start each binding criterion on a separate line with a unique
+ID (`C1:`, `AC-2:`). Refer to it elsewhere by the bare ID. The final copies the
+ID without punctuation. A period or closing parenthesis also works as the
+delimiter at the start of a line or sentence. Prefer the colon form.
+
+On each CODE call, use `diff_intent` to give the goal, candidate revision, inputs,
 environment, command or observation source, and actual results against each
 criterion. Give each binding criterion a unique label in the plan, for example
 `C1: decline overdrafts without changing the ledger` and `C2: allow exact spend`.
 Use the same labels for the observed results in `diff_intent`. An example handoff
 after running both cases follows.
 
-> Revision abc1234, isolated integration database, public debit API and ledger reads.
+> Candidate: 0123456789abcdef0123456789abcdef01234567
+>
+> Isolated integration database, public debit API and ledger reads.
+> Ran pytest tests/test_debit.py on Linux with a fresh account per case.
 >
 > C1: Debit 101 against 100 declined with balance 100 and no debit entry.
 >
 > C2: Debit 100 against 100 accepted with balance zero and one debit entry.
 
+Use a full Git object ID on the optional `Candidate:` line. The server compares
+it to the reviewed revision. Give one short result sentence per ID, with
+procedure, environment and supporting test or audit references on separate
+lines. Repeat this evidence through the cold final. A lone named criterion
+can also use a single unlabelled observation. Keep qualifications with the
+result and state any pending observation and its owner explicitly.
+
+For an already frozen plan whose agreed criteria are one flat numbered list,
+put `Acceptance: numbered items` on its own line in `diff_intent`. After any
+introductory prose the plan must have one item per line, starting with
+`1. `, `2. ` and so on through the end. Supply results as `1: Consumer read two.`
+and `2: Ledger contained one debit.` Use those literal numbers, never
+translate them into C labels. Use this only when the items themselves are
+the agreed criteria. Multiple lists, nested items and mixed ID conventions
+need owner clarification. Keep the existing contract and results intact.
+
 The final matches the exact set of labelled criteria and checks each PASS against
-an observation in this call. Use one complete observation per label. A single
-criterion can use an unlabelled observation. Free-form plans remain reviewable.
+an observation in this call. Free-form plans remain reviewable.
 Without identifiable criteria or matching observations the overall outcome stays
 UNVERIFIED. Matching text checks attribution. The reviewer still judges relevance,
 and the project still owns the accuracy of the observations.
@@ -205,7 +228,11 @@ FAIL identifies a contradiction. UNVERIFIED identifies a gap or absent contract.
 A defective check or material counterexample still needs a finding, even with
 a green suite. If review is clear and only a future observation remains, name
 who will collect it, when and what would settle it. Repeating review cannot
-produce that evidence. The project decides completion and release.
+produce that evidence. For an omitted or stale result, run the missing check,
+then request a higher round on the same lineage with all current observations.
+Changed evidence can trigger a fresh census. Continue through the required cold
+final. Repair code only for a demonstrated defect. The project decides completion
+and release.
 
 ### Review a branch or working tree
 

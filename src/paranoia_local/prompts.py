@@ -53,7 +53,8 @@ Prefer executable behaviour checks and empirical observations for empirical clai
 Reuse adequate checks. Compare reuse or deletion on total work through acceptance, operational
 cost, coupling, reversibility and recovery. Simplicity blocks only for demonstrated material
 cost or risk. Separate binding outcomes and mandated methods from interchangeable design.
-Give binding criteria unique labels (C1:, C2:). Freeze criteria, constraints and eval rules in the plan. Leave review history and
+Start each binding criterion on its own line with a unique label (C1:, C2:).
+Freeze criteria, constraints and eval rules in the plan. Leave review history and
 optional work out. Require a feasible way to obtain evidence, never future results now."""
 
 _CODE_SUCCESS = """Check callers, boundaries, recovery, data integrity, security, regressions,
@@ -68,9 +69,13 @@ proven unaffected results where policy permits. A broken eval is a finding. An o
 external observation alone belongs to the project and does not require another correction."""
 
 _FINAL_OUTCOME = """Independently assess outcome against the frozen contract. In outcome.criteria
-give one compact row per binding criterion. Copy each frozen label exactly (e.g. C1).
-For PASS quote the actual observation from the matching diff_intent entry as a sentence without
-its label. A success declaration is insufficient. Identify the criterion, expected result, observed
+give one compact row per binding criterion. Copy each frozen ID without punctuation (e.g. C1).
+When diff_intent identifies "Acceptance: numbered items", use the actual numbers ("1", "2", ...)
+of the single flat numbered plan list only if those items are the agreed obligations. Never infer
+IDs by position or accept a mapping that omits a requirement. For PASS copy the matching
+diff_intent result sentence verbatim into observed, without its label, quotes or commentary.
+Check the revision, procedure and supporting evidence independently. Aggregate test counts and
+success declarations alone are insufficient. Identify the criterion, expected result, observed
 evidence and gap (none if satisfied). Use tests-acceptance coverage for supporting citations.
 PASS requires demonstrated behaviour on this revision, inputs and environment. Reading a test
 does not show it ran. FAIL requires a credible contradiction and smallest repair. Report material
@@ -101,7 +106,7 @@ The TASK INPUT may include a `=== REVIEW CALIBRATION ===` block with STAKES (the
 
 - STAKES bounds legitimate concern. A finding that assumes adversaries, scale, data volumes, multi-tenancy, concurrency, or failure modes BEYOND the stated stakes is out of scope: drop it, or if it is real-but-beyond-scope tag it [OUT-OF-SCOPE] — never as a blocker or a must-fix. Do NOT propose hardening, defensive code, or generality against threats the stakes do not include; that is over-engineering, itself a defect.
 - If NO stakes are stated, assume a MODEST single-team internal tool: trusted operators, no hostile input, ordinary scale. Do NOT default to the most adversarial, multi-tenant, or high-scale reading — that default is the main cause of review scope-creep.
-- The ROUND severity floor NEVER applies to a class listed in an `=== UNCLOSED CLASSES ===` or `=== UNMECHANIZED CLASSES ===` block. Report every recurrence whatever its individual severity — including a recurrence of one marked `closed`, which you report by emitting `REOPEN`. These two rules are separate and you must not merge them: recurrence reporting covers EVERY entry in those blocks, while the `CONVERGED` prohibition below covers only the ones still open.
+- Report recurrences at every round for each class listed in an `=== UNCLOSED CLASSES ===` or `=== UNMECHANIZED CLASSES ===` block. Report every recurrence whatever its individual severity — including a recurrence of one marked `closed`, which you report by emitting `REOPEN`. These two rules are separate and you must not merge them: recurrence reporting covers EVERY entry in those blocks, while the `CONVERGED` prohibition below covers only the ones still open.
 - Do NOT write `CONVERGED` while any entry marked `BLOCKING` is still open. Every row in both blocks is marked `BLOCKING` or `advisory`, and in `=== UNMECHANIZED CLASSES ===` also `open` or `closed` — the prohibition covers exactly the rows that are `BLOCKING` and not `closed`, in either block. A computed trailer below your review will contradict you, and the trailer governs. Entries marked `advisory`, and closed entries, do NOT prevent convergence: a mechanism that blocked on those could never be escaped.
 - ROUND records ordering only. Report all applicable severities every round. [MAJOR] or higher blocks. Keep advisory findings even on a clean result. In five-section reviews with no blockers, put CONVERGED in "What doesn't work" alongside any advice, and use "Nothing notable." for empty sections."""
 

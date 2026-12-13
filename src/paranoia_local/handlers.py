@@ -3031,6 +3031,7 @@ def _staged_structural_review(
         branch_final=mode == cc.BRANCH_MODE and phase == "final",
         contract_text=(lineage.branch_contract or {}).get("text", ""),
         observations=(operator_context or {}).get("diff_intent") or "",
+        head_id=closure.head_id if mode == cc.BRANCH_MODE else None,
     ))
     trailer = _staged_success_trailer(
         lineage=lineage, state=state, mode=mode,

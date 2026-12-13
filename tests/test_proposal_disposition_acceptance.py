@@ -60,7 +60,7 @@ def _before_outcome_review(root):
         historical[path] = subprocess.check_output(["git", "show", f"{base}:{path}"], cwd=root)
         binding.update(hashlib.sha256(historical[path]).digest())
         binding.update(hashlib.sha256((root / path).read_bytes()).digest())
-    assert binding.hexdigest() == "8e05e904f37380bae5f5da3f01cb086f064a1c7dd5f517a3b97eaae6a075a9e6"
+    assert binding.hexdigest() == "5e87f764b54f41fe129e99bd83a3c089fae5dd35bbecf3a58303e64a2d1e1895"
     return historical
 
 
@@ -177,6 +177,18 @@ def test_native_proposal_disposition_acceptance(name, current):
                      "proposal_checkout.py"):
             relative = f"src/paranoia_local/{path}"
             source = historical[relative] if relative in historical else (ROOT / relative).read_bytes()
+            if path == "class_closure.py":
+                # Reconstruct only the two class instructions and their docstring.
+                source = source.replace(
+                    b"Report all severities every round. If a ",
+                    b"The ROUND severity floor does not apply to them. If a ",
+                ).replace(
+                    b"Report all severities every round. Where ",
+                    b"The ROUND severity floor does not apply to any entry here, and where ",
+                ).replace(
+                    b"reporting at every\n    severity and precedence",
+                    b"exemption from the\n    round floor and precedence",
+                )
             if path == "handlers.py":
                 source = _historical_census_consolidation_source(source)
                 assert _branch_proposal_handler_ast(source) == _branch_proposal_handler_ast(blob(relative))

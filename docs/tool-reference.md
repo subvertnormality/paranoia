@@ -89,7 +89,7 @@ default and returns cited findings plus a computed convergence trailer.
 | `plan_path` | string | — | Absolute path to the optional contract; mutually exclusive with `plan_text` |
 | `plan_digest` | string | — | Optional 16-hex frozen digest or full 64-hex SHA-256 assertion; requires a plan |
 | `project_summary` | string | — | Neutral project description |
-| `diff_intent` | string | — | Intended result and candidate-specific observations. Match frozen plan labels, e.g. `C1: Loader returned all three IDs.` Use a separate sentence for each. Unmatched evidence cannot support PASS. |
+| `diff_intent` | string | — | Intended result and current observations, e.g. `C1: Loader returned all three IDs.` Use one sentence per frozen ID. A separate `Candidate:` line takes the full reviewed Git hash. See [evidence handoff](../README.md#carry-the-evidence-into-code) for existing numbered plans, procedures and supporting evidence. |
 | `focus` | string | — | Optional review focus |
 | `stakes` | string | Modest internal-tool assumptions | Deployment, trust boundary, scale, and consequences |
 | `already_raised` | string array | `[]` | Accepted one-line `file:line` findings from earlier rounds |
@@ -444,6 +444,14 @@ consolidation allowance, within the overall staged prompt limit.
 
 A completed review uses these headings in order: `What works`, `What doesn't
 work`, `Risks`, `Gaps`, and `Improvements`.
+
+A CODE cold final reports `Outcome acceptance` under `What works` for PASS or
+`Gaps` for FAIL and UNVERIFIED. PASS requires a qualified clear final, complete
+coverage, satisfied constraints and grounded PASS rows for the frozen IDs.
+The audit's `staged_settlement.outcome` retains the original reviewer assessment.
+The displayed report can withhold credit for mismatched observations or IDs.
+Use the governing `CONVERGENCE` trailer for structural clearance and the
+criterion gaps for the project's remaining evaluation work.
 
 Code findings use `[BLOCKER]`, `[MAJOR]`, `[MINOR]`, or `[OUT-OF-SCOPE]`. Plan
 findings use `[FATAL]`, `[MAJOR]`, `[MINOR]`, or `[OUT-OF-SCOPE]`. Tracked

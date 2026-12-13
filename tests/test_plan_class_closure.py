@@ -170,7 +170,7 @@ class TestClosedBlockingClassCanStillRecur:
         run_round(engine, tmp_path, round_no=5)
         block = engine.calls[0].split(cc.UNMECHANIZED_HEADER)[1]
 
-        assert "ROUND severity floor does not apply to any entry here" in block
+        assert "Report all severities every round." in block
         assert "THIS block governs" in block
         assert "whatever its individual severity" in block
 
@@ -180,7 +180,7 @@ class TestClosedBlockingClassCanStillRecur:
         """Merging them is what forbade convergence forever in revision 2, and what
         cleared a live defect in revision 3. They must stay two sentences."""
         text = prompts.PLAN_REVIEW_INSTRUCTIONS
-        assert "The ROUND severity floor NEVER applies to a class listed in an " \
+        assert "Report recurrences at every round for each class listed in an " \
                "`=== UNCLOSED CLASSES ===` or `=== UNMECHANIZED CLASSES ===` block" in text
         assert "Do NOT write `CONVERGED` while any entry marked `BLOCKING` is still open" in text
         assert "Entries marked `advisory`, and closed entries, do NOT prevent convergence" in text
@@ -753,10 +753,7 @@ def _log_record(tmp_path: Path) -> dict:
 
 
 class TestRoundIsRequiredWhileAClosureLoopRuns:
-    """`round` is the only thing that makes a loop terminate: `_CALIBRATION`'s severity
-    floor starts at round 3, so a loop driven without it reports at round-1 severity
-    forever. Required whenever closure is tracking a loop, and deliberately not in the
-    one-shot mode, which has no next round to floor."""
+    """Tracked rounds order the lineage. One-shot calls need no round label."""
 
     def test_a_plan_closure_call_without_round_is_refused(self, tmp_path: Path) -> None:
         with pytest.raises(ValueError, match="needs `round`"):
@@ -940,8 +937,7 @@ class TestThereIsExactlyOneEscape:
     def test_a_round_that_renders_no_floor_is_refused_not_silently_accepted(
         self, bad: object, git_repo: Path, tmp_path: Path
     ) -> None:
-        """`_calibration` renders ROUND only for an int >= 1, so 0 and "3" produce exactly
-        what omitting it produces — no floor — while only None ever looked like a mistake."""
+        """Tracked calls require a positive integer round label."""
         args = {"repo_path": str(git_repo), "base_ref": "main", "lineage": "bad-round-branch"}
         if bad is not None:
             args["round"] = bad

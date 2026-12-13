@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from collections import Counter
 from copy import deepcopy
 from dataclasses import dataclass
 from typing import Any, Iterable, Mapping, Sequence
@@ -1174,57 +1175,114 @@ def trailer(
     return "\n".join(lines)
 
 
-# Only explicitly named criteria can be reconciled against a free-text plan.
-_CRITERION = re.compile(r"(?<!\w)((?:AC|C)-?[0-9]+)[:.)](?=\s|$)")
+# A reference in prose ("see C1.") is not another declaration.
+_NAMED_ID = r"(?:AC|C)-?[0-9]+"
+_CRITERION = re.compile(
+    rf"(?:(?<!\w)(?={_NAMED_ID}:)|(?:^|(?<=\.))[ \t]*(?:[-*] )?)"
+    rf"({_NAMED_ID})[:.)](?=[ \t\r]|$)", re.M,
+)
+_OBSERVATION = re.compile(rf"({_NAMED_ID}|[0-9]+)[:.)](?=\s|$)")
+_SENTENCE_END = re.compile(r"\.\s+")
+
+
+def _criterion_ids(contract: str, intent: str) -> list[str]:
+    """A caller may identify an existing flat numbered list, never renumber it."""
+    named = _CRITERION.findall(contract)
+    if "Acceptance: numbered items" not in intent.splitlines():
+        return named
+    if named or "```" in contract or "~~~" in contract:
+        return []
+    labels = []
+    for line in contract.split("\n"):
+        if not line.strip():
+            continue
+        item = re.match(r"([0-9]+)\. +\S", line)
+        if item:
+            if item[1] != str(len(labels) + 1):
+                return []
+            labels.append(item[1])
+        elif labels or re.match(r"\s*[0-9]+[.):]", line):
+            return []
+    return labels
 
 
 def _supported_rows(
     rows: list[dict[str, Any]], contract_text: str, observations: str,
+    *, head_id: str | None = None, diagnostics: list[str] | None = None,
 ) -> tuple[list[dict[str, Any]], bool]:
-    """Project the report only. Preserve provider judgements in the audit."""
-    labels = _CRITERION.findall(contract_text)
-    agreed = set(labels)
-    exact = bool(agreed and len(labels) == len(agreed)
-                 and agreed == {row["criterion"] for row in rows})
+    """Reconcile report credit without modifying the reviewer's audit rows."""
+    labels = Counter(_criterion_ids(contract_text, observations))
+    assessed = Counter(row["criterion"] for row in rows)
+    notes = diagnostics if diagnostics is not None else []
+    if not labels:
+        notes.append("No unambiguous frozen IDs. Use the agreed labels or identify a single "
+                     "flat numbered plan list with 'Acceptance: numbered items' in diff_intent.")
+    for key, count in labels.items():
+        if count > 1:
+            notes.append(f"Duplicate frozen ID {key}. Owner clarification requires a new contract lineage.")
+        if key not in assessed:
+            notes.append(f"Missing assessment for {key}. Supply {key}: <observed result> and request reassessment.")
+    for key in sorted(assessed.keys() - labels.keys()):
+        notes.append("Unknown assessment ID " + " ".join(key.splitlines()) + ". Use the exact frozen ID.")
 
     def reading(text: str) -> str:
-        # Match whole observations, never a substring of a negation or longer value.
-        text = " ".join(text.split()).removesuffix(".")
-        text = text[:1].lower() + text[1:]
-        # Allow equivalent numeric readouts ("meter read 5" / "meter observed 5").
-        return re.sub(r" read (?=[+-]?[0-9])", " observed ", text)
+        value = " ".join(text.split()).removesuffix(".")
+        return value[:1].lower() + value[1:]
 
-    supplied: set[tuple[str | None, str]] = set()
-    for line in re.split(r"[\n;]|\.(?=\s)", observations):
+    candidates = []
+    supplied: dict[str, list[str]] = {}
+    for line in observations.split("\n"):
         line = line.strip()
-        tag = _CRITERION.match(line)
-        value = reading(line[tag.end():] if tag else line)
-        if len(value.split()) >= 2:
-            supplied.add((tag[1] if tag else None, value))
+        if line.lower().startswith("candidate:"):
+            candidates.append(line.partition(":")[2].strip())
+            continue
+        # Consume the tag before looking for a sentence boundary (including C1.).
+        start = 0
+        while start < len(line):
+            tag = _OBSERVATION.match(line, start)
+            key = tag[1] if tag else ""
+            start = tag.end() if tag else start
+            end = _SENTENCE_END.search(line, start)
+            supplied.setdefault(key, []).append(reading(line[start:end.start() if end else None]))
+            start = end.end() if end else len(line)
 
     projected = []
     for row in rows:
         key = row["criterion"]
         if row["status"] == "PASS":
+            values = supplied.get(key, [])
+            if len(labels) == 1 and set(supplied) == {""} and not key.isdigit():
+                values = supplied[""]
             value = reading(row["observed"])
-            if key not in agreed:
-                row = dict(row, status="UNVERIFIED", gap="No matching frozen criterion.")
-            elif (key, value) not in supplied and not (len(agreed) == 1 and (None, value) in supplied):
-                row = dict(row, status="UNVERIFIED",
-                           gap="Supply the observed result in this review's diff_intent.")
+            if labels[key] != 1 or assessed[key] != 1:
+                gap = "No unique matching frozen criterion and assessment."
+            elif candidates and candidates != [head_id]:
+                gap = "Candidate mismatch. Rerun on the reviewed revision and supply its full Candidate: hash."
+            elif len(values) > 1:
+                gap = f"Conflicting or repeated observations. Supply one current {key}: result."
+            elif (values != [value] or len(value.split()) < 2
+                  or re.fullmatch(r"(?:all )?(?:[\d,]+ )?(?:tests? |suite )?passed(?: in .*)?",
+                                  value, re.I)):
+                gap = f"Supply {key}: <specific observed result> in current diff_intent and quote it exactly."
+            else:
+                gap = None
+            if gap:
+                row = dict(row, status="UNVERIFIED", gap=gap)
         projected.append(row)
-    return projected, exact
+    return projected, bool(labels and labels == assessed and max(labels.values()) == 1)
 
 
 def _render_outcome(
     settlement: dict[str, Any], state: dict[str, Any] | None,
-    contract_text: str, observations: str,
+    contract_text: str, observations: str, head_id: str | None = None,
 ) -> tuple[str, str]:
     """Describe the current final only. Never update debt or clearance here."""
     assessment = settlement.get("outcome")
     if not assessment:
         return "UNVERIFIED", "Outcome acceptance: UNVERIFIED — no frozen criteria were assessed."
-    rows, exact = _supported_rows(assessment["criteria"], contract_text, observations)
+    notes: list[str] = []
+    rows, exact = _supported_rows(assessment["criteria"], contract_text, observations,
+                                  head_id=head_id, diagnostics=notes)
     qualified = bool(state and accepted_clear(state) and not state["acceptance"]["custom_override"])
     if any(row["status"] == "FAIL" for row in rows):
         status = "FAIL"
@@ -1234,9 +1292,12 @@ def _render_outcome(
     else:
         status = "UNVERIFIED"
     lines = [f"Outcome acceptance: {status}"]
-    if not exact:
-        lines.append("Cannot confirm exact coverage. Match each frozen criterion ID "
-                     "(e.g. C1:) to one assessment.")
+    lines.extend(notes[:500])  # Same bound as the final's criterion rows.
+    if len(notes) > 500:
+        lines.append(f"{len(notes) - 500} more coverage issues. Check the full frozen inventory.")
+    if status == "UNVERIFIED":
+        lines.append("Collect missing evidence before requesting a higher round on this lineage. "
+                     "Leave future observations with the project. A gap alone requires no code change.")
     if not qualified:
         lines.append("The candidate lacks a qualified clear final.")
     if not rows or not assessment["complete"] or not assessment["constraints_met"]:
@@ -1254,6 +1315,7 @@ def render_review(
     settlement: dict[str, Any], state: dict[str, Any] | None = None, *,
     rejected_payloads: Sequence[Mapping[str, Any]] = (),
     branch_final: bool = False, contract_text: str = "", observations: str = "",
+    head_id: str | None = None,
 ) -> str:
     """Restore the stable human response while JSON remains in Review.raw/audit state."""
     findings = list(settlement.get("findings", []))
@@ -1308,7 +1370,7 @@ def render_review(
             gaps += f"\n\nValidation diagnostics:\n\n{rendered}"
     works = "Nothing notable."
     if branch_final:
-        status, outcome = _render_outcome(settlement, state, contract_text, observations)
+        status, outcome = _render_outcome(settlement, state, contract_text, observations, head_id)
         if status == "PASS":
             works = outcome
         else:
