@@ -23,6 +23,7 @@ Use it to:
 - arbitrate a decision with both vendors independently.
 
 [Get started](#quickstart) · [Choose a tool](#choose-a-tool) ·
+[Plan a multi-card delivery](#design-acceptance-across-cards-as-the-coordinator) ·
 [Understand tracked reviews](#tracked-reviews) · [Configure](#configuration) ·
 [Full tool reference](docs/tool-reference.md) · [LLM and agent entry point](llms.txt)
 
@@ -122,6 +123,102 @@ The [complete tool reference](docs/tool-reference.md) documents every argument,
 default, constraint, result, and failure mode.
 
 ## Common workflows
+
+### Design acceptance across cards as the coordinator
+
+**Could every card pass while the operator still gets the wrong result?**
+Write down one way that could happen before dividing the work. Use it to
+design a check on the assembled delivery. Then work backwards to the promises
+each card must make to its consumers.
+
+1. **Start with the operator's decision.** Who relies on the result, through
+   which entry point, under what conditions? Name the harm to prevent, the
+   behavior to preserve and any mandatory method. State what lies outside the
+   delivery. If an uncertain premise changes the design, test it first.
+2. **Follow the result across cards.** For each handoff, name the producer,
+   what its consumer may assume, and what the consumer must do when that
+   assumption fails. Give each promise an owner and an observable check.
+   Assign a separate owner to any interaction only the integrated system can
+   demonstrate. A dependency with no owner is a gap in the plan.
+3. **Choose the smallest sufficient set.** For each proposed criterion, ask
+   which plausible, consequential failure would escape if you removed it.
+   Combine cases that test the same rule in a table. Split outcomes that can
+   fail independently or need different evidence. Drop duplicate proof and
+   design preferences. Keep a mandated method even if an alternative produces
+   the same result.
+4. **Challenge the checks before assigning implementation.** Give
+   `critique_plan` the goal in `context` and the operating conditions,
+   consequences and exclusions in `stakes`. Ask which broken implementation
+   could pass, which sound simpler solution would fail, and which handoff
+   nobody tests. Revise the plan while those choices are still open.
+
+For each card, finish this sentence in the plan. **Given** a starting state
+and input, **when** the consumer uses its normal entry point, **then** it
+observes the required result and these side effects stay unchanged. Name the
+independent source of the expected result and one observation that would
+disprove it. Keep the implementation open unless a method is binding.
+
+#### Worked example — recovery after a disconnect
+
+Suppose an operator needs to know whether an account is flat after reconnecting.
+The system must withhold a flat decision until it has a complete snapshot for
+that account on the current connection. It must also recognise a genuinely
+flat account. Use an offline replay with known inputs and a recording consumer.
+
+| Owner | Weak criterion | Observable promise and check |
+| --- | --- | --- |
+| Connection | Clear the cache | Disconnect while the last result says flat. Before reconnecting, ask the snapshot reader for a current result. It must report that none is available. |
+| Acquisition | Fetch positions | On the new connection, deliver one row and pause before completion. The reader must report incomplete. Finish the snapshot and compare the account and quantities with the replay inputs. |
+| Decision | Check the latest snapshot | Supply a complete flat snapshot for another account, then one for the requested account on an old connection. Reject both. Accept a complete zero snapshot for the right account on the current connection. |
+| Diagnostics | Add a recovery log | Compare the operator-visible account, attempt and result with the recorded decision. A start event alone must never be described as completed recovery. |
+
+The coordinator owns the integration check. **All four cards could pass in
+isolation while the application still displays a cached decision.** Exercise
+the actual application path with all four changes present. Derive expected
+results from the scripted account events independently of the snapshot reader.
+The following delivery criteria assume the replay records every update to
+the operator view, so even a briefly displayed stale result is detectable.
+
+```text
+C1: After account A was flat, disconnect and reconnect. While its new snapshot is incomplete, the operator view must withhold a flat decision, even if account B reports zero.
+C2: Complete A's new snapshot with three units. The operator view must show three units for A on the new attempt and must never report A as flat during that attempt.
+C3: Repeat on a fresh connection with a complete zero snapshot for A. The operator view must now report A as flat.
+```
+
+The last case catches an implementation that always withholds a decision.
+The decision card can use fixed snapshots before acquisition is ready.
+The coordinator must still run the replay with the real reader connected.
+For a wording-only card, comparing the displayed event with the recorded event
+may be sufficient. Proving account recovery is a separate obligation only
+when the operator requires it.
+
+#### Hand off and close the delivery
+
+Put each card's criteria and evaluations in its own agreed plan when cards
+are reviewed separately. Use unique IDs within each plan and identify
+dependencies by card name and promised behavior. Give each executor the
+relevant starting state, input, expected result, independent reference and
+control. Follow the [CODE handoff](#carry-the-evidence-into-code) for that plan.
+
+Run the interaction checks on the **combined revision**. If reviewing that
+revision separately, give it its own lineage and frozen delivery plan. Paranoia
+does not combine card verdicts. If a producer changes, revisit the consumers
+that rely on its promise and rerun affected checks. Keep any required external
+observation pending with a named owner, trigger and decisive result. For
+example, if the operator also requires a paper run, the operations lead must
+compare the account, attempt and displayed quantity against that run's
+independent account record after the next reconnect. A passing replay alone
+leaves that criterion UNVERIFIED. The project decides completion and release.
+
+**Reusable instruction for a coordinating agent**
+
+> Work backwards from the operator's outcome. Show how all cards could pass
+> while the delivery fails. For each card, name its consumer, dependencies,
+> observable promise and smallest decisive check. Give one plausible failure
+> and a passing control. Assign an owner and a check to each remaining
+> cross-card risk. Explain which checks require the combined build or a later
+> external observation. Challenge the checks before choosing a design and
+> remove any obligation that adds no distinct protection or required evidence.
 
 ### Build acceptance criteria and evals as the executor
 

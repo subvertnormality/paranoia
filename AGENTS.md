@@ -1,5 +1,9 @@
 # Repository agent instructions
 
+For multi-card delivery, follow the README coordinator guidance. Name the
+consumer of each card's promise and the owner of the combined-revision check.
+Keep delivery evidence separate from individual card verdicts.
+
 Start each binding plan criterion with a unique ID such as C1:. In each CODE
 diff_intent include Candidate: followed by the full reviewed hash on its own
 line, then the procedure, supporting artifacts and one observed sentence per ID.

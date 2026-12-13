@@ -4,6 +4,12 @@ Purpose: provide enough precise context for an agent to install, select, and cal
 Paranoia Local without inferring behavior from introductory prose. Runtime MCP
 schemas are authoritative.
 
+When coordinating multiple cards, [design acceptance across cards](../README.md#design-acceptance-across-cards-as-the-coordinator)
+before assigning implementation. Identify each consumer's assumptions and who
+checks the integrated result. Use the [evidence handoff](../README.md#carry-the-evidence-into-code)
+for each reviewed candidate. A clear structural trailer alone cannot establish
+delivery acceptance.
+
 Patch-proposal selection rule (default-on): omit `propose_patch`; the server
 proposes only after a blocked census or blocked cold final and reports `NOT-NEEDED` or
 an inert `UNAVAILABLE` otherwise. Inspect or amend every candidate and run your own
