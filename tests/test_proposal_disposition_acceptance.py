@@ -51,6 +51,8 @@ def _before_outcome_review(root):
     The native run cannot qualify new reviewer behaviour. Keep the previous
     proposal-route checks against their original inputs and reject any drift
     in the current files, including unrelated edits inside changed functions.
+    Any edit to these five files needs review and a refreshed combined digest.
+    This checks the exact before/after bytes, not current proposal behaviour.
     """
     base = "ca0649fbd3a3c69cb8d4eb0c702a7c45651c7655"
     historical = {}
@@ -60,7 +62,7 @@ def _before_outcome_review(root):
         historical[path] = subprocess.check_output(["git", "show", f"{base}:{path}"], cwd=root)
         binding.update(hashlib.sha256(historical[path]).digest())
         binding.update(hashlib.sha256((root / path).read_bytes()).digest())
-    assert binding.hexdigest() == "c0f83f89b0324e30436aa9aeab2649addbbb8bfde0a4c68ed5a919ecc557a285"
+    assert binding.hexdigest() == "d1c0a01a01daf997a7f1a667fc77bef0863bc91dfd109f54eaa9be353fc5846d"
     return historical
 
 

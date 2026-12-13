@@ -3643,7 +3643,8 @@ def _converge_branch_review(
                             branch_contract.line_count if branch_contract else None
                         ),
                         branch_contract_section=contract_section,
-                        reviewed_head=head_id,
+                        # Working-tree wrappers are internal and have no caller-known revision.
+                        reviewed_head=None if target.is_dirty else head_id,
                         operator_context={"project_summary": project_summary,
                                           "diff_intent": diff_intent, "focus": focus},
                     )

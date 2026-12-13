@@ -174,7 +174,8 @@ saying the request was checked cannot establish the final balance.
 After PLAN converges, pass the exact agreed plan to `critique_branch` as
 `plan_text` or an absolute `plan_path` on round 1 of the branch lineage.
 During PLAN, start each binding criterion on a separate line with a unique
-ID (`C1:`, `AC-2:`). Refer to it elsewhere by the bare ID. The final copies the
+ID using C or AC, an optional hyphen and digits (`C1:`, `AC-2:`).
+Refer to it elsewhere by the bare ID. The final copies the
 ID without punctuation. A period or closing parenthesis also works as the
 delimiter at the start of a line or sentence. Prefer the colon form.
 
@@ -194,11 +195,15 @@ after running both cases follows.
 >
 > C2: Debit 100 against 100 accepted with balance zero and one debit entry.
 
-Use a full Git object ID on the optional `Candidate:` line. The server compares
-it to the reviewed revision. Give one short result sentence per ID, with
+For PASS, give exactly one `Candidate:` line with the full reviewed commit ID
+from `git rev-parse HEAD` (or the reviewed head ref). Working-tree reviews can
+settle structural findings. Commit the candidate, run the checks on that
+commit and submit a committed review to qualify for outcome credit.
+Start each unbulleted result line with the exact ID and one short sentence, with
 procedure, environment and supporting test or audit references on separate
 lines. Repeat this evidence through the cold final. A lone named criterion
-can also use a single unlabelled observation. Keep qualifications with the
+can use a single unlabelled observation if the only other line is `Candidate:`.
+Keep qualifications with the
 result and state any pending observation and its owner explicitly.
 
 For an already frozen plan whose agreed criteria are one flat numbered list,

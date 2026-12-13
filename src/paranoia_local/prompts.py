@@ -74,6 +74,7 @@ When diff_intent identifies "Acceptance: numbered items", use the actual numbers
 of the single flat numbered plan list only if those items are the agreed obligations. Never infer
 IDs by position or accept a mapping that omits a requirement. For PASS copy the matching
 diff_intent result sentence verbatim into observed, without its label, quotes or commentary.
+PASS needs one Candidate: line naming the full reviewed commit in diff_intent.
 Check the revision, procedure and supporting evidence independently. Aggregate test counts and
 success declarations alone are insufficient. Identify the criterion, expected result, observed
 evidence and gap (none if satisfied). Use tests-acceptance coverage for supporting citations.

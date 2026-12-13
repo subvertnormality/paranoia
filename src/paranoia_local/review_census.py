@@ -1182,12 +1182,16 @@ _CRITERION = re.compile(
     rf"({_NAMED_ID})[:.)](?=[ \t\r]|$)", re.M,
 )
 _OBSERVATION = re.compile(rf"({_NAMED_ID}|[0-9]+)[:.)](?=\s|$)")
-_SENTENCE_END = re.compile(r"\.\s+")
+_SENTENCE_END = re.compile(rf"\.\s+(?={_OBSERVATION.pattern})")
 
 
 def _criterion_ids(contract: str, intent: str) -> list[str]:
     """A caller may identify an existing flat numbered list, never renumber it."""
     named = _CRITERION.findall(contract)
+    # A differently formatted ID must not silently shrink the inventory.
+    possible = re.findall(rf"(?<!\w)({_NAMED_ID})[:.)]", contract)
+    if set(possible).difference(named):
+        return []
     if "Acceptance: numbered items" not in intent.splitlines():
         return named
     if named or "```" in contract or "~~~" in contract:
@@ -1256,8 +1260,12 @@ def _supported_rows(
             value = reading(row["observed"])
             if labels[key] != 1 or assessed[key] != 1:
                 gap = "No unique matching frozen criterion and assessment."
-            elif candidates and candidates != [head_id]:
-                gap = "Candidate mismatch. Rerun on the reviewed revision and supply its full Candidate: hash."
+            elif not head_id:
+                gap = "Commit the candidate and evaluate that revision for outcome credit."
+            elif not candidates:
+                gap = "Missing Candidate: line. Supply Candidate: <full reviewed commit hash> on its own line."
+            elif candidates != [head_id]:
+                gap = "Candidate mismatch. Rerun on the reviewed revision and supply exactly one Candidate: hash."
             elif len(values) > 1:
                 gap = f"Conflicting or repeated observations. Supply one current {key}: result."
             elif (values != [value] or len(value.split()) < 2

@@ -89,7 +89,7 @@ default and returns cited findings plus a computed convergence trailer.
 | `plan_path` | string | — | Absolute path to the optional contract; mutually exclusive with `plan_text` |
 | `plan_digest` | string | — | Optional 16-hex frozen digest or full 64-hex SHA-256 assertion; requires a plan |
 | `project_summary` | string | — | Neutral project description |
-| `diff_intent` | string | — | Intended result and current observations, e.g. `C1: Loader returned all three IDs.` Use one sentence per frozen ID. A separate `Candidate:` line takes the full reviewed Git hash. See [evidence handoff](../README.md#carry-the-evidence-into-code) for existing numbered plans, procedures and supporting evidence. |
+| `diff_intent` | string | — | Intended result and current observations, e.g. `C1: Loader returned all three IDs.` Use one sentence per frozen ID. PASS requires a committed review and exactly one separate `Candidate:` line with the full reviewed commit hash. Working-tree reviews retain structural authority. See [evidence handoff](../README.md#carry-the-evidence-into-code) for existing numbered plans, procedures and supporting evidence. |
 | `focus` | string | — | Optional review focus |
 | `stakes` | string | Modest internal-tool assumptions | Deployment, trust boundary, scale, and consequences |
 | `already_raised` | string array | `[]` | Accepted one-line `file:line` findings from earlier rounds |

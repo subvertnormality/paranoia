@@ -193,7 +193,7 @@ TOOLS: list[Tool] = [
                     ),
                 },
                 "project_summary": {"type": "string", "description": "Neutral factual description of the project (not advocacy). The reviewer tests the diff against it."},
-                "diff_intent": {"type": "string", "description": "Intended result plus candidate, inputs, environment and observed eval results. Treated as claims to verify."},
+                "diff_intent": {"type": "string", "description": "Intended result, inputs, environment and observed eval results. For outcome PASS include one Candidate: <full reviewed commit hash> line and one result per frozen ID, e.g. C1: Loader returned all three IDs. Treated as claims to verify."},
                 "focus": {"type": "string", "description": "Narrow the review to a specific concern."},
                 "already_raised": _ALREADY_RAISED,
                 "stakes": _STAKES,

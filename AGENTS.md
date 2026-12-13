@@ -3,8 +3,15 @@
 Start each binding plan criterion with a unique ID such as C1:. In each CODE
 diff_intent include Candidate: followed by the full reviewed hash on its own
 line, then the procedure, supporting artifacts and one observed sentence per ID.
+Outcome PASS requires a committed review and exactly one matching Candidate line.
+Commit and evaluate the reviewed revision before seeking credit for working-tree changes.
 For previously agreed numbered criteria use the README's numbered-item handoff.
 On UNVERIFIED collect the specific missing observation before reassessment.
+
+The pre-outcome proposal replay binds the five source files listed in
+tests/test_proposal_disposition_acceptance.py. Inspect their diff before refreshing
+the combined before/after digest on any edit. This only pins the reviewed change
+for replay of historical evidence. Test the current routes separately.
 Preserve the original lineage, contract and evidence. Keep future runs pending.
 
 For a CODE final, reconcile explicit acceptance IDs against the captured plan

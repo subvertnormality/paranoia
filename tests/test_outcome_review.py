@@ -3,12 +3,22 @@ import contextlib
 import json
 import os
 import runpy
+import subprocess
 
 import pytest
 
 from paranoia_local import inert_tree, prompts, review_census as rc, staged_protocol as sp
 from tests.test_beta_tiered_review import Harness, verdict
 from tests.test_review_census import wire
+
+
+def revision(h):
+    return subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=h.repo, text=True).strip()
+
+
+def supported(rows, plan, evidence):
+    sha = "a" * 40
+    return rc._supported_rows(rows, plan, f"Candidate: {sha}\n{evidence}", head_id=sha)
 
 
 @pytest.fixture
@@ -52,6 +62,7 @@ def test_deciding_roles_and_retry_keep_strategy(make_case, mode):
             assert "operator-X" not in prompt
             continue
         assert "operator-X" in prompt
+        assert "trusted local tool" in prompt
         assert "material consequence" in prompt
         assert ("independent expected" if mode == "plan" else "equivalent") in prompt
     assert "whole-artifact" in h.prompts[-1][0]
@@ -99,7 +110,8 @@ def test_consumer_contract_through_final(make_case, monkeypatch):
     assert consumer() == 2
     h.review(propose_patch=False)
     h.provider.invalid_once_for_role = "final"
-    result = h.review(diff_intent="Consumer read two.", propose_patch=False)
+    evidence = f"Candidate: {revision(h)}\nConsumer read two."
+    result = h.review(diff_intent=evidence, propose_patch=False)
     assert "NOT-BLOCKED" in verdict(result)
     assert "Outcome acceptance: PASS" in result and "consumer read two" in result
     assert h.audit()["staged_settlement"]["outcome"] == current
@@ -110,15 +122,15 @@ def test_consumer_contract_through_final(make_case, monkeypatch):
         assert "outcome" in schema["required"]
     with pytest.raises(ValueError, match="contract|lineage"):
         h.review(plan_text="C1: any truthy value.", propose_patch=False)
-    current = assessment("UNVERIFIED")
     h.write_code("value = 2\n# changed candidate\n")
     monkeypatch.setattr(h.provider, "_defective", lambda cwd: False)
-    stale = dict(diff_intent="Previous head only, owner run pending", propose_patch=False)
+    stale = dict(diff_intent=evidence, propose_patch=False)
     assert verdict(h.review(**stale)).startswith("CONVERGENCE: BLOCKED")
     result = h.review(**stale)
     assert "NOT-BLOCKED" in verdict(result)
     assert "Outcome acceptance: UNVERIFIED" in result
-    assert "owner must rerun" in result and "consumer read two" not in result
+    assert "Candidate mismatch" in result and "PASS · C1" not in result
+    assert h.audit()["staged_settlement"]["outcome"] == current
 
 
 def test_contract_free_is_never_assumed_pass(make_case):
@@ -209,7 +221,7 @@ def test_no_vacuous_success_or_trailer_injection(change, expected):
     outcome.update(change)
     settlement = {"outcome": outcome, "coverage": [{"id": "tests-acceptance", "summary": "pending"}]}
     evidence = dict(branch_final=True, contract_text="C1: read two",
-                    observations=observed)
+                    observations="Candidate: " + "a" * 40 + "\n" + observed, head_id="a" * 40)
     report = rc.render_review(settlement, state, **evidence)
     assert f"Outcome acceptance: {expected}" in report
     assert not any(line.startswith("CONVERGENCE:") for line in report.splitlines())
@@ -258,6 +270,7 @@ def test_lane_retry_preserves_strategy_without_leaking_to_consolidation(make_cas
 
     def retry(session, prompt, *args, **kwargs):
         assert "operator-X" in prompt and "material consequence" in prompt
+        assert "trusted local tool" in prompt
         assert "Search all checklist areas" in prompt
         assert "manifests" not in prompt
         return pending.pop(session)
@@ -288,7 +301,7 @@ def test_external_observation_is_owed_without_structural_debt(make_case, monkeyp
         return json.dumps(value)
 
     monkeypatch.setattr(h.provider, "_decision", pending)
-    opts = dict(diff_intent="C1: Consumer read two. Recovery started. No post-state.", propose_patch=False)
+    opts = dict(diff_intent=f"Candidate: {revision(h)}\nC1: Consumer read two.\nC2: Recovery started. No post-state.", propose_patch=False)
     h.review(plan_text="C1: expose two. C2: confirm restoration on next paper run.", **opts)
     report = h.review(**opts)
     assert verdict(report).startswith("CONVERGENCE: NOT-BLOCKED")
@@ -302,12 +315,12 @@ def test_partial_assessments_do_not_transfer_credit():
     rows = assessment()["criteria"]
     plan = "C1: export two.\nC2: verify A."
     supplied = "C1: Consumer read two."
-    projected, exact = rc._supported_rows(rows, plan, supplied)
+    projected, exact = supported(rows, plan, supplied)
     assert not exact and projected[0]["status"] == "PASS"
-    invented, _ = rc._supported_rows(rows, "No criteria.", supplied)
+    invented, _ = supported(rows, "No criteria.", supplied)
     assert invented[0]["status"] == "UNVERIFIED"
     rows.append(dict(rows[0], criterion="C2"))
-    unbound, exact = rc._supported_rows(rows, plan, "Consumer read two.")
+    unbound, exact = supported(rows, plan, "Consumer read two.")
     assert exact and all(r["status"] == "UNVERIFIED" for r in unbound)
 
 
@@ -322,7 +335,7 @@ def test_partial_assessments_do_not_transfer_credit():
 def test_exact_criterion_and_observation_binding(plan, observations, status):
     rows = assessment()["criteria"]
     rows.append(dict(rows[0], criterion="C2", observed="Restored A", expected="Restore A"))
-    projected, exact = rc._supported_rows(rows, plan, observations)
+    projected, exact = supported(rows, plan, observations)
     assert (exact and all(r["status"] == "PASS" for r in projected)) == (status == "PASS")
     assert all(r["status"] == "PASS" for r in rows)
 
@@ -354,7 +367,7 @@ def test_final_checks_frozen_inventory_and_current_observations(
     h.review(plan_text=contract, diff_intent="C1: Consumer read two. C2: account A restored.",
              propose_patch=False)
     evidence = "C1: Consumer read two. C2: " + ("account A restored" if expected == "PASS" else "started only")
-    report = h.review(diff_intent=evidence, propose_patch=False)
+    report = h.review(diff_intent=f"Candidate: {revision(h)}\n{evidence}", propose_patch=False)
     assert "NOT-BLOCKED" in verdict(report)
     assert f"Outcome acceptance: {expected}" in report
     assert h.audit()["staged_settlement"]["outcome"] == claimed
@@ -364,7 +377,7 @@ def test_final_checks_frozen_inventory_and_current_observations(
 @pytest.mark.parametrize("label", ["C1.", "C1)", "AC-1:", "C1:"])
 def test_label_punctuation_and_cross_reference(label):
     row = dict(assessment()["criteria"][0], criterion=label[:-1])
-    rows, exact = rc._supported_rows(
+    rows, exact = supported(
         [row], f"{label} Export two. See {label[:-1]}.", f"{label} Consumer read two.")
     assert exact and rows == [row]
 
@@ -374,18 +387,20 @@ def test_label_punctuation_and_cross_reference(label):
     ("C1: first.", "C1: consumer read two. C1: consumer read three."),
     ("C1: first.", "C1: consumer read three. Consumer read two."),
     ("C1: first.", "C1: consumer read two; actually this failed"),
+    ("C1: first.", "C1: consumer read two. That run later failed."),
+    ("C1: first.\n**C2.** second.", "C1: consumer read two."),
+    ("C1: first.\n+ C2) second.", "C1: consumer read two."),
     ("C1: first.", "Candidate: stale\nC1: consumer read two"),
 ])
 def test_ambiguous_or_unbound_row_loses_credit(plan, evidence):
-    rows, _ = rc._supported_rows(assessment()["criteria"], plan, evidence)
+    rows, _ = supported(assessment()["criteria"], plan, evidence)
     assert rows[0]["status"] == "UNVERIFIED"
 
 
 def test_numbered_contract_public_handoff(make_case, monkeypatch):
-    import subprocess
     h = make_case("branch")
     h.repair()
-    sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=h.repo, text=True).strip()
+    sha = revision(h)
     plan = "# Acceptance\nAgreed goals.\n\n1. Export two.\n2. Read account A."
     original = h.provider._decision
     claimed = assessment()
@@ -414,6 +429,9 @@ def test_numbered_contract_public_handoff(make_case, monkeypatch):
     claimed["criteria"].append(second)
     assert "Outcome acceptance: PASS" in final(evidence)
     assert "Candidate mismatch" in final(evidence.replace(sha, "0" * 40))
+    assert "Missing Candidate:" in final(evidence.split("\n", 1)[1])
+    assert "Missing Candidate:" in final(evidence.replace("Candidate:", "Candidate hash:"))
+    assert "Candidate mismatch" in final(f"Candidate: {sha}\n" + evidence)
     assert "UNVERIFIED" in final("3037 tests passed")
     assert "UNVERIFIED" in final(evidence.replace("2: Account A returned.", ""))
     assert "Outcome acceptance: PASS" in final(evidence)
@@ -426,12 +444,17 @@ def test_numbered_contract_public_handoff(make_case, monkeypatch):
 def test_numbered_items_must_be_unambiguous(plan):
     rows = [dict(assessment()["criteria"][0], criterion=k) for k in ("1", "2")]
     evidence = "Acceptance: numbered items\n1: consumer read two\n2: consumer read two"
-    projected, exact = rc._supported_rows(rows, plan, evidence)
+    projected, exact = supported(rows, plan, evidence)
     assert not exact and all(r["status"] == "UNVERIFIED" for r in projected)
 
 
 @pytest.mark.parametrize("claim", ["3037 tests passed", "All 3,037 tests passed", "Suite passed"])
 def test_aggregate_cannot_stand_for_a_consumer_observation(claim):
     row = dict(assessment()["criteria"][0], observed=claim)
-    projected, _ = rc._supported_rows([row], "C1: export two", claim)
+    projected, _ = supported([row], "C1: export two", claim)
     assert projected[0]["status"] == "UNVERIFIED"
+
+
+def test_working_tree_cannot_qualify_against_a_synthetic_revision():
+    rows, _ = rc._supported_rows(assessment()["criteria"], "C1: export two", "C1: consumer read two")
+    assert rows[0]["status"] == "UNVERIFIED" and "Commit" in rows[0]["gap"]
