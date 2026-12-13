@@ -175,12 +175,23 @@ After PLAN converges, pass the exact agreed plan to `critique_branch` as
 `plan_text` or an absolute `plan_path` on round 1 of the branch lineage.
 On each call, use `diff_intent` to give the goal, candidate revision, inputs,
 environment, command or observation source, and actual results against each
-criterion. For example, after running the two cases above, a handoff might read
+criterion. Give each binding criterion a unique label in the plan, for example
+`C1: decline overdrafts without changing the ledger` and `C2: allow exact spend`.
+Use the same labels for the observed results in `diff_intent`. An example handoff
+after running both cases follows.
 
-> Prevent overdrafts. On revision abc1234 in the isolated integration database,
-> the public debit API declined 101 against 100 and accepted 100 against 100.
-> Ledger reads on fresh accounts returned 100 with no entry and zero with one
-> debit respectively. See the debit integration test report for both requests.
+> Revision abc1234, isolated integration database, public debit API and ledger reads.
+>
+> C1: Debit 101 against 100 declined with balance 100 and no debit entry.
+>
+> C2: Debit 100 against 100 accepted with balance zero and one debit entry.
+
+The final matches the exact set of labelled criteria and checks each PASS against
+an observation in this call. Use one complete observation per label. A single
+criterion can use an unlabelled observation. Free-form plans remain reviewable.
+Without identifiable criteria or matching observations the overall outcome stays
+UNVERIFIED. Matching text checks attribution. The reviewer still judges relevance,
+and the project still owns the accuracy of the observations.
 
 Supply only observations you actually made. After edits, rerun affected cases
 and interactions. Reuse results only where equivalence is demonstrated and

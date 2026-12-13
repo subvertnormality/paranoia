@@ -3029,6 +3029,8 @@ def _staged_structural_review(
     review = replace(review, text=rc.render_review(
         settlement, state, rejected_payloads=rejected_payloads,
         branch_final=mode == cc.BRANCH_MODE and phase == "final",
+        contract_text=(lineage.branch_contract or {}).get("text", ""),
+        observations=(operator_context or {}).get("diff_intent") or "",
     ))
     trailer = _staged_success_trailer(
         lineage=lineage, state=state, mode=mode,

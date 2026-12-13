@@ -1,5 +1,10 @@
 # Repository agent instructions
 
+For a CODE final, reconcile explicit acceptance IDs against the captured plan
+and ground PASS observations in the current diff_intent. Unmatched coverage or
+observations leave acceptance unverified. Keep the original reviewer assessment
+in the audit and preserve independent structural settlement.
+
 Keep broad correctness review in PLAN and CODE at every round. Require a material
 consequence under the operator's stakes for blockers. PLAN challenges independent
 evals before design. CODE accepts demonstrated equivalent means within binding

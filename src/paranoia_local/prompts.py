@@ -53,7 +53,7 @@ Prefer executable behaviour checks and empirical observations for empirical clai
 Reuse adequate checks. Compare reuse or deletion on total work through acceptance, operational
 cost, coupling, reversibility and recovery. Simplicity blocks only for demonstrated material
 cost or risk. Separate binding outcomes and mandated methods from interchangeable design.
-Freeze sufficient criteria, constraints and eval rules in the plan. Leave review history and
+Give binding criteria unique labels (C1:, C2:). Freeze criteria, constraints and eval rules in the plan. Leave review history and
 optional work out. Require a feasible way to obtain evidence, never future results now."""
 
 _CODE_SUCCESS = """Check callers, boundaries, recovery, data integrity, security, regressions,
@@ -68,7 +68,9 @@ proven unaffected results where policy permits. A broken eval is a finding. An o
 external observation alone belongs to the project and does not require another correction."""
 
 _FINAL_OUTCOME = """Independently assess outcome against the frozen contract. In outcome.criteria
-give one compact row per binding criterion. Identify the criterion, expected result, observed
+give one compact row per binding criterion. Copy each frozen label exactly (e.g. C1).
+For PASS quote the actual observation from the matching diff_intent entry as a sentence without
+its label. A success declaration is insufficient. Identify the criterion, expected result, observed
 evidence and gap (none if satisfied). Use tests-acceptance coverage for supporting citations.
 PASS requires demonstrated behaviour on this revision, inputs and environment. Reading a test
 does not show it ran. FAIL requires a credible contradiction and smallest repair. Report material

@@ -89,7 +89,7 @@ default and returns cited findings plus a computed convergence trailer.
 | `plan_path` | string | — | Absolute path to the optional contract; mutually exclusive with `plan_text` |
 | `plan_digest` | string | — | Optional 16-hex frozen digest or full 64-hex SHA-256 assertion; requires a plan |
 | `project_summary` | string | — | Neutral project description |
-| `diff_intent` | string | — | Intended result and candidate-specific eval observations, treated as claims to verify |
+| `diff_intent` | string | — | Intended result and candidate-specific observations. Match frozen plan labels, e.g. `C1: Loader returned all three IDs.` Use a separate sentence for each. Unmatched evidence cannot support PASS. |
 | `focus` | string | — | Optional review focus |
 | `stakes` | string | Modest internal-tool assumptions | Deployment, trust boundary, scale, and consequences |
 | `already_raised` | string array | `[]` | Accepted one-line `file:line` findings from earlier rounds |

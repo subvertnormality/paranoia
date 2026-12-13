@@ -1174,23 +1174,69 @@ def trailer(
     return "\n".join(lines)
 
 
+# Only explicitly named criteria can be reconciled against a free-text plan.
+_CRITERION = re.compile(r"(?<!\w)((?:AC|C)-?[0-9]+)[:.)](?=\s|$)")
+
+
+def _supported_rows(
+    rows: list[dict[str, Any]], contract_text: str, observations: str,
+) -> tuple[list[dict[str, Any]], bool]:
+    """Project the report only. Preserve provider judgements in the audit."""
+    labels = _CRITERION.findall(contract_text)
+    agreed = set(labels)
+    exact = bool(agreed and len(labels) == len(agreed)
+                 and agreed == {row["criterion"] for row in rows})
+
+    def reading(text: str) -> str:
+        # Match whole observations, never a substring of a negation or longer value.
+        text = " ".join(text.split()).removesuffix(".")
+        text = text[:1].lower() + text[1:]
+        # Allow equivalent numeric readouts ("meter read 5" / "meter observed 5").
+        return re.sub(r" read (?=[+-]?[0-9])", " observed ", text)
+
+    supplied: set[tuple[str | None, str]] = set()
+    for line in re.split(r"[\n;]|\.(?=\s)", observations):
+        line = line.strip()
+        tag = _CRITERION.match(line)
+        value = reading(line[tag.end():] if tag else line)
+        if len(value.split()) >= 2:
+            supplied.add((tag[1] if tag else None, value))
+
+    projected = []
+    for row in rows:
+        key = row["criterion"]
+        if row["status"] == "PASS":
+            value = reading(row["observed"])
+            if key not in agreed:
+                row = dict(row, status="UNVERIFIED", gap="No matching frozen criterion.")
+            elif (key, value) not in supplied and not (len(agreed) == 1 and (None, value) in supplied):
+                row = dict(row, status="UNVERIFIED",
+                           gap="Supply the observed result in this review's diff_intent.")
+        projected.append(row)
+    return projected, exact
+
+
 def _render_outcome(
     settlement: dict[str, Any], state: dict[str, Any] | None,
+    contract_text: str, observations: str,
 ) -> tuple[str, str]:
     """Describe the current final only. Never update debt or clearance here."""
     assessment = settlement.get("outcome")
     if not assessment:
         return "UNVERIFIED", "Outcome acceptance: UNVERIFIED — no frozen criteria were assessed."
-    rows = assessment["criteria"]
+    rows, exact = _supported_rows(assessment["criteria"], contract_text, observations)
     qualified = bool(state and accepted_clear(state) and not state["acceptance"]["custom_override"])
     if any(row["status"] == "FAIL" for row in rows):
         status = "FAIL"
-    elif (qualified and rows and assessment["complete"] and assessment["constraints_met"]
+    elif (qualified and exact and rows and assessment["complete"] and assessment["constraints_met"]
           and all(row["status"] == "PASS" for row in rows)):
         status = "PASS"
     else:
         status = "UNVERIFIED"
     lines = [f"Outcome acceptance: {status}"]
+    if not exact:
+        lines.append("Cannot confirm exact coverage. Match each frozen criterion ID "
+                     "(e.g. C1:) to one assessment.")
     if not qualified:
         lines.append("The candidate lacks a qualified clear final.")
     if not rows or not assessment["complete"] or not assessment["constraints_met"]:
@@ -1207,7 +1253,7 @@ def _render_outcome(
 def render_review(
     settlement: dict[str, Any], state: dict[str, Any] | None = None, *,
     rejected_payloads: Sequence[Mapping[str, Any]] = (),
-    branch_final: bool = False,
+    branch_final: bool = False, contract_text: str = "", observations: str = "",
 ) -> str:
     """Restore the stable human response while JSON remains in Review.raw/audit state."""
     findings = list(settlement.get("findings", []))
@@ -1262,7 +1308,7 @@ def render_review(
             gaps += f"\n\nValidation diagnostics:\n\n{rendered}"
     works = "Nothing notable."
     if branch_final:
-        status, outcome = _render_outcome(settlement, state)
+        status, outcome = _render_outcome(settlement, state, contract_text, observations)
         if status == "PASS":
             works = outcome
         else:
