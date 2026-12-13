@@ -315,6 +315,24 @@ exclusion and model rejection. See [capture and binding policy](docs/tool-refere
 
 ## Tracked reviews
 
+Give PLAN the operator’s strategy in `context` and constraints in `stakes`.
+Write observable criteria and independent checks into the plan. Include a plausible
+wrong result the check would reject. Prove simpler alternatives against the same
+constraints. A technique mandated by the operator, policy or interface stays binding.
+
+Pass that exact plan to tracked CODE with `plan_text` or `plan_path` on round one.
+Send `diff_intent` on each call with the goal and actual observations, including
+candidate revision, inputs, environment, expected result and observed side effects.
+The project runs the checks. Treat results as evidence to inspect. After edits,
+refresh affected results and respect whole-candidate rerun requirements. Only the
+owner can change the target, preserving the prior result and starting a new lineage.
+
+The independent CODE final reports **outcome acceptance** separately from
+`CONVERGENCE`. PASS needs demonstrated coverage, FAIL identifies a contradiction,
+and UNVERIFIED identifies a gap or absent contract. A missing future observation
+can coexist with a clean review. A defective check or a material counterexample
+still needs a finding. The assessment grants no release or completion authority.
+
 Tracking is on by default for branch and plan reviews. A tracked review has three
 phases:
 

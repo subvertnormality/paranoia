@@ -1174,9 +1174,40 @@ def trailer(
     return "\n".join(lines)
 
 
+def _render_outcome(
+    settlement: dict[str, Any], state: dict[str, Any] | None,
+) -> tuple[str, str]:
+    """Describe the current final only. Never update debt or clearance here."""
+    assessment = settlement.get("outcome")
+    if not assessment:
+        return "UNVERIFIED", "Outcome acceptance: UNVERIFIED — no frozen criteria were assessed."
+    rows = assessment["criteria"]
+    qualified = bool(state and accepted_clear(state) and not state["acceptance"]["custom_override"])
+    if any(row["status"] == "FAIL" for row in rows):
+        status = "FAIL"
+    elif (qualified and rows and assessment["complete"] and assessment["constraints_met"]
+          and all(row["status"] == "PASS" for row in rows)):
+        status = "PASS"
+    else:
+        status = "UNVERIFIED"
+    lines = [f"Outcome acceptance: {status}"]
+    if not qualified:
+        lines.append("The candidate lacks a qualified clear final.")
+    if not rows or not assessment["complete"] or not assessment["constraints_met"]:
+        summary = next(row["summary"] for row in settlement["coverage"]
+                       if row["id"] == "tests-acceptance")
+        lines.append("Coverage or constraints incomplete — " + " ".join(summary.splitlines()))
+    for row in rows:
+        line = (f"- {row['status']} · {row['criterion']} — expected {row['expected']} · "
+                f"observed {row['observed']} · gap {row['gap']}")
+        lines.append(" ".join(line.splitlines()))
+    return status, "\n".join(lines)
+
+
 def render_review(
     settlement: dict[str, Any], state: dict[str, Any] | None = None, *,
     rejected_payloads: Sequence[Mapping[str, Any]] = (),
+    branch_final: bool = False,
 ) -> str:
     """Restore the stable human response while JSON remains in Review.raw/audit state."""
     findings = list(settlement.get("findings", []))
@@ -1229,8 +1260,15 @@ def render_review(
                 for issue in diagnostics[:3]
             )
             gaps += f"\n\nValidation diagnostics:\n\n{rendered}"
+    works = "Nothing notable."
+    if branch_final:
+        status, outcome = _render_outcome(settlement, state)
+        if status == "PASS":
+            works = outcome
+        else:
+            gaps = outcome if not rejected_payloads else outcome + "\n\n" + gaps
     return "\n\n".join((
-        "## What works\n\nNothing notable.",
+        "## What works\n\n" + works,
         "## What doesn't work\n\n" + rows(findings),
         "## Risks\n\nNothing notable.",
         "## Gaps\n\n" + gaps,

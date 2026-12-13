@@ -161,6 +161,7 @@ class FollowupContractEngine:
             assert '"role": "final"' in prompt
             text = _wire({
                 "role": "final", "governing_findings": [], "debt_outcomes": [],
+                "outcome": {"complete": False, "constraints_met": False, "criteria": []},
                 "class_outcomes": {}, "class_actions": {},
                 "coverage": _lane("behaviour")["coverage"],
             })
@@ -529,7 +530,7 @@ def test_public_handler_uses_one_captured_path_object_after_load(
 ):
     original = "# Frozen\nO1 exact"
     plan = tmp_path / f"{action}.md"
-    plan.write_text(original, encoding="utf-8")
+    plan.write_text(original, encoding="utf-8", newline="\n")
     scripted = ContractEngine()
     retry_prompts = []
     cache_bindings = []
@@ -628,7 +629,7 @@ def test_public_branch_consolidation_repairs_long_plan_anchor_manifest_only(
 ):
     contract = "\n".join(f"contract line {number}" for number in range(1, 5261))
     plan = tmp_path / "long-contract.md"
-    plan.write_text(contract, encoding="utf-8")
+    plan.write_text(contract, encoding="utf-8", newline="\n")
     valid_anchor = "plan:4001"
     invalid_anchor = "plan:40011"
     retry_prompts = []
@@ -724,6 +725,7 @@ def test_public_branch_consolidation_repairs_long_plan_anchor_manifest_only(
             row["evidence"] = [anchor]
         return _wire({
             "role":"final", "governing_findings":[], "debt_outcomes":[],
+            "outcome": {"complete": False, "constraints_met": False, "criteria": []},
             "class_outcomes":{}, "class_actions":{}, "coverage":coverage,
         })
 
@@ -796,7 +798,7 @@ def test_captured_path_survives_correction_final_and_settlement_identity(
     rendered = handlers._branch_contract_view(contract).rendered
     digest = hashlib.sha256(contract.encode()).hexdigest()
     plan = tmp_path / f"lifecycle-{action}.md"
-    plan.write_text(contract, encoding="utf-8")
+    plan.write_text(contract, encoding="utf-8", newline="\n")
     negative = NonconformingContractEngine()
 
     def census(self, prompt, *args, **kwargs):
@@ -874,7 +876,7 @@ def test_contract_view_is_injective_at_terminal_lf_and_rejects_other_separators(
 
 def test_absolute_path_is_captured_once_then_state_is_reused(tmp_path: Path):
     plan = tmp_path / "contract.md"
-    plan.write_text("frozen\ncontract", encoding="utf-8")
+    plan.write_text("frozen\ncontract", encoding="utf-8", newline="\n")
     captured = handlers._load_branch_contract({"plan_path": str(plan)})
     assert captured is not None
     plan.write_text("mutated", encoding="utf-8")

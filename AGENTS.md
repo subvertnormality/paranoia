@@ -1,5 +1,12 @@
 # Repository agent instructions
 
+Keep broad correctness review in PLAN and CODE at every round. Require a material
+consequence under the operator's stakes for blockers. PLAN challenges independent
+evals before design. CODE accepts demonstrated equivalent means within binding
+constraints. Report criterion evidence in the cold final separately from structural
+authority. Pending external observations belong to the project. Preserve advisory
+accounting, manifest-only consolidation, claim verification and the tiered schedule.
+
 Issue #160 requires the exact validated census source inventory in initial and
 same-session retry consolidation prompts for branch and plan, including cached
 censuses. Require coverage of advisory as well as blocking lane findings.

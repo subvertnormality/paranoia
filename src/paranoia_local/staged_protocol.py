@@ -541,7 +541,7 @@ def lane_schema(mode: str, lane: str, *, canonical: bool = False) -> dict[str, A
 
 
 def decision_schema(
-    mode: str, role: str, *, canonical: bool = False,
+    mode: str, role: str, *, canonical: bool = False, plan_contract: bool = False,
     active_classes: Sequence[dict[str, Any]] | None = None,
     outcome_class_ids: Sequence[str] = (),
     prior_concessions: dict[str, dict[str, Any]] | None = None,
@@ -630,6 +630,20 @@ def decision_schema(
             },
         )
     if role == "final":
+        if mode == cc.BRANCH_MODE and plan_contract:
+            # Report-only evidence. The provider projection requires every key,
+            # while historical settlements have no assessment to replay.
+            properties["outcome"] = _object({
+                "complete": {"type": "boolean"},
+                "constraints_met": {"type": "boolean"},
+                "criteria": _array(_object({
+                    "criterion": _string(500),
+                    "expected": _string(500),
+                    "observed": _string(MAX_SUMMARY_CHARS),
+                    "status": _string(16, enum=("PASS", "FAIL", "UNVERIFIED")),
+                    "gap": _string(500),
+                }), maximum=500),
+            })
         properties["coverage"] = _array(
             _coverage(canonical=canonical),
             maximum=len(CHECKLIST), minimum=len(CHECKLIST),
@@ -1125,6 +1139,7 @@ def decode_decision_with_issues(
     durable_debt: Sequence[dict[str, Any]] = (),
     prior_concessions: dict[str, dict[str, Any]] | None = None,
     require_closure_coverage: bool = True,
+    plan_contract: bool = False,
 ) -> tuple[dict[str, Any], list[str]]:
     """Decode the decision wire shape and retain canonical issues for fan-in."""
     outcome_ids = expected_outcome_class_ids(
@@ -1135,7 +1150,7 @@ def decode_decision_with_issues(
         decision_schema(
             mode, role, active_classes=active_classes,
             outcome_class_ids=outcome_ids,
-            prior_concessions=prior_concessions,
+            prior_concessions=prior_concessions, plan_contract=plan_contract,
         ),
         max_chars=MAX_DECISION_RESPONSE_CHARS,
     )
@@ -1150,7 +1165,7 @@ def decode_decision_with_issues(
         decision_schema(
             mode, role, canonical=True, active_classes=active_classes,
             outcome_class_ids=outcome_ids,
-            prior_concessions=prior_concessions,
+            prior_concessions=prior_concessions, plan_contract=plan_contract,
         ),
     )
     canonical["_wire_class_pointers"] = wire_pointers
@@ -1165,13 +1180,14 @@ def decode_decision(
     durable_debt: Sequence[dict[str, Any]] = (),
     prior_concessions: dict[str, dict[str, Any]] | None = None,
     require_closure_coverage: bool = True,
+    plan_contract: bool = False,
 ) -> dict[str, Any]:
     """Decode and structurally validate a decision before semantic layers run."""
     value, issues = decode_decision_with_issues(
         text, mode=mode, role=role, active_classes=active_classes,
         durable_debt=durable_debt,
         prior_concessions=prior_concessions,
-        require_closure_coverage=require_closure_coverage,
+        require_closure_coverage=require_closure_coverage, plan_contract=plan_contract,
     )
     _raise_semantic_issues(issues)
     return value
@@ -1391,6 +1407,8 @@ def materialize_decision_value(
     findings = value["governing_findings"]
     by_finding = _unique(findings, "id", "governing_findings", issues)
     _validate_finding_references(value, by_finding, role, issues)
+    if "outcome" in value:
+        _unique(value["outcome"]["criteria"], "criterion", "outcome/criteria", issues)
     classes = {row["class_id"]: row for row in active_classes}
     if len(classes) != len(active_classes):
         issues.append("/active_classes: duplicate class_id")
@@ -1819,6 +1837,8 @@ def materialize_decision_value(
     }
     if role == "final":
         result["coverage"] = value["coverage"]
+        if "outcome" in value:
+            result["outcome"] = value["outcome"]
     if finding_id_renames:
         result["_finding_id_renames"] = finding_id_renames
     if derived_evidence_extensions:
@@ -1837,13 +1857,14 @@ def materialize_decision(
     durable_debt: Sequence[dict[str, Any]] = (),
     prior_concessions: dict[str, dict[str, Any]] | None = None,
     require_closure_coverage: bool = True,
+    plan_contract: bool = False,
 ) -> dict[str, Any]:
     """Decode one semantic decision and project it to the durable V1 shape."""
     value = decode_decision(
         text, mode=mode, role=role, active_classes=active_classes,
         durable_debt=durable_debt,
         prior_concessions=prior_concessions,
-        require_closure_coverage=require_closure_coverage,
+        require_closure_coverage=require_closure_coverage, plan_contract=plan_contract,
     )
     return materialize_decision_value(
         value, mode=mode, role=role, source_ids=source_ids,

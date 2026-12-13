@@ -649,6 +649,8 @@ def _followup_fixture(tmp_path, *, mode, phase, class_count=1, concessions=False
 
         def run(self, prompt, *args, **kwargs):
             self.calls.append((prompt, kwargs.get("response_schema")))
+            if "outcome" in kwargs["response_schema"]["properties"]:
+                value["outcome"] = {"complete": False, "constraints_met": False, "criteria": []}
             text = wire(value)
             return Review(text=text, session_ref="scope-session", raw=text)
 
