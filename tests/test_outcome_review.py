@@ -390,11 +390,19 @@ def test_label_punctuation_and_cross_reference(label):
     ("C1: first.", "C1: consumer read two. That run later failed."),
     ("C1: first.\n**C2.** second.", "C1: consumer read two."),
     ("C1: first.\n+ C2) second.", "C1: consumer read two."),
+    ("C1: first.\n**C2**: second.", "C1: consumer read two."),
+    ("C1: first.\n## C2\nSecond.", "C1: consumer read two."),
+    ("C1: first.\n| AC-2 | second |", "C1: consumer read two."),
+    ("C1: first.\nC2 — second.", "C1: consumer read two."),
     ("C1: first.", "Candidate: stale\nC1: consumer read two"),
 ])
 def test_ambiguous_or_unbound_row_loses_credit(plan, evidence):
-    rows, _ = supported(assessment()["criteria"], plan, evidence)
-    assert rows[0]["status"] == "UNVERIFIED"
+    state = {"phase": "clear", "snapshot_digest": "s",
+             "acceptance": {"snapshot_digest": "s", "custom_override": False}}
+    sha = "a" * 40
+    status, report = rc._render_outcome(
+        {"outcome": assessment()}, state, plan, f"Candidate: {sha}\n{evidence}", sha)
+    assert status == "UNVERIFIED" and "UNVERIFIED · C1" in report
 
 
 def test_numbered_contract_public_handoff(make_case, monkeypatch):

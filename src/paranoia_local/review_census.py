@@ -1189,7 +1189,7 @@ def _criterion_ids(contract: str, intent: str) -> list[str]:
     """A caller may identify an existing flat numbered list, never renumber it."""
     named = _CRITERION.findall(contract)
     # A differently formatted ID must not silently shrink the inventory.
-    possible = re.findall(rf"(?<!\w)({_NAMED_ID})[:.)]", contract)
+    possible = re.findall(rf"\b{_NAMED_ID}\b", contract)
     if set(possible).difference(named):
         return []
     if "Acceptance: numbered items" not in intent.splitlines():

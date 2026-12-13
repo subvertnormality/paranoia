@@ -6,6 +6,7 @@ line, then the procedure, supporting artifacts and one observed sentence per ID.
 Outcome PASS requires a committed review and exactly one matching Candidate line.
 Commit and evaluate the reviewed revision before seeking credit for working-tree changes.
 For previously agreed numbered criteria use the README's numbered-item handoff.
+Undeclared standalone C or AC IDs leave coverage unverified even in mixed Markdown.
 On UNVERIFIED collect the specific missing observation before reassessment.
 
 The pre-outcome proposal replay binds the five source files listed in

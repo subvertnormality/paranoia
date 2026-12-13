@@ -175,7 +175,9 @@ After PLAN converges, pass the exact agreed plan to `critique_branch` as
 `plan_text` or an absolute `plan_path` on round 1 of the branch lineage.
 During PLAN, start each binding criterion on a separate line with a unique
 ID using C or AC, an optional hyphen and digits (`C1:`, `AC-2:`).
-Refer to it elsewhere by the bare ID. The final copies the
+Refer to it elsewhere by the bare ID. An undeclared standalone ID such as
+`C2` or `AC-2` leaves the inventory ambiguous, including in Markdown headings,
+emphasis and tables. The final copies the
 ID without punctuation. A period or closing parenthesis also works as the
 delimiter at the start of a line or sentence. Prefer the colon form.
 
