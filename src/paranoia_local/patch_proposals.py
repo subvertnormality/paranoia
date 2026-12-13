@@ -220,7 +220,9 @@ def render_prompt(context: ProposalContext) -> str:
     return (
         "The review is complete. Author only an unapplied candidate patch. Do not modify files, "
         "execute code, run tests, install packages, or browse. Satisfy governing requirements "
-        "rather than treating suggested syntax as mandatory. Cover related affected sites and "
+        "rather than treating suggested syntax as mandatory. Repair the shared cause, prefer "
+        "deletion or reuse where sufficient, preserve independent checks and frozen criteria, "
+        "cover related affected sites and "
         "avoid unrelated cleanup. Decline unsupported or uncertain work; tests are suggestions "
         "only and must not be claimed as executed. Read current pinned source before choosing "
         "exact old_text. Return one complete object matching the supplied schema.\n\n"

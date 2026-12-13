@@ -206,8 +206,7 @@ class TestCritiqueBranch:
         self, repo_with_branch: Path, tmp_path: Path
     ) -> None:
         # dogfood finding: the schema is 1-based and a non-positive round emits no ROUND
-        # line. It used to be silently ignored; silently ignoring a round the caller took
-        # the trouble to pass is how a loop believes it has a floor it never had. A
+        # line. Silently ignoring a round loses its ordering information. A
         # SUPPLIED round is now checked in both modes — only OMITTING it is the one-shot
         # mode's privilege.
         for extra in ({}, {"class_closure": False}):

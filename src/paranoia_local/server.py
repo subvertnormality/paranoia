@@ -88,8 +88,8 @@ _ROUND = {
         "strictly greater than the durable prior label; forward jumps count toward persistence, "
         "while a failed or rejected label may be retried. "
         "Tracked review uses it for lineage ordering while its cold census/final always cover "
-        "every in-scope severity and correction targets durable debt. The legacy one-shot "
-        "review retains the round-3 MAJOR-or-higher floor."
+        "every in-scope severity and correction targets durable debt. Round numbers never "
+        "suppress advisory findings or waive blockers."
     ),
 }
 
@@ -193,7 +193,7 @@ TOOLS: list[Tool] = [
                     ),
                 },
                 "project_summary": {"type": "string", "description": "Neutral factual description of the project (not advocacy). The reviewer tests the diff against it."},
-                "diff_intent": {"type": "string", "description": "What the diff is SUPPOSED to achieve — treated as a claim to verify."},
+                "diff_intent": {"type": "string", "description": "Intended result, inputs, environment and observed eval results. For outcome PASS include one Candidate: <full reviewed commit hash> line and one result per frozen ID, e.g. C1: Loader returned all three IDs. Treated as claims to verify."},
                 "focus": {"type": "string", "description": "Narrow the review to a specific concern."},
                 "already_raised": _ALREADY_RAISED,
                 "stakes": _STAKES,

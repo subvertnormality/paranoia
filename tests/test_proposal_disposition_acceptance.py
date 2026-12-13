@@ -45,6 +45,27 @@ def _branch_proposal_handler_ast(raw):
     return ast.dump(tree, include_attributes=False)
 
 
+def _before_outcome_review(root):
+    """Pin both sides of the exact review changes before replaying the older receipt.
+
+    The native run cannot qualify new reviewer behaviour. Keep the previous
+    proposal-route checks against their original inputs and reject any drift
+    in the current files, including unrelated edits inside changed functions.
+    Any edit to these five files needs review and a refreshed combined digest.
+    This checks the exact before/after bytes, not current proposal behaviour.
+    """
+    base = "ca0649fbd3a3c69cb8d4eb0c702a7c45651c7655"
+    historical = {}
+    binding = hashlib.sha256()
+    for name in ("handlers.py", "server.py", "patch_proposals.py", "review_census.py", "prompts.py"):
+        path = f"src/paranoia_local/{name}"
+        historical[path] = subprocess.check_output(["git", "show", f"{base}:{path}"], cwd=root)
+        binding.update(hashlib.sha256(historical[path]).digest())
+        binding.update(hashlib.sha256((root / path).read_bytes()).digest())
+    assert binding.hexdigest() == "7f6ddda8ff0adaf8571a192f6963c3cae8e5dd1b7ef8962e978dade654c55180"
+    return historical
+
+
 def _historical_census_consolidation_source(source):
     text = source.decode("utf-8")
     helpers = [
@@ -152,11 +173,24 @@ def test_native_proposal_disposition_acceptance(name, current):
     # constants are outside this proposal route; all other prompt AST stays exact.
     # The retained run does not qualify these later changes as new native evidence.
     if current:
+        historical = _before_outcome_review(ROOT)
         for path in ("handlers.py", "class_closure.py", "proposal_disposition.py", "server.py",
                      "patch_proposals.py", "engines.py", "review_census.py", "prompts.py",
                      "proposal_checkout.py"):
             relative = f"src/paranoia_local/{path}"
-            source = (ROOT / relative).read_bytes()
+            source = historical[relative] if relative in historical else (ROOT / relative).read_bytes()
+            if path == "class_closure.py":
+                # Reconstruct only the two class instructions and their docstring.
+                source = source.replace(
+                    b"Report all severities every round. If a ",
+                    b"The ROUND severity floor does not apply to them. If a ",
+                ).replace(
+                    b"Report all severities every round. Where ",
+                    b"The ROUND severity floor does not apply to any entry here, and where ",
+                ).replace(
+                    b"reporting at every\n    severity and precedence",
+                    b"exemption from the\n    round floor and precedence",
+                )
             if path == "handlers.py":
                 source = _historical_census_consolidation_source(source)
                 assert _branch_proposal_handler_ast(source) == _branch_proposal_handler_ast(blob(relative))

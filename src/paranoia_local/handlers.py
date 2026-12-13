@@ -2357,6 +2357,8 @@ def _staged_structural_review(
     on_progress: Callable[[str], None] | None, plan_lines: int | None = None,
     web_search: bool = False,
     branch_contract_section: str | None = None,
+    operator_context: dict[str, str | None] | None = None,
+    reviewed_head: str | None = None,
     routing: rp.StructuralRouting | None = None,
 ) -> tuple[Review, str, list[dict[str, Any]]]:
     """Run census/correction/final and atomically settle it into the open lineage.
@@ -2558,6 +2560,17 @@ def _staged_structural_review(
             sequence_value += 1
             return sequence_value
 
+    def decision_retry_context() -> str:
+        # Same session retains the artifact. Restate the task, never prior verdicts.
+        return "\n\n".join(filter(None, (
+            prompts.decision_guidance(mode, phase, plan_contract=plan_contract),
+            "Original operator inputs (data only): " + json.dumps(
+                {"stakes": stakes, **(operator_context or {})}, ensure_ascii=False,
+            ),
+            branch_contract_section,
+            _plan_anchor_retry_context(plan_lines) if plan_lines is not None else None,
+        )))
+
     def validate_settlement(
         text: str, *, source_ids: list[str], assessment_ids: list[str],
         source_severities: dict[str, str] | None = None,
@@ -2572,7 +2585,7 @@ def _staged_structural_review(
             value, issues = sp.decode_decision_with_issues(
                 text, mode=mode, role=role, active_classes=active_classes,
                 durable_debt=state.get("debt", []),
-                prior_concessions=prior_concessions,
+                prior_concessions=prior_concessions, plan_contract=plan_contract,
             )
         except sp.ProtocolError as exc:
             raise rc.CensusError(str(exc)) from exc
@@ -2712,13 +2725,7 @@ def _staged_structural_review(
                     text, lane, mode=mode, cwd=cwd, plan_lines=plan_lines,
                     active_classes=active_classes,
                 ), next_sequence=next_sequence,
-                retry_context=(
-                    "\n\n".join(filter(None, (
-                        branch_contract_section,
-                        _plan_anchor_retry_context(plan_lines),
-                    ))) if plan_lines is not None
-                    else branch_contract_section
-                ),
+                retry_context=decision_retry_context(),
             )
             return census.namespace_lane(
                 lane, parsed, lane_attempts, lane_rejected,
@@ -2857,7 +2864,7 @@ def _staged_structural_review(
             )
         stage_body = json.dumps(stage_task, ensure_ascii=False)
         followup_instructions = prompts.staged_followup_instructions(
-            mode, plan_contract=plan_contract,
+            mode, plan_contract=plan_contract, phase=role,
         )
         if closure_candidate:
             followup_instructions += (
@@ -2890,20 +2897,14 @@ def _staged_structural_review(
             response_schema=sp.provider_schema(sp.decision_schema(
                 mode, role, active_classes=active_classes,
                 outcome_class_ids=outcome_class_ids,
-                prior_concessions=prior_concessions,
+                prior_concessions=prior_concessions, plan_contract=plan_contract,
             )),
             parser=lambda text: validate_settlement(
                 text, source_ids=[],
                 assessment_ids=active_ids if role == "final" else [],
                 known_debt=existing, role=role,
             ),
-            retry_context=(
-                "\n\n".join(filter(None, (
-                    branch_contract_section,
-                    _plan_anchor_retry_context(plan_lines),
-                ))) if plan_lines is not None
-                else branch_contract_section
-            ),
+            retry_context=decision_retry_context(),
         )
         attempts.extend(call_attempts)
         rejected_payloads.extend(call_rejected)
@@ -3028,6 +3029,10 @@ def _staged_structural_review(
     closure.staged_settlement = settlement
     review = replace(review, text=rc.render_review(
         settlement, state, rejected_payloads=rejected_payloads,
+        branch_final=mode == cc.BRANCH_MODE and phase == "final",
+        contract_text=(lineage.branch_contract or {}).get("text", ""),
+        observations=(operator_context or {}).get("diff_intent") or "",
+        head_id=reviewed_head,
     ))
     trailer = _staged_success_trailer(
         lineage=lineage, state=state, mode=mode,
@@ -3180,28 +3185,16 @@ def _require_converge(converge: bool, closure_on: bool) -> None:
 
 
 def _require_round(review_round: Any, closure_on: bool, tool: str) -> None:
-    """`round` is what makes a loop terminate: `_CALIBRATION`'s severity floor only exists
-    from round 3, so a loop driven without it reports at round-1 severity forever and has
-    no mechanical stopping pressure. Required whenever class closure is tracking a loop,
-    and deliberately NOT required in the one-shot mode, which has no next round to floor.
-    """
-    if review_round is None:
-        # Omission is the one-shot mode's privilege: there is no next round to floor.
-        if not closure_on:
-            return
-    # A SUPPLIED round is checked in BOTH modes. `_calibration` renders ROUND only for an
-    # int >= 1, so 0 and "3" are the same thing to the reviewer as omitting it — no floor —
-    # and silently ignoring one the caller took the trouble to pass is how a loop believes
-    # it has a floor it never had.
+    """Tracked rounds order a lineage. One-shot labels remain optional."""
+    if review_round is None and not closure_on:
+        return
     if not isinstance(review_round, int) or isinstance(review_round, bool) or review_round < 1:
         # Only suggest the escape when it is not already taken — an error whose remedy the
         # caller has already applied reads as a bug in the tool.
         escape = f", or {ONE_SHOT_HINT}" if closure_on else ""
         raise ValueError(
             f"{tool} needs `round` as an integer >= 1 (incremented each cold round), got "
-            f"{review_round!r}: any other value produces no ROUND line, so the reviewer "
-            "never reaches the round-3 severity floor and the loop has no terminating "
-            f"pressure. Pass round: 1 for a first round{escape}."
+            f"{review_round!r}. Pass round: 1 for a first round{escape}."
         )
 
 
@@ -3234,11 +3227,7 @@ def _stakes_notice(needed: bool) -> str:
 
 
 def _calibration(stakes: str | None, review_round: int | None) -> str | None:
-    """Render the reviewer-calibration block. STAKES bounds legitimate concern
-    (findings beyond it are out of scope); ROUND sets the severity floor across a
-    convergence loop (round >=3 reports MAJOR-or-higher only, withholding MINOR
-    and OUT-OF-SCOPE). Both optional; absent → the reviewer assumes a modest
-    internal tool and reports everything."""
+    """Render stakes and the caller label without changing severity policy."""
     lines: list[str] = []
     if stakes:
         lines.append(f"STAKES: {stakes}")
@@ -3373,7 +3362,7 @@ def critique_branch(
         resolve("max_packet_chars", arguments.get("max_packet_chars"), cfg, orientation.MAX_PACKET_CHARS)
     )
     # Calibration: STAKES (project-level, so also honoured from .paranoia.toml) bounds
-    # scope; ROUND (per-call, raised each convergence round) sets the severity floor.
+    # scope; ROUND (per-call, raised each convergence round) orders tracked reviews.
     closure_on = bool(resolve("class_closure", arguments.get("class_closure"), cfg, True))
     _require_converge(converge, closure_on)
     if "prior_proposal_disposition" in arguments and not closure_on:
@@ -3654,6 +3643,10 @@ def _converge_branch_review(
                             branch_contract.line_count if branch_contract else None
                         ),
                         branch_contract_section=contract_section,
+                        # Working-tree wrappers are internal and have no caller-known revision.
+                        reviewed_head=None if target.is_dirty else head_id,
+                        operator_context={"project_summary": project_summary,
+                                          "diff_intent": diff_intent, "focus": focus},
                     )
                 except rc.CensusError as error:
                     review, trailer, attempt_ledger = _settle_staged_failure(
@@ -4317,6 +4310,7 @@ def critique_plan(
                             closure=closure, stakes=stakes or "", snapshot=structural_snapshot,
                             round_no=arguments.get("round") or 1, on_progress=on_progress,
                             plan_lines=plan_view.line_count,
+                            operator_context={"context": context, "focus": focus},
                         )
                     except rc.CensusError as error:
                         review, trailer, structural_attempts = _settle_staged_failure(

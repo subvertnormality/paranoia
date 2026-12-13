@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from collections import Counter
 from copy import deepcopy
 from dataclasses import dataclass
 from typing import Any, Iterable, Mapping, Sequence
@@ -1174,9 +1175,156 @@ def trailer(
     return "\n".join(lines)
 
 
+# A reference in prose ("see C1.") is not another declaration.
+_NAMED_ID = r"(?:AC|C)-?[0-9]+"
+_CRITERION = re.compile(
+    rf"(?:(?<!\w)(?={_NAMED_ID}:)|(?:^|(?<=\.))[ \t]*(?:[-*] )?)"
+    rf"({_NAMED_ID})[:.)](?=[ \t\r]|$)", re.M,
+)
+_OBSERVATION = re.compile(rf"({_NAMED_ID}|[0-9]+)[:.)](?=\s|$)")
+_SENTENCE_END = re.compile(rf"\.\s+(?={_OBSERVATION.pattern})")
+
+
+def _criterion_ids(contract: str, intent: str) -> list[str]:
+    """A caller may identify an existing flat numbered list, never renumber it."""
+    named = _CRITERION.findall(contract)
+    # A differently formatted ID must not silently shrink the inventory.
+    # Only letters and numbers join tokens. Markdown can use underscores for emphasis.
+    possible = re.findall(rf"(?<![^\W_]){_NAMED_ID}(?![^\W_])", contract)
+    if set(possible).difference(named):
+        return []
+    if "Acceptance: numbered items" not in intent.splitlines():
+        return named
+    if named or "```" in contract or "~~~" in contract:
+        return []
+    labels = []
+    for line in contract.split("\n"):
+        if not line.strip():
+            continue
+        item = re.match(r"([0-9]+)\. +\S", line)
+        if item:
+            if item[1] != str(len(labels) + 1):
+                return []
+            labels.append(item[1])
+        elif labels or re.match(r"\s*[0-9]+[.):]", line):
+            return []
+    return labels
+
+
+def _supported_rows(
+    rows: list[dict[str, Any]], contract_text: str, observations: str,
+    *, head_id: str | None = None, diagnostics: list[str] | None = None,
+) -> tuple[list[dict[str, Any]], bool]:
+    """Reconcile report credit without modifying the reviewer's audit rows."""
+    labels = Counter(_criterion_ids(contract_text, observations))
+    assessed = Counter(row["criterion"] for row in rows)
+    notes = diagnostics if diagnostics is not None else []
+    if not labels:
+        notes.append("No unambiguous frozen IDs. Use the agreed labels or identify a single "
+                     "flat numbered plan list with 'Acceptance: numbered items' in diff_intent.")
+    for key, count in labels.items():
+        if count > 1:
+            notes.append(f"Duplicate frozen ID {key}. Owner clarification requires a new contract lineage.")
+        if key not in assessed:
+            notes.append(f"Missing assessment for {key}. Supply {key}: <observed result> and request reassessment.")
+    for key in sorted(assessed.keys() - labels.keys()):
+        notes.append("Unknown assessment ID " + " ".join(key.splitlines()) + ". Use the exact frozen ID.")
+
+    def reading(text: str) -> str:
+        value = " ".join(text.split()).removesuffix(".")
+        return value[:1].lower() + value[1:]
+
+    candidates = []
+    supplied: dict[str, list[str]] = {}
+    for line in observations.split("\n"):
+        line = line.strip()
+        if line.lower().startswith("candidate:"):
+            candidates.append(line.partition(":")[2].strip())
+            continue
+        # Consume the tag before looking for a sentence boundary (including C1.).
+        start = 0
+        while start < len(line):
+            tag = _OBSERVATION.match(line, start)
+            key = tag[1] if tag else ""
+            start = tag.end() if tag else start
+            end = _SENTENCE_END.search(line, start)
+            supplied.setdefault(key, []).append(reading(line[start:end.start() if end else None]))
+            start = end.end() if end else len(line)
+
+    projected = []
+    for row in rows:
+        key = row["criterion"]
+        if row["status"] == "PASS":
+            values = supplied.get(key, [])
+            if len(labels) == 1 and set(supplied) == {""} and not key.isdigit():
+                values = supplied[""]
+            value = reading(row["observed"])
+            if labels[key] != 1 or assessed[key] != 1:
+                gap = "No unique matching frozen criterion and assessment."
+            elif not head_id:
+                gap = "Commit the candidate and evaluate that revision for outcome credit."
+            elif not candidates:
+                gap = "Missing Candidate: line. Supply Candidate: <full reviewed commit hash> on its own line."
+            elif candidates != [head_id]:
+                gap = "Candidate mismatch. Rerun on the reviewed revision and supply exactly one Candidate: hash."
+            elif len(values) > 1:
+                gap = f"Conflicting or repeated observations. Supply one current {key}: result."
+            elif (values != [value] or len(value.split()) < 2
+                  or re.fullmatch(r"(?:all )?(?:[\d,]+ )?(?:tests? |suite )?passed(?: in .*)?",
+                                  value, re.I)):
+                gap = f"Supply {key}: <specific observed result> in current diff_intent and quote it exactly."
+            else:
+                gap = None
+            if gap:
+                row = dict(row, status="UNVERIFIED", gap=gap)
+        projected.append(row)
+    return projected, bool(labels and labels == assessed and max(labels.values()) == 1)
+
+
+def _render_outcome(
+    settlement: dict[str, Any], state: dict[str, Any] | None,
+    contract_text: str, observations: str, head_id: str | None = None,
+) -> tuple[str, str]:
+    """Describe the current final only. Never update debt or clearance here."""
+    assessment = settlement.get("outcome")
+    if not assessment:
+        return "UNVERIFIED", "Outcome acceptance: UNVERIFIED — no frozen criteria were assessed."
+    notes: list[str] = []
+    rows, exact = _supported_rows(assessment["criteria"], contract_text, observations,
+                                  head_id=head_id, diagnostics=notes)
+    qualified = bool(state and accepted_clear(state) and not state["acceptance"]["custom_override"])
+    if any(row["status"] == "FAIL" for row in rows):
+        status = "FAIL"
+    elif (qualified and exact and rows and assessment["complete"] and assessment["constraints_met"]
+          and all(row["status"] == "PASS" for row in rows)):
+        status = "PASS"
+    else:
+        status = "UNVERIFIED"
+    lines = [f"Outcome acceptance: {status}"]
+    lines.extend(notes[:500])  # Same bound as the final's criterion rows.
+    if len(notes) > 500:
+        lines.append(f"{len(notes) - 500} more coverage issues. Check the full frozen inventory.")
+    if status == "UNVERIFIED":
+        lines.append("Collect missing evidence before requesting a higher round on this lineage. "
+                     "Leave future observations with the project. A gap alone requires no code change.")
+    if not qualified:
+        lines.append("The candidate lacks a qualified clear final.")
+    if not rows or not assessment["complete"] or not assessment["constraints_met"]:
+        summary = next(row["summary"] for row in settlement["coverage"]
+                       if row["id"] == "tests-acceptance")
+        lines.append("Coverage or constraints incomplete — " + " ".join(summary.splitlines()))
+    for row in rows:
+        line = (f"- {row['status']} · {row['criterion']} — expected {row['expected']} · "
+                f"observed {row['observed']} · gap {row['gap']}")
+        lines.append(" ".join(line.splitlines()))
+    return status, "\n".join(lines)
+
+
 def render_review(
     settlement: dict[str, Any], state: dict[str, Any] | None = None, *,
     rejected_payloads: Sequence[Mapping[str, Any]] = (),
+    branch_final: bool = False, contract_text: str = "", observations: str = "",
+    head_id: str | None = None,
 ) -> str:
     """Restore the stable human response while JSON remains in Review.raw/audit state."""
     findings = list(settlement.get("findings", []))
@@ -1229,8 +1377,15 @@ def render_review(
                 for issue in diagnostics[:3]
             )
             gaps += f"\n\nValidation diagnostics:\n\n{rendered}"
+    works = "Nothing notable."
+    if branch_final:
+        status, outcome = _render_outcome(settlement, state, contract_text, observations, head_id)
+        if status == "PASS":
+            works = outcome
+        else:
+            gaps = outcome if not rejected_payloads else outcome + "\n\n" + gaps
     return "\n\n".join((
-        "## What works\n\nNothing notable.",
+        "## What works\n\n" + works,
         "## What doesn't work\n\n" + rows(findings),
         "## Risks\n\nNothing notable.",
         "## Gaps\n\n" + gaps,

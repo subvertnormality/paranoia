@@ -39,7 +39,7 @@ def test_issue133_refresh_preserves_original_native_evidence(prefix):
     paths = list((ROOT / "docs").glob(prefix + "_acceptance_*.json"))
     assert len(paths) == 1
     path = paths[0]
-    original = json.loads(subprocess.run(["git", "show", f"{BASE}:{path.relative_to(ROOT)}"],
+    original = json.loads(subprocess.run(["git", "show", f"{BASE}:{path.relative_to(ROOT).as_posix()}"],
                                         cwd=ROOT, check=True, capture_output=True, text=True).stdout)
     current = deepcopy(json.loads(path.read_text()))
     _restore_allowances(original, current)

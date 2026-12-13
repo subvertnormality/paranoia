@@ -994,7 +994,7 @@ EXEMPT_HEADER = "=== CLAIMED EXEMPT — challenge any that is not genuinely a fa
 
 _UNCLOSED_INSTRUCTION = (
     "These were reported in an earlier round and are NOT closed. Report every surviving "
-    "match, marked [RECURRENCE <id>]. The ROUND severity floor does not apply to them. If a "
+    "match, marked [RECURRENCE <id>]. Report all severities every round. If a "
     "finding of yours is an instance of one of these, report it as a recurrence of that id — "
     "do NOT register it as a new class. Where this block and the already-raised block "
     "conflict, THIS block governs."
@@ -1026,7 +1026,7 @@ def render_unclosed(lineage: Lineage) -> str | None:
 _UNMECHANIZED_INSTRUCTION = (
     "No predicate can check these — you are the check. Re-verify EVERY entry by its "
     "procedure, including the closed ones: a closed class is exactly what `REOPEN` "
-    "exists for. The ROUND severity floor does not apply to any entry here, and where "
+    "exists for. Report all severities every round. Where "
     "this block and the already-raised block conflict, THIS block governs. Emit "
     "`CLOSED: <id>` when one is genuinely closed, or `REOPEN: <id>` when a closed one "
     "is violated again — report a closed one's recurrence whatever its individual "
@@ -1038,8 +1038,8 @@ def render_unmechanized(lineage: Lineage) -> str | None:
     """Every unmechanized class, open and closed alike.
 
     Two independent properties, and welding them together produced a false clearance
-    in review (plan proposal §4). This block carries the FIRST: exemption from the
-    round floor and precedence over `already_raised`, for *all* of these classes —
+    in review (plan proposal §4). This block carries the FIRST: reporting at every
+    severity and precedence over `already_raised`, for *all* of these classes —
     `docs/class_closure_plan.md` §2.10's "always shown, never floor-suppressed", which
     is what makes `REOPEN` reachable at round 3+. The SECOND — which of them forbid a
     `CONVERGED` — is the strictly narrower "open AND blocking-severity" set, which each

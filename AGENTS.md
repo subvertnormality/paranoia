@@ -1,5 +1,36 @@
 # Repository agent instructions
 
+For multi-card delivery, follow the README coordinator guidance. Name the
+consumer of each card's promise and the owner of the combined-revision check.
+Keep delivery evidence separate from individual card verdicts.
+
+Start each binding plan criterion with a unique ID such as C1:. In each CODE
+diff_intent include Candidate: followed by the full reviewed hash on its own
+line, then the procedure, supporting artifacts and one observed sentence per ID.
+Outcome PASS requires a committed review and exactly one matching Candidate line.
+Commit and evaluate the reviewed revision before seeking credit for working-tree changes.
+For previously agreed numbered criteria use the README's numbered-item handoff.
+Undeclared standalone C or AC IDs leave coverage unverified even in mixed Markdown.
+On UNVERIFIED collect the specific missing observation before reassessment.
+
+The pre-outcome proposal replay binds the five source files listed in
+tests/test_proposal_disposition_acceptance.py. Inspect their diff before refreshing
+the combined before/after digest on any edit. This only pins the reviewed change
+for replay of historical evidence. Test the current routes separately.
+Preserve the original lineage, contract and evidence. Keep future runs pending.
+
+For a CODE final, reconcile explicit acceptance IDs against the captured plan
+and ground PASS observations in the current diff_intent. Unmatched coverage or
+observations leave acceptance unverified. Keep the original reviewer assessment
+in the audit and preserve independent structural settlement.
+
+Keep broad correctness review in PLAN and CODE at every round. Require a material
+consequence under the operator's stakes for blockers. PLAN challenges independent
+evals before design. CODE accepts demonstrated equivalent means within binding
+constraints. Report criterion evidence in the cold final separately from structural
+authority. Pending external observations belong to the project. Preserve advisory
+accounting, manifest-only consolidation, claim verification and the tiered schedule.
+
 Issue #160 requires the exact validated census source inventory in initial and
 same-session retry consolidation prompts for branch and plan, including cached
 censuses. Require coverage of advisory as well as blocking lane findings.
