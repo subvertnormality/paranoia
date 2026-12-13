@@ -290,6 +290,19 @@ def test_external_observation_is_owed_without_structural_debt(make_case, monkeyp
     assert len(h.provider.calls) == 5
 
 
+def test_partial_assessments_do_not_transfer_credit():
+    rows = assessment()["criteria"]
+    plan = "C1: export two.\nC2: verify A."
+    supplied = "C1: Consumer read two."
+    projected, exact = rc._supported_rows(rows, plan, supplied)
+    assert not exact and projected[0]["status"] == "PASS"
+    invented, _ = rc._supported_rows(rows, "No criteria.", supplied)
+    assert invented[0]["status"] == "UNVERIFIED"
+    rows.append(dict(rows[0], criterion="C2"))
+    unbound, exact = rc._supported_rows(rows, plan, "Consumer read two.")
+    assert exact and all(r["status"] == "UNVERIFIED" for r in unbound)
+
+
 @pytest.mark.parametrize("plan, observations, status", [
     ("C1: export two. C2: verify account A.", "C1: Consumer read two. C2: Restored A.", "PASS"),
     ("C1: export two. C2: verify account A.", "C1: Restored A. C2: Consumer read two.", "UNVERIFIED"),
