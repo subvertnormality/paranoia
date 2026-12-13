@@ -378,7 +378,7 @@ def test_final_checks_frozen_inventory_and_current_observations(
 def test_label_punctuation_and_cross_reference(label):
     row = dict(assessment()["criteria"][0], criterion=label[:-1])
     rows, exact = supported(
-        [row], f"{label} Export two. See {label[:-1]}.", f"{label} Consumer read two.")
+        [row], f"{label} Export two. See {label[:-1]}. Check ABC2 and C2D.", f"{label} Consumer read two.")
     assert exact and rows == [row]
 
 
@@ -391,6 +391,8 @@ def test_label_punctuation_and_cross_reference(label):
     ("C1: first.\n**C2.** second.", "C1: consumer read two."),
     ("C1: first.\n+ C2) second.", "C1: consumer read two."),
     ("C1: first.\n**C2**: second.", "C1: consumer read two."),
+    ("C1: first.\n_C2_: second.", "C1: consumer read two."),
+    ("C1: first.\n__C2__: second.", "C1: consumer read two."),
     ("C1: first.\n## C2\nSecond.", "C1: consumer read two."),
     ("C1: first.\n| AC-2 | second |", "C1: consumer read two."),
     ("C1: first.\nC2 — second.", "C1: consumer read two."),
