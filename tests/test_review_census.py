@@ -808,7 +808,8 @@ def test_closure_candidate_directives_are_absent_from_excluded_followups(
     # shared authoring addition removed. All other prompt bytes still bind.
     addition = "\n\n" + prompts.CLASS_AUTHORING_INSTRUCTIONS
     assert prompt.count(addition) == 1
-    historical_prompt = prompt.replace(addition, "", 1)
+    from scripts.acceptance_sources import before_outcome_guidance
+    historical_prompt = before_outcome_guidance(prompt.replace(addition, "", 1), mode)
     # The beta final (docs/beta-tiered-review-plan.md §4) appends one server-owned
     # `closed_class_history` context key; remove only that key to keep this oracle.
     assert ("closed_class_history" in task) == (phase == "final")
@@ -2051,7 +2052,7 @@ def test_keyed_handler_acceptance_replays_production_lifecycle(tmp_path):
     )
     assert artifact["version"] == 1
     committed = json.loads(subprocess.run(
-        ["git", "show", f"HEAD:{artifact_path.relative_to(root)}"], cwd=root,
+        ["git", "show", f"HEAD:{artifact_path.relative_to(root).as_posix()}"], cwd=root,
         capture_output=True, text=True, check=True,
     ).stdout)
     assert committed == artifact

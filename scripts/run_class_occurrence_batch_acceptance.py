@@ -95,6 +95,8 @@ def _sha_text(value: str) -> str:
 
 def _historical_no_concession_prompt(prompt: str) -> str:
     """Project the empty-concession additions out of this retained prompt."""
+    from scripts.acceptance_sources import before_outcome_guidance
+    prompt = before_outcome_guidance(prompt, "branch")
     # Exact inverse of the later authoring addition; the complete historical
     # prompt must still match the original provider bytes below.
     prompt = prompt.replace("\n\n" + prompts.CLASS_AUTHORING_INSTRUCTIONS, "")
@@ -187,12 +189,12 @@ def _fixture_repo(
     }
     _git("init", "-q", "-b", "main", cwd=repo, env=env)
     for name, text in base_files.items():
-        (repo / name).write_text(text, encoding="utf-8")
+        (repo / name).write_text(text, encoding="utf-8", newline="\n")
     _git("add", "-A", cwd=repo, env=env)
     _git("commit", "-q", "-m", "safe baseline", cwd=repo, env=env)
     _git("checkout", "-q", "-b", "feature", cwd=repo, env=env)
     for name, text in head_files.items():
-        (repo / name).write_text(text, encoding="utf-8")
+        (repo / name).write_text(text, encoding="utf-8", newline="\n")
     _git("add", "-A", cwd=repo, env=env)
     _git("commit", "-q", "-m", "introduce both occurrences", cwd=repo, env=env)
     return repo
@@ -239,7 +241,7 @@ def validate_artifact(
     ):
         raise ValueError("acceptance identity metadata is not exact")
     if require_committed:
-        committed = json.loads(_git("show", f"HEAD:{OUTPUT.relative_to(root)}", cwd=root))
+        committed = json.loads(_git("show", f"HEAD:{OUTPUT.relative_to(root).as_posix()}", cwd=root))
         if committed != artifact:
             raise ValueError("acceptance differs from its committed Git envelope")
     revision = artifact["source_revision"]

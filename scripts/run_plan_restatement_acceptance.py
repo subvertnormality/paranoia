@@ -240,6 +240,8 @@ def _invocation(prompt: str, args: tuple, kwargs: dict) -> dict:
 
 def _historical_no_concession_prompt(prompt: str) -> str:
     """Project a current empty-concession prompt to this pre-cutover artifact."""
+    from scripts.acceptance_sources import before_outcome_guidance
+    prompt = before_outcome_guidance(prompt, "plan")
     # The historical consolidation did not repeat the source inventory outside the task.
     instructions, separator, body = prompt.partition("\n\n===== TASK INPUT =====\n\n")
     if separator and body.startswith('{"role":"census",'):
@@ -651,7 +653,7 @@ def _reconstruct_prompts(row: dict, roles: list[str]) -> list[str]:
         durable_debt=task["existing_debt"],
     )
     instructions = (
-        f"{prompts.staged_followup_instructions(cc.PLAN_MODE)}\n"
+        f"{prompts.staged_followup_instructions(cc.PLAN_MODE, phase=role)}\n"
         f"{sp.citation_instructions(cc.PLAN_MODE)}\n"
         "PRIOR CONCESSIONS: {}\n"
         f"{sp.class_decision_instructions(cc.PLAN_MODE, role, active_classes=task['active_classes'], outcome_class_ids=outcome_ids, correction_gates=[], prior_concessions={})}"
@@ -860,7 +862,7 @@ def validate_artifact(
     ):
         raise ValueError("acceptance identity is not exact")
     if require_committed:
-        committed = json.loads(_git("show", f"HEAD:{OUTPUT.relative_to(root)}"))
+        committed = json.loads(_git("show", f"HEAD:{OUTPUT.relative_to(root).as_posix()}"))
         if committed != artifact:
             raise ValueError("acceptance differs from its committed Git envelope")
     revision = artifact["source_revision"]
