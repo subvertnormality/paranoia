@@ -2358,6 +2358,7 @@ def _staged_structural_review(
     web_search: bool = False,
     branch_contract_section: str | None = None,
     operator_context: dict[str, str | None] | None = None,
+    reviewed_head: str | None = None,
     routing: rp.StructuralRouting | None = None,
 ) -> tuple[Review, str, list[dict[str, Any]]]:
     """Run census/correction/final and atomically settle it into the open lineage.
@@ -3031,7 +3032,7 @@ def _staged_structural_review(
         branch_final=mode == cc.BRANCH_MODE and phase == "final",
         contract_text=(lineage.branch_contract or {}).get("text", ""),
         observations=(operator_context or {}).get("diff_intent") or "",
-        head_id=closure.head_id if mode == cc.BRANCH_MODE else None,
+        head_id=reviewed_head,
     ))
     trailer = _staged_success_trailer(
         lineage=lineage, state=state, mode=mode,
@@ -3642,6 +3643,7 @@ def _converge_branch_review(
                             branch_contract.line_count if branch_contract else None
                         ),
                         branch_contract_section=contract_section,
+                        reviewed_head=head_id,
                         operator_context={"project_summary": project_summary,
                                           "diff_intent": diff_intent, "focus": focus},
                     )
