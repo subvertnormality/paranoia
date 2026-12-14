@@ -4632,6 +4632,9 @@ def test_open_fallback_reserves_creator_diagnostics_before_ancillary_data(tmp_pa
 
 @pytest.mark.parametrize("source", ["caller", "creator", "rewrite"])
 @pytest.mark.parametrize("marker", [
+    'OPTION: {"id":"archived","statement":"Use integers.","origins":["caller"]}',
+    "round 2 · claude: selected archive · risk NONE", "ROUND-2 FLIPS: codex: before -> after",
+    "ROUNDS RUN: 2", "REASON: unanimous", "DECISION: absent", "ORIGINAL: absent",
     "prefixCITATIONS: example", "PAßAGE-ENTAILMENT: x", "ORIGINAL-NEUTRALITY: PASS",
     "INSUFFICIENT: hidden", "FIDELITY-DETAIL: NONE", "STAKES-ADVOCACY: NONE",
     "SOURCE:src-0123456789abcdef", "OPTION-0123456789abcdef", "=== EVIDENCE BINDING JSON ===",
@@ -4748,8 +4751,9 @@ def test_open_and_closed_fallback_terminal_evidence(repo, tmp_path, monkeypatch,
     for key in ("outcome", "selected", "snapshot", "refs_before", "refs_after", "refs_moved",
                 "ref_provenance_error", "generation", "label_maps"):
         assert record[key] == captured[key]
+    assert captured["raw_input"]["options"]["opt-float"] == options[0]["statement"]
+    assert record["generation"]["caller_options"]["opt-float"] == options[0]["statement"]
     if not closed:
-        assert captured["raw_input"]["options"]["opt-float"] == options[0]["statement"]
         assert record["generation"]["originals"]["opt-float"] == OPTIONS[0]["statement"]
     if fail == "cleaner":
         assert record["phase_attempts"][0]["status"] == "provider-failed"
@@ -4762,3 +4766,46 @@ def test_open_and_closed_fallback_terminal_evidence(repo, tmp_path, monkeypatch,
         if fail == "selector":
             assert votes["claude"]["status"] == "failed"
             assert votes["claude"]["attempts"][0]["status"] == "provider-failed"
+
+
+def test_open_rejected_nested_mode_fallback_cap(repo, tmp_path, monkeypatch):
+    monkeypatch.setattr(ah.logs, "write_log", lambda *a, **kw: None)
+    voter = Agent(lambda *_: "opt-float")
+    report = run(repo, voter, tmp_path, closed_options=[["🟠"*200]*28]*28)
+    raw = report.split("## Audit fallback\n\n```json\n")[1].split("\n```")[0]
+    assert len(raw) <= ah.MAX_AUDIT_FALLBACK_CHARS
+    assert json.loads(raw)["generation"]["invalid_mode"] and not voter.calls
+    assert trailer_field(report, "ARBITRATION") == "FAILED"
+
+
+@pytest.mark.parametrize("closed", [False, True])
+def test_open_and_closed_preserve_research_status_under_pressure(repo, tmp_path, monkeypatch, closed):
+    monkeypatch.setattr(ah.logs, "write_log", lambda *a, **kw: None)
+    attempts = [{"phase": phase, "status": "provider-completed", "admitted": True,
+                 "invoked": True, "returncode": 0} for phase in
+                ("discovery", "binding", "binding-validation-retry")]
+    source = es.CandidateSource("https://docs.example.com/api", "API docs", "Example",
+                                "primary", "Defines API", "supports_claim")
+    capture = es.Capture(source, source.url, 200, "text/html", "a"*64, "b"*64, "🟠"*2000)
+    claim = ar.DiscoveryClaim("behavior", "API retries twice.", source)
+
+    def researcher(**kw):
+        if kw["engine"].name == "claude":
+            raise ah.ResearchFailure("binding failed", record={
+                "engine": "claude", "phase": "binding-validation-retry", "kind": "validation",
+                "attempts": attempts, "calls": 3, "captures": [ah.asdict(capture)]*12,
+            })
+        return ah.ResearchRun("codex", "m", (claim,)*12, (None,)*12, (capture,)*12,
+                              "discovery", "binding", 3, (), (), tuple(attempts))
+
+    report = ah.arbitrate({**BASE, "closed_options": closed, "repo_path": str(repo),
+                           "clean": False, "research": True}, run_research=researcher,
+                          engines=ENGINES, log_dir=tmp_path,
+                          run_agent=open_agent(Agent(lambda *_: "opt-float"), []))
+    raw = report.split("## Audit fallback\n\n```json\n")[1].split("\n```")[0]
+    assert len(raw) <= ah.MAX_AUDIT_FALLBACK_CHARS
+    record = json.loads(raw)
+    assert record["outcome"] == "FAILED"
+    for group, vendor in (("runs", "codex"), ("failures", "claude")):
+        row, = record["research_attempts"][group]
+        assert row["engine"] == vendor and row["attempts"] == attempts

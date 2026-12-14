@@ -301,6 +301,23 @@ def _write_bounded_audit(
         if key in priority:
             priority[key] = _bounded_audit_value(priority[key])
 
+    # Research captures and raw replies compete for ancillary space. Keep
+    # their complete, ordered dispatch outcomes independently of those bytes.
+    research = record.get("research", {})
+    if isinstance(research, Mapping) and research:
+        status_keys = ("phase", "status", "admitted", "invoked", "returncode",
+                       "execution_error", "prompt_sha256", "raw_sha256")
+        priority["research_attempts"] = {
+            group: [{
+                **{key: row[key] for key in ("engine", "phase", "kind", "calls") if key in row},
+                "attempts": [{k: attempt[k] for k in status_keys if k in attempt}
+                             for attempt in row.get("attempts", []) if isinstance(attempt, Mapping)],
+            } for row in research.get(group, ()) if isinstance(row, Mapping)]
+            for group in ("runs", "failures")
+        }
+    if type(priority.get("generation", {}).get("closed_options", False)) is not bool:
+        priority["generation"] = {**priority["generation"], "closed_options": None,
+                                  "invalid_mode": True}
     if len(encode(priority)) > MAX_AUDIT_FALLBACK_CHARS:
         def compact_votes(votes):
             return {name: {
@@ -340,7 +357,18 @@ def _write_bounded_audit(
         serialized = encode({**bounded, **priority})
         if len(serialized) <= MAX_AUDIT_FALLBACK_CHARS:
             return None, serialized
-    return None, encode(priority)
+    terminal = encode(priority)
+    if len(terminal) <= MAX_AUDIT_FALLBACK_CHARS:
+        return None, terminal
+    # Defensive last resort for nonstandard injected records. No arbitrary
+    # nested value or mapping key may defeat the transport limit.
+    return None, encode({
+        "outcome": record.get("outcome") if record.get("outcome") in (
+            arb.FAILED, arb.CONVERGED, arb.BLOCKED, arb.REFRAME_REQUIRED, arb.UNRESOLVED
+        ) else arb.FAILED,
+        "terminal_sha256": hashlib.sha256(terminal.encode()).hexdigest(),
+        "terminal_truncated": True,
+    })
 
 
 def _research_reply_record(
@@ -1396,7 +1424,7 @@ def _arbitrate(
     snapshot = _snapshot(repo)
     originals = {o.id: o.statement for o in canonical}
     callers = dict(originals)
-    raw_callers = callers if closed else _raw_options_record(raw_options)
+    raw_callers = _raw_options_record(raw_options)
     generation_record = {
         "closed_options": closed, "mode_supplied": "closed_options" in arguments,
         "options_supplied": "options" in arguments, "caller_options": raw_callers,

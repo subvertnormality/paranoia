@@ -35,7 +35,12 @@ ATTESTATION_FIELDS = ("FIDELITY", "FIDELITY-DETAIL", "NEUTRALITY", "ORIGINAL-NEU
 PROTOCOL_FIELDS = (*arb.TRAILER_FIELDS, *ATTESTATION_FIELDS, "INSUFFICIENT", "ARBITRATION", "PROVISIONAL-SELECTED", "OUTCOME",
                    "ADVISORY", "AUTHORITY-POLICY", "CLEANING", "SNAPSHOT", "ORDER-SEED",
                    "REFS-MOVED", "AUDIT", "ROUNDS", "RESEARCH", "RESEARCH-DIGEST")
-MARKER = re.compile(r"(?:" + "|".join(PROTOCOL_FIELDS) + r")\s*:", re.I)
+RECORD_FIELDS = ("OPTION", "DECISION", "ROUNDS RUN", "ROUND-2 FLIPS", "REASON",
+                 "ORIGINAL", "CLEANED")
+MARKER = re.compile(
+    r"(?:" + "|".join(PROTOCOL_FIELDS) + r"|\b(?:" + "|".join(RECORD_FIELDS)
+    + r"))\s*:|\bROUND\s+\d+\s*·\s*[^:]+:\s*SELECTED\b", re.I,
+)
 
 
 def check_statement(text: str) -> None:
