@@ -142,3 +142,11 @@ def test_caller_handoff_preserves_both_checks():
         head_id="0123456789abcdef0123456789abcdef01234567",
     )
     assert exact and [r["status"] for r in projected] == ["PASS", "PASS"]
+
+
+def test_workflow_fixed_shortlist_preserves_requested_options():
+    calls = [json.loads(block) for block in blocks(ROOT / "docs/workflows.md", "json")]
+    args, = [call["arguments"] for call in calls if call.get("name") == "arbitrate"]
+    assert args["closed_options"] and not args["research"] and not args["web_search"]
+    assert "four decimal places" in args["context"]
+    assert {row["id"] for row in args["options"]} == {"opt-scaled", "opt-decimal"}

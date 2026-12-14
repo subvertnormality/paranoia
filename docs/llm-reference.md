@@ -7,7 +7,9 @@ The handler also checks Git, lineage, evidence and session state.
 
 ## From request to result
 
-The host owns the loop. Each critique advances at most one round. Start
+Use Paranoia only when requested or when standing instructions authorise it
+for this task. Registration alone grants no permission to send data or spend
+quota. The host owns the loop. Each critique advances at most one round. Start
 with the user's scope. A review request alone grants no edit authority.
 Keep commit, push and merge within the permissions already given.
 
@@ -20,8 +22,8 @@ Keep commit, push and merge within the permissions already given.
 | One-off review | Disable class closure, also disable branch convergence, omit branch contract | Return the report without tracking or clearance |
 | Question, decision or dispute | Use the matching [single tool](#tool-selection) | Return its result and limits |
 
-Never invent a contract for an existing branch. For authorised implementation
-use `critique_plan` before coding and `critique_branch` after testing.
+Never invent a contract for an existing branch. For implementation with
+Paranoia use `critique_plan` before coding and `critique_branch` after testing.
 If authorised to fix, repair confirmed issues through convergence. Otherwise report findings and any
 proposed patch without applying it. Respect provider, cost and network
 limits. For no browsing set `web_search: false` explicitly and disable
@@ -160,7 +162,10 @@ then stays dormant. A one-shot plan uses `class_closure: false` with no
 
 Use the default committed comparison for outcome credit. Only round 1 can
 bind a new contract. Supply one of `plan_text` or absolute `plan_path` then,
-or neither for a contract-free review. Later omission reuses stored authority.
+or neither for a contract-free review. Later omission relies on that same
+lineage and state root. If changing environments, restore the original state
+root. Resupply the exact plan at the higher round to detect missing or
+mismatched authority and check the returned `PLAN-DIGEST`. Stop on state loss.
 Use [strict UTF-8 with LF only](tool-reference.md#branch-contract-format).
 For CRLF files send the normalized PLAN text and verify its digest.
 A changed contract needs a new lineage. Never reset one to clear debt.
@@ -189,7 +194,10 @@ details separate. For an already agreed flat numbered plan, follow the
 [literal numbered handoff](acceptance.md#carry-the-evidence-into-code).
 
 For local edits use `include_uncommitted: true`. Tracked review snapshots
-the working tree against HEAD. It cannot earn outcome PASS. For a one-shot
+the working tree against HEAD. It cannot earn outcome PASS. When fixes
+cannot be committed, use a separate local review if useful. Leave the branch
+comparison pending until the authorised commit, then resume its history
+against the original base and retest the committed revision. For a one-shot
 branch review without a plan, use `class_closure: false`. Also set
 `converge: false` for the legacy route. It requires closure to be disabled.
 

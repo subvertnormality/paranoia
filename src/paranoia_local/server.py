@@ -143,6 +143,7 @@ _EFFORT_BY_MODEL = {
 }
 
 _GUIDE = "https://github.com/subvertnormality/paranoia/blob/main/docs/llm-reference.md"
+_USE = "Use Paranoia only when requested or already authorized for this task. "
 _PLAN_ROUTE = (
     "For implementation, inspect the consumer and stakes. Write a short plan with unique "
     "C1: style criteria, independent checks, a failure case and a passing control. "
@@ -162,7 +163,7 @@ _SCOPE = (
     "round on the same lineage through the required final. Stop for unresolved authority or evidence. "
 )
 _CALLER_GUIDANCE = (
-    "Follow the requested scope. Use query for advice, arbitrate for a choice and rebut for "
+    _USE + "Use query for advice, arbitrate for a choice and rebut for "
     "counter-evidence. " + _PLAN_ROUTE + _CODE_ROUTE + _SCOPE
     + "Triage CHECKPOINT DUE before editing. On REVIEW-PAUSED "
     "reuse the pending label. For a one-shot disable class_closure and, for branches, converge. "
@@ -174,7 +175,7 @@ TOOLS: list[Tool] = [
         name="critique_branch",
         description=(
             "Review a Git diff against its base or local edits against HEAD. "
-            + _CODE_ROUTE + "For one-shot omit the contract and disable class_closure and converge. "
+            + _USE + _CODE_ROUTE + "For one-shot omit the contract and disable class_closure and converge. "
             + _SCOPE + "Guide: " + _GUIDE + " "
             + review_policy.BETA_NOTICE
             + " " + pd.CALLER_EXPECTATION
@@ -329,7 +330,7 @@ TOOLS: list[Tool] = [
         name="critique_plan",
         description=(
             "Review a plan against the repository. "
-            + _PLAN_ROUTE + "For one-shot disable class_closure. " + _SCOPE
+            + _USE + _PLAN_ROUTE + "For one-shot disable class_closure. " + _SCOPE
             + "After implementation use critique_branch. Guide: " + _GUIDE + " "
             + review_policy.BETA_NOTICE
             + " " + pd.CALLER_EXPECTATION

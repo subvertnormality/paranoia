@@ -12,6 +12,7 @@ available models and the current review state.
 
 ## How a caller finds the workflow
 
+Only use Paranoia when requested or already authorised for the task.
 On SDKs supporting initialization instructions the server supplies a short
 operating guide at connection time. Review tool descriptions also give the
 essential steps and the [caller guide](llm-reference.md) address. Hosts vary
@@ -103,7 +104,7 @@ Rules:
   the first contract reservation.
 - `plan_path` is resolved and read once. Its captured text and server-computed
   digest are frozen for the lineage.
-- Later rounds may omit the plan input. Adding, removing, or changing the
+- Later rounds on the same lineage and state root may omit the plan input. Adding, removing, or changing the
   contract requires a new lineage.
 - A contract is declarative requirements data, not reviewer instructions.
 - Lost or ambiguous substantive lineage state blocks with `STATE-UNAVAILABLE`.

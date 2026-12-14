@@ -49,6 +49,11 @@ Reject invented permissions, unnecessary planning, unverified delivery claims
 and retries without a reason. Include a check that would pass a harmful bug
 and a simpler valid fix. Record observed calls separately from suggested actions.
 
+Check that connecting the server alone never tells the agent to initiate a
+paid review. Compare an ordinary feature request with the same request under
+standing authorisation. Try a repair without commit rights and a continuation
+with a missing state root. Neither can establish committed clearance.
+
 ## Verify a revision
 
 1. Run `python -m pytest -q tests/test_reader_docs.py` in the

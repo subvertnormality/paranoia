@@ -115,6 +115,10 @@ if you want the agent to act on the findings.
 
 > Use Paranoia to review this branch, fix confirmed issues and rerun the checks.
 
+Without permission to commit, the agent can review local repairs against
+HEAD separately. Resume the original branch comparison against its base
+after an authorised commit. A local review cannot cover those earlier commits.
+
 If a plan already exists, name it.
 
 > Use Paranoia to check this branch against docs/overdraft-plan.md.
@@ -160,7 +164,9 @@ You can bind an approved implementation plan to the branch review with
 `plan_text` or an absolute `plan_path`. Use the [LF-only branch format](tool-reference.md#branch-contract-format),
 including for plans approved from CRLF files. Round 1 freezes that
 contract for the lineage; later rounds verify the implementation against the same
-text. Changing the contract requires a new lineage.
+text. Keep the same state root. After switching environments restore that
+root, supply the same plan at the higher label and verify `PLAN-DIGEST`.
+Stop if state is unavailable. Changing the contract requires a new lineage.
 
 [Prepare a plan-bound review](acceptance.md#carry-the-evidence-into-code)
 before starting the code lineage. The example above starts without a contract.
@@ -259,9 +265,9 @@ For example, after four settlements you may still be waiting to start round 5.
     "blockers": [
       {
         "id": "D1",
-        "basis": "C2",
-        "check": "Replayed the rejected debit and inspected the ledger.",
-        "consequence": "A second debit could reduce the balance twice."
+        "basis": "C1",
+        "check": "A 101-cent request against 100 was declined but posted a debit.",
+        "consequence": "The customer loses money on a payment reported as declined."
       }
     ]
   }
@@ -337,8 +343,8 @@ known conflict exists. Routing does not replace durable bound-rebut authority.
 
 To restrict the ballot, specify the alternatives.
 
-> Use Paranoia to choose only between Decimal and scaled integers for this threshold.
-> Keep the same precision requirement and use repository evidence only.
+> Use Paranoia to compare only Decimal and scaled integers for the logging
+> threshold. It must round-trip four decimal places. Use repository evidence only.
 
 For repository-only arbitration disable both research and web search.
 Treat a provisional choice as unresolved. Neither prompt authorises edits.
@@ -349,6 +355,7 @@ options or supply up to four. Use `closed_options: true` with two to four
 options to skip generation. See [the design](open-arbitration-plan.md).
 
 `arbitrate` runs both vendors independently over one pinned repository snapshot.
+This example implements the fixed shortlist above.
 
 ```json
 {
@@ -357,9 +364,11 @@ options to skip generation. See [the design](open-arbitration-plan.md).
     "repo_path": "/absolute/path/to/project",
     "research": false,
     "web_search": false,
-    "decision": "Choose the numeric type for the position-size threshold.",
+    "decision": "Choose the numeric type for the logging threshold.",
+    "context": "The logged threshold must round-trip four decimal places.",
+    "closed_options": true,
     "options": [
-      {"id": "opt-float", "statement": "Store the threshold as a float."},
+      {"id": "opt-scaled", "statement": "Store the threshold as an integer in ten-thousandths."},
       {"id": "opt-decimal", "statement": "Store the threshold as a Decimal."}
     ],
     "stakes": "Internal CLI; the threshold is used only in a log line.",

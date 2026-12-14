@@ -259,6 +259,8 @@ def test_review_workflow_is_discoverable_with_and_without_initialization():
     if hasattr(options, "instructions"):
         assert options.instructions
         views.append(options.instructions)
+    for surface in [views[-1], descriptions["critique_plan"], descriptions["critique_branch"]]:
+        assert "only when requested or already authorized for this task" in surface
     for view in views:
         for cue in ("critique_plan", "critique_branch", "independent checks",
                     "passing control", "needs no plan", "round 1", "Candidate:",

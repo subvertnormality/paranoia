@@ -153,7 +153,9 @@ show how to request repairs, review local edits or compare a fixed shortlist.
 
 > Use Paranoia to review this branch against main and fix confirmed problems.
 
-This adds permission to repair. Without it, expect the agent to report a
+This adds permission to repair. If commits aren't authorised, the agent can
+check local fixes. The original branch comparison remains pending until the
+fixes are committed and reviewed against the base. Without repair permission, expect the agent to report a
 blocker that needs an edit. Neither version needs a prior plan review.
 For a tracked review, keep going through any required final when no work
 or decision is outstanding. Running a one-off review may still use several
