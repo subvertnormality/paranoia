@@ -506,7 +506,7 @@ def test_triage_checkpoint(make_case, monkeypatch, proposals, logging):
 
         patch.setattr(cc, "open_latch", fail_once)
         failure = h.review(round=20, propose_patch=False)
-        assert "STATE-UNAVAILABLE" in failure and "total=0" in failure
+        assert "STATE-UNAVAILABLE" in failure and "total=0" in failure and "temporary" in failure
         assert path.read_bytes() == before and len(h.provider.calls) == calls
     report = h.review(round=20, stakes="changed", propose_patch=True)
     assert "REVIEW-PAUSED: 4" in report and "CONVERGENCE: BLOCKED" in report, report
@@ -516,12 +516,17 @@ def test_triage_checkpoint(make_case, monkeypatch, proposals, logging):
     row = dict(id=debt["id"], basis="disputed", check="UNTRUSTED-CHECK quoted original result",
                consequence="Caller disputes impact on consumers.")
     record = dict(checkpoint=token, blockers=[row])
-    for bad in (dict(record, checkpoint="old"), dict(record, blockers=[]),
+    from paranoia_local import server
+    from jsonschema import Draft202012Validator
+    schema = next(tool.inputSchema for tool in server.TOOLS if tool.name == "critique_branch")
+    for bad in (None, json.dumps(record), dict(record, checkpoint="old"), dict(record, blockers=[]),
                 dict(record, blockers=[row, row]), dict(record, extra=True),
                 *(dict(record, blockers=[dict(row, **changes)]) for changes in (
                     dict(basis="C2"), dict(id="bad"), dict(check=" "), dict(consequence="a"*601),
                     dict(extra=True), dict(check="\ud800")))):
-        assert "REVIEW-PAUSED" in h.review(round=20, review_triage=bad)
+        Draft202012Validator(schema).validate(dict(repo_path=str(h.repo), round=20, review_triage=bad))
+        paused = h.review(round=20, review_triage=bad)
+        assert "REVIEW-PAUSED" in paused and token in paused and debt["id"] in paused
     assert path.read_bytes() == before and len(h.provider.calls) == calls
     h.provider.invalid_once_for_role = "correction"
     if not logging:

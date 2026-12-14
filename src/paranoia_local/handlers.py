@@ -236,6 +236,7 @@ def _load_branch_contract(arguments: dict[str, Any]) -> _BranchContract | None:
 def _reserve_branch_contract(
     *, state_root: Path, lineage_id: str, round_no: int,
     supplied: _BranchContract | None, stamp: str, handoff_latch: bool = False,
+    legacy_fallback: bool = False,
 ) -> _BranchContract | None | tuple[_BranchContract | None, bool]:
     """Decide contract authority under the latch; optionally hand ownership to review."""
     state_path = cc.lineage_dir(state_root) / f"{lineage_id}.json"
@@ -248,7 +249,7 @@ def _reserve_branch_contract(
             cc.open_latch(state_root, lineage_id)
             owns_latch = True
         except cc.StateUnavailable:
-            if supplied is None:
+            if supplied is None and legacy_fallback:
                 # Preserve the established contract-free storage-failure lifecycle:
                 # closure.prepare will report the same fault and decide whether an
                 # injected legacy reviewer may still run. A plan-bearing call cannot
@@ -3414,13 +3415,10 @@ def critique_branch(
                     state_root=cc.default_state_root(), lineage_id=lineage_id,
                     round_no=arguments.get("round") or 1, supplied=supplied_contract,
                     stamp=now(), handoff_latch=True,
+                    legacy_fallback=type(engine) not in (eng.CodexEngine, eng.ClaudeEngine),
                 )
                 assert isinstance(reservation, tuple)
                 contract, contract_latch_owned = reservation
-                if not contract_latch_owned and type(engine) in (eng.CodexEngine, eng.ClaudeEngine):
-                    # A failed reservation cannot establish contract absence.
-                    # Never retry just the closure half of admission.
-                    raise cc.StateUnavailable("branch contract reservation failed")
             except ValueError as exc:
                 message = str(exc)
                 if not message.startswith(
