@@ -113,9 +113,14 @@ still return BLOCKED because the independent final has yet to run.
 2. **Correction.** Reproduce the original failure, fix the cause and test the
    repair. Use a higher label after a settled review. Keep the lineage and
    stakes stable. If you dispute a finding, [present evidence](#challenge-a-finding).
-3. **Final.** When `FINAL-REGRESSION` is required, request a higher round on
-   the unchanged snapshot with the named engine. A different engine cannot
-   discharge that requirement.
+3. **Final.** A pending structural final can coincide with a blocked claim.
+   For verified plans read the governing `CONVERGENCE`, `CLAIM-CLOSURE` and
+   actionable source packets first. Correct refuted wording. Resolve missing
+   evidence for unverified claims. On audit failure fix the processing problem
+   and preserve the wording. Continue on the same lineage at a higher round.
+   Repeat unchanged only when the final is the sole remaining step.
+   Use the engine that owns the final. See [final routing](tool-reference.md#final-routing)
+   if the report omits the engine.
 4. **Delivery.** Check the governing `CONVERGENCE` and any separate
    [outcome assessment](acceptance.md#if-the-review-clears-but-the-outcome-does-not).
    Structural clearance by itself cannot establish the promised behavior.
@@ -223,7 +228,7 @@ to one current durable target. `HOLD` is audit-only. A validated `CONCEDE`
 closes that debt and closes its class only when no sibling blocker remains.
 It never grants clearance. Check the remaining blocking findings. If any
 survive, address them before requesting another correction. If the concession
-closed the last one, run the required cold final with the owning engine.
+closed the last one, [check claims before the required final](#tracked-reviews).
 
 The closed debt retains a durable concession record. Later staged reviewers see
 that exact prior adjudication and must provide a keyed challenge with new resolved

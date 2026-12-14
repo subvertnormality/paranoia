@@ -25,7 +25,7 @@ available models and the current review state.
 
 Use Codex CLI 0.177.1 or later for the Astra 6.3 default and fixed arbitration
 attester, which runs at low effort. Ordinary calls with explicit older-model
-overrides retain the general evidence-profile minimum. Unsupported models fail visibly.
+overrides require at least the general evidence-profile minimum of 0.144.6. Unsupported models fail visibly.
 
 Structural model routing applies only to tracked staged `critique_branch` and
 `critique_plan` roles and is resolved after the authoritative durable phase:
@@ -499,7 +499,7 @@ Staged findings with class IDs show `[classes: ...]`. Check `CLASS-REGISTER`,
 `CLASS-CLOSURE`, `STRUCTURAL-DEBT` and the governing `CONVERGENCE` for
 recurring problems and unresolved blockers.
 
-A terminal staged failure begins `# STAGED REVIEW FAILED`, contains a bounded
+The staged failure body may follow a public error warning. It begins `# STAGED REVIEW FAILED`, contains a bounded
 diagnostic, and never implies that missing findings mean success.
 
 Tracked plan correction uses a broader closure-candidate search when the round
@@ -543,12 +543,22 @@ to one active class.
 | `REVIEW-ATTEMPTS` | All claim and structural attempts, including recovered validation retries |
 | `CLAIM-REGISTER` | Active and retired external claims, or retained non-adjudicated history after audit failure |
 | `CLAIM-CLOSURE` | Supported/refuted/unverified claims, or `AUDIT-FAILED` when no current adjudication completed |
-| `FINAL-REGRESSION` | A cold final is required (owning engine named), including after a clean census or for `clear` state without a current acceptance record |
+| `FINAL-REGRESSION` | A cold final is required. See [routing and omitted owners](#final-routing). |
 | `BETA-ACCEPTANCE` | On clear: `qualified` or `custom-override (not beta-qualified)`, with the final's engine, model, effort and policy |
 | `CONVERGENCE` | Governing tracked result |
 | `STATE-UNAVAILABLE` | Lineage state could not be trusted or persisted |
 
 `CONVERGENCE: NOT-BLOCKED` is not a correctness proof.
+
+### Final routing
+
+Check [claim closure and other blockers](workflows.md#tracked-reviews) first.
+Follow `engine=` when shown. A class-only final can show `STRUCTURAL-PHASE: final`
+with class closure still open and no explicit `FINAL-REGRESSION` line.
+Continue with the engine that scheduled the final. Check the saved
+`final_engine` if needed. A different engine cannot discharge an owned final.
+For a clear state lacking current acceptance, `required tier=strongest` can
+appear without a named owner. Keep the release settings for a qualified final.
 
 ### Consolidation and validation
 

@@ -127,7 +127,7 @@ A fresh reviewer then checks the whole change (the **cold final**).
 | Signal | What to do |
 |---|---|
 | `CONVERGENCE: BLOCKED` | Read the reason. Repair a demonstrated problem, resolve a failure or follow the specific instructions below. |
-| `FINAL-REGRESSION: required` | Request the next round on the same snapshot with the owning engine. No edit is needed. |
+| `FINAL-REGRESSION: required` | Check [claim blockers first](docs/workflows.md#tracked-reviews). Correct refuted claims or fix evidence failures. Only repeat unchanged when the final is the sole remaining step. |
 | `REVIEW-PAUSED` | [Account for open blockers](#correction-checkpoints) and retry the pending label. |
 | `CONVERGENCE: NOT-BLOCKED` | Structural review cleared. Check the test evidence and any separate outcome assessment before shipping. |
 

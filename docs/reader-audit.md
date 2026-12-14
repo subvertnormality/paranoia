@@ -33,6 +33,12 @@ a failed capture and an unknown rebut owner. Check each next action against
 [the handlers](../src/paranoia_local/handlers.py). A counterexample fails the
 corresponding task even if the happy path works.
 
+Compare two verified plans with a clean structural census and a pending
+final. With one supported claim and no other blocker, continue unchanged
+with the owner. With one refuted claim, inspect the source packet and correct
+the plan before continuing. Both results are blocked. Only the latter needs
+a factual edit. The focused test renders both trailers with scripted state.
+
 ## Verify a revision
 
 1. Run `python -m pytest -q tests/test_reader_docs.py` in the

@@ -49,8 +49,11 @@ correction/final cycles; it does not guarantee a fixed round count and cannot
 clear the lineage. The independent cold final remains mandatory. Branch
 correction is unchanged and remains targeted.
 
-Use a higher `round` after settlement. For a required final keep the effective
-snapshot unchanged. A rejected request that never advanced durable state can
+Use a higher `round` after settlement. Keep the snapshot unchanged only when the
+final is the sole remaining step. A pending final describes structural work.
+For verified plans check claim closure and actionable packets first. Correct
+refuted assertions, resolve evidence gaps and preserve wording when only
+processing failed. A rejected request that never advanced durable state can
 reuse the pending label. After an ambiguous failure check the durable state.
 
 ### Why a review pauses
@@ -437,7 +440,7 @@ Persistent correction control stores `reset_round`, `reopen_count`, and
 architecture checkpoint atomically replaces current session authority without a
 formatting retry. Invalid output retains its one validation repair attempt.
 
-A failed staged structural review begins `# STAGED REVIEW FAILED` and states
+After any public error warning the staged failure body begins `# STAGED REVIEW FAILED` and states
 whether failure occurred before settlement or after unconfirmed persistence. It
 never renders a clean-review scaffold.
 

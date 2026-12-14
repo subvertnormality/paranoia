@@ -137,7 +137,7 @@ cannot resolve conflicting known owners or confer settlement authority.
   A validated `CONCEDE` closes only the targeted debt and any eligible class
   without remaining blockers. It never clears the review. Address surviving
   blocking findings before correction. After the last blocking finding closes,
-  use the owning engine for the required cold final. Mechanized branch
+  follow the [final checks](#tracked-state-machine). Mechanized branch
   classes still require a sweep. See [rebut rules](tool-reference.md#rebut).
 
 ## `arbitrate`
@@ -176,6 +176,12 @@ alternatives. Fresh selectors see a shuffled, anonymized ballot.
 Read the governing server fields after every call. Follow the most specific
 recovery instruction before scheduling another review.
 
+**Verified plans.** A pending structural final can coexist with an external
+claim block. Read the governing `CONVERGENCE`, `CLAIM-CLOSURE` and actionable
+packets first. Correct a refuted assertion. Resolve evidence gaps for an
+unverified assertion. For audit failure preserve wording and fix the cause.
+Then request a higher round on the same lineage.
+
 | Signal | Next action |
 |---|---|
 | Tool error, timeout or missing verdict | Withhold clearance. Check admission, logs and durable state before resubmitting. |
@@ -184,7 +190,7 @@ recovery instruction before scheduling another review.
 | `CLAIM-CLOSURE: AUDIT-FAILED` | Inspect the phase, kind and reason. Fix the cause, then use a higher round on that plan lineage. A fixed size limit needs a bounded input change. |
 | `ARCHITECTURE-CHECKPOINT: required` | No proposed class or debt changes applied. Address the cause across the class or use an eligible bound rebut. Triage cannot release this checkpoint. |
 | Open blocking findings | Reproduce the original failure. Repair and test it or submit counter-evidence. Use the next round after settlement. |
-| `FINAL-REGRESSION: required` | Use the named engine and a higher label on the unchanged snapshot. |
+| `FINAL-REGRESSION: required` | Repeat unchanged at a higher label only if the final is the sole remaining step. Use the owner shown or [resolve final routing](tool-reference.md#final-routing). |
 | `CONVERGENCE: NOT-BLOCKED` | Check qualification and outcome separately. Stop structural retries. |
 
 `CORRECTION-GATE` records a constraint applied **during** the round. Check

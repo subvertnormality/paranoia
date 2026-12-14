@@ -7,6 +7,7 @@ from pathlib import Path
 
 from jsonschema import Draft202012Validator
 
+from paranoia_local import class_closure, handlers, plan_claims, review_census
 from paranoia_local.server import TOOLS
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -91,3 +92,20 @@ def test_reader_setup():
             tomllib.loads(snippet)
     assert (ROOT / "AGENTS.md").stat().st_size < 32 * 1024
     assert "@AGENTS.md" in (ROOT / "CLAUDE.md").read_text()
+
+
+def test_pending_final_can_coexist_with_a_refuted_claim():
+    """Render the two inputs to the reader audit's mixed-result walkthrough."""
+    state = review_census.normalize_state({}, stakes="local", snapshot="plan")
+    review_census.set_phase(state, "final", final_engine="codex")
+    for verdict, reason in (("supported", "structural"), ("refuted", "external claim")):
+        claims = plan_claims.empty_state()
+        claims["claims"]["one"] = {"scope": "external", "verdict": verdict}
+        trailer = handlers._staged_success_trailer(
+            lineage=class_closure.Lineage("reader", claim_state=claims),
+            state=state, mode=class_closure.PLAN_MODE, register_status="parsed",
+            minted=[], attempts=[], claims_enabled=True,
+        )
+        assert "FINAL-REGRESSION: required engine=codex" in trailer
+        assert f"1 {verdict}" in trailer
+        assert trailer.splitlines()[-1].startswith(f"CONVERGENCE: BLOCKED — {reason} closure")
