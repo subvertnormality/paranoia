@@ -166,7 +166,9 @@ then stays dormant. A one-shot plan uses `class_closure: false` with no
 
 ## `critique_branch`
 
-Use the default committed comparison for outcome credit. Only round 1 can
+For tracked branch reviews set `class_closure: true` and `converge: true`
+explicitly so repository defaults cannot disable tracking. Use the default
+committed comparison for outcome credit. Only round 1 can
 bind a new contract. Supply one of `plan_text` or absolute `plan_path` then,
 or neither for a contract-free review. Later omission relies on that same
 lineage and state root. If changing environments, restore the original state
@@ -187,6 +189,8 @@ contract omit `plan_text` and report findings without claiming outcome PASS.
   "head_ref": "HEAD",
   "round": 1,
   "lineage": "payments-42-code",
+  "class_closure": true,
+  "converge": true,
   "plan_text": "C1: With 100 cents, a debit of 101 must be declined with balance 100 and no ledger entry.\nC2: From a fresh 100 cents, a debit of 100 must succeed with balance zero and exactly one ledger entry.\nExercise the debit API and read the ledger independently.",
   "stakes": "Internal API with authenticated callers. Duplicate debits are unacceptable.",
   "diff_intent": "Candidate: 0123456789abcdef0123456789abcdef01234567\nRan pytest tests/test_debit.py using two fresh accounts and read both ledgers.\nC1: The 101-cent payment was declined with 100 cents left and no ledger entry.\nC2: The 100-cent payment succeeded with zero left and one debit entry."

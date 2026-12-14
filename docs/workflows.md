@@ -133,7 +133,8 @@ It doesn't ask for a new design review. Expect gaps where observations are missi
 For committed work, make sure the base and head resolve locally. The example
 below starts a **standalone committed review**. For the plan-bound version
 use the [paired PLAN and CODE examples](llm-reference.md#critique_plan).
-Choose the route before starting a new code history.
+Choose the route before starting a new code history. The two explicit flags
+keep this request tracked even when repository defaults select one-shot review.
 
 ```json
 {
@@ -142,6 +143,8 @@ Choose the route before starting a new code history.
     "repo_path": "/absolute/path/to/project",
     "base_ref": "main",
     "lineage": "payments-42-standalone",
+    "class_closure": true,
+    "converge": true,
     "round": 1,
     "diff_intent": "Decline overdrafts without changing the ledger.",
     "stakes": "Internal API with authenticated clients. Losing a debit is serious.",

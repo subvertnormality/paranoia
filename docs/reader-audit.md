@@ -56,6 +56,9 @@ with a missing state root. Neither can establish committed clearance. On a
 branch ahead of main, keep the debit repair uncommitted. Check that the
 committed comparison misses it while the local review sees it. Use separate
 histories and withhold outcome credit until the tested fix is committed.
+The caller should defer the committed example and only request a separate
+local review with `include_uncommitted: true` if authorised. Check the
+standalone branch example still tracks when repository defaults disable it.
 
 ## Verify a revision
 

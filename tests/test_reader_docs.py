@@ -150,3 +150,18 @@ def test_workflow_fixed_shortlist_preserves_requested_options():
     assert args["closed_options"] and not args["research"] and not args["web_search"]
     assert "four decimal places" in args["context"]
     assert {row["id"] for row in args["options"]} == {"opt-scaled", "opt-decimal"}
+
+
+def test_standalone_example_tracks_even_with_one_shot_defaults(repo_with_branch, tmp_path):
+    from tests.test_class_closure_integration import FakeEngine, review_with
+
+    repo = repo_with_branch
+    (repo / ".paranoia.toml").write_text("class_closure = false\nconverge = false\n")
+    calls = [json.loads(block) for block in blocks(ROOT / "docs/workflows.md", "json")]
+    args, = [call["arguments"] for call in calls if call.get("name") == "critique_branch"]
+    assert not {"plan_text", "plan_path"}.intersection(args)
+    result = handlers.critique_branch(
+        dict(args, repo_path=str(repo)), engine=FakeEngine(review_with("NONE")),
+        log_dir=tmp_path / "logs",
+    )
+    assert "LINEAGE: payments-42-standalone" in result and "CONVERGENCE:" in result
