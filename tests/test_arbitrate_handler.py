@@ -4368,6 +4368,11 @@ def test_bad_creator_never_votes(repo, tmp_path, bad):
                  closed_options=False)
     assert trailer_field(report, "ARBITRATION") == "FAILED"
     assert not voter.calls and len(creators) == 2
+    inventory = json.loads(next(line.removeprefix("Candidate inventory: ")
+                                for line in report.splitlines() if line.startswith("Candidate inventory: ")))
+    assert inventory["originals"] == {o["id"]: o["statement"] for o in OPTIONS}
+    assert inventory["origins"] == {o["id"]: ["caller"] for o in OPTIONS}
+    assert inventory["effective"] is None
     attempts = json.loads(Path(trailer_field(report, "AUDIT")).read_text())["generation"]["attempts"]
     assert attempts["codex"]["status"] == "invalid"
     assert attempts["claude"]["pair"] == PAIRS["claude"]

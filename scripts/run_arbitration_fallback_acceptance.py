@@ -8,6 +8,7 @@ import json
 import re
 import sys
 import time
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -176,9 +177,9 @@ def main() -> None:
     if len(sys.argv) != 2:
         raise SystemExit("usage: run_arbitration_fallback_acceptance.py REPO")
     repo = Path(sys.argv[1]).resolve()
-    output = repo / "docs" / "arbitration_fallback_evidence"
-    output.mkdir(parents=True, exist_ok=True)
-    log_dir = Path("/tmp/paranoia-arbitrate-fallback-acceptance-logs")
+    output = Path(tempfile.mkdtemp(prefix="paranoia-fallback-acceptance-"))
+    log_dir = output / "logs"
+    log_dir.mkdir()
     ordinary_audit, ordinary_timing = _run(repo, log_dir, fallback=False)
     fallback_audit, fallback_timing = _run(repo, log_dir, fallback=True)
     ordinary = json.loads(ordinary_audit.read_text(encoding="utf-8"))
@@ -195,6 +196,7 @@ def main() -> None:
         json.dumps(fallback_timing, indent=2, sort_keys=True) + "\n", encoding="utf-8",
     )
     (output / "snapshot-commit.txt").write_bytes(snapshot_object)
+    print(f"wrote {output}")
 
 
 if __name__ == "__main__":

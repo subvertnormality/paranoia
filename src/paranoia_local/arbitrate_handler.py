@@ -1455,8 +1455,7 @@ def _arbitrate(
         "closed_options": closed, "mode_supplied": "closed_options" in arguments,
         "options_supplied": "options" in arguments, "caller_options": raw_callers,
     }
-    if closed:
-        generation_record.update(originals=originals, origins={oid: ["caller"] for oid in originals})
+    generation_record.update(originals=originals, origins={oid: ["caller"] for oid in originals})
     established.update({
         "generation": generation_record,
         "repo": repo, "snapshot": snapshot, "refs_before": refs_at_start,

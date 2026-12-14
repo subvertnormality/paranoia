@@ -621,3 +621,5 @@ inputs on the current closed route. It writes new audits and reports to a new
 temporary directory. Files under `docs/cleaning_attestation_evidence/` are
 historical artifacts. Do not execute the archived launchers or timed wrapper
 against current code. They use historical defaults and output locations.
+
+The four `run_arbitration_*_acceptance.py` launchers print a fresh temporary output location. Copy new receipts to durable storage before temporary cleanup. Historical evidence stays in `docs/`.

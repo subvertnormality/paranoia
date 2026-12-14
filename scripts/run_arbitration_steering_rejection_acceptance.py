@@ -16,7 +16,6 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from paranoia_local import arbitrate_handler as ah, inert_git
 
-OUTPUT = ROOT / "docs" / "arbitration_steering_rejection_acceptance_2026-08-22.json"
 COMMON_SOURCE_PATHS = (
     "src/paranoia_local/arbitrate_handler.py",
     "src/paranoia_local/arbitration.py",
@@ -55,13 +54,15 @@ def _audit_path(report: str) -> Path:
 
 
 def run_acceptance(
-    arguments: dict, *, field: str, output: Path, source_paths: tuple[str, ...],
+    arguments: dict, *, field: str, source_paths: tuple[str, ...],
     diagnostic_field: str | None = None,
     expected_roles: tuple[str, ...] = ("cleaner", "attester"),
 ) -> int:
     log_dir = Path(tempfile.mkdtemp(prefix="paranoia-steering-acceptance-"))
+    output = log_dir / "receipt.json"
+    arguments = {**arguments, "closed_options": True}
     started = time.monotonic()
-    report = ah.arbitrate({**arguments, "closed_options": True}, log_dir=log_dir)
+    report = ah.arbitrate(arguments, log_dir=log_dir)
     elapsed = time.monotonic() - started
     audit_path = _audit_path(report)
     audit = json.loads(audit_path.read_text(encoding="utf-8"))
@@ -108,7 +109,7 @@ def run_acceptance(
     artifact = {
         "acceptance_kind": f"arbitration-{field}-steering-rejected",
         "version": 1,
-        "date": "2026-08-22",
+        "date": time.strftime("%Y-%m-%d", time.gmtime()),
         "source_revision": source_revision,
         "source_sha256": {
             path: hashlib.sha256(_git_bytes("show", f"{source_revision}:{path}")).hexdigest()
@@ -180,7 +181,7 @@ def main() -> int:
         "effort": "medium",
     }
     return run_acceptance(
-        arguments, field="stakes", output=OUTPUT, source_paths=COMMON_SOURCE_PATHS,
+        arguments, field="stakes", source_paths=COMMON_SOURCE_PATHS,
     )
 
 
