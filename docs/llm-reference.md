@@ -41,11 +41,26 @@ With web off, use `claim_verification: false` only for authorised structural
 PLAN. Stop if verified PLAN is required. Set `propose_patch: false` when
 extra proposal calls are outside budget.
 
-For an [image](workflows.md#work-from-a-mockup), inspect it if available.
-Separate visible properties from inferred behavior. Agree the target state,
-viewport and tolerances. Run visual and interaction checks independently.
-Name the reference version and record measured differences. Never infer
-a passing interaction from a still image.
+**The host owns the translation and the tests.** For a [mockup](workflows.md#work-from-a-mockup),
+inspect the authorised image and compare your proposed criteria back to it.
+Keep three things distinct in the plan.
+
+- **User requirement.** Preserve the intent in the user's words, such as
+  “Keyboard users must be able to save with Enter.”
+- **Visible reference.** Identify the image, state and viewport. Describe
+  what you can actually see, such as two aligned buttons with Save first.
+- **Proposed check.** Identify assumptions about focus order, tolerances
+  or other screen sizes. Resolve material choices with the user or an
+  authoritative project rule before treating them as requirements.
+
+Ask PLAN which wrong result the checks would accept. Keep the agreed
+intent and constraints in the plan itself. CODE receives that contract
+and current evidence. It doesn't inherit your chat or PLAN context.
+Run the UI yourself. Record separate visual and keyboard observations in
+`diff_intent` with the tested revision, procedure and shareable evidence.
+If you cannot see the reference or exercise the interaction, name the
+missing check. Paranoia reviews what it can inspect. A matching quote
+alone cannot prove the host ran the test.
 
 Follow the [worked specification](specification-delivery.md) when effects
 cross components. Use the same implementation procedure below.
@@ -198,7 +213,9 @@ For tracked branch reviews set `class_closure: true` and `converge: true`
 explicitly so repository defaults cannot disable tracking. Use the default
 committed comparison for outcome credit. Only round 1 can
 bind a new contract. Supply one of `plan_text` or absolute `plan_path` then,
-or neither for a contract-free review. Later omission relies on that same
+or neither for a contract-free review. Save the agreed LF text at approval.
+Use that text directly or pass its `plan_digest` alongside a path to catch
+edits before the first call. Later omission relies on that same
 lineage and state root. If changing environments, restore the original state
 root. Resupply the exact plan at the higher round to detect missing or
 mismatched authority and check the returned `PLAN-DIGEST`. Stop on state loss.

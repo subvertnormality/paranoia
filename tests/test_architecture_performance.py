@@ -87,6 +87,15 @@ def _seed(root, monkeypatch, mode, repo, *, last_round=1):
             "round":last_round + 1, "stakes":"s"}
     if mode == cc.PLAN_MODE:
         args.update(plan_text="artifact", claim_verification=False)
+        if last_round == 6:
+            from paranoia_local import review_triage
+            prior = cc.load_lineage(state_root, "architecture", stamp="read", mode=mode)
+            notice = review_triage.notice(prior, plan=True)
+            record = json.loads(notice.splitlines()[-1])["review_triage"]
+            row, = record["blockers"]
+            row.update(basis="independent", check="Primary call path still needs repair.",
+                       consequence="The class invariant remains unproven.")
+            args["review_triage"] = record
     else:
         args.update(base_ref="main", head_ref="feature")
     return state_root, args, anchor

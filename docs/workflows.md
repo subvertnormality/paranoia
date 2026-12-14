@@ -72,7 +72,9 @@ reference or describe the layout. Confirm only ambiguities that affect
 success, such as whether exact spacing is contractual. A screenshot
 doesn't specify desktop behavior, focus order or what a save persists.
 
-For example, agree these two criteria for a small demo.
+For this demo, suppose you also agree that Save comes first in the tab
+order and allow one pixel of alignment tolerance. The host can now write
+two separate checks.
 
 - **C1.** At a 390 CSS pixel viewport, Save changes sits above Cancel.
   Their left and right edges align within one pixel and neither clips.
@@ -215,7 +217,8 @@ Choose inputs for the decision you need.
 
 You can bind an approved implementation plan to the branch review with
 `plan_text` or an absolute `plan_path`. Use the [LF-only branch format](tool-reference.md#branch-contract-format),
-including for plans approved from CRLF files. Round 1 freezes that
+including for plans approved from CRLF files. Retain the approved text
+and pass its `plan_digest` when using a path. Round 1 freezes that
 contract for the lineage; later rounds verify the implementation against the same
 text. Keep the same state root. After switching environments restore that
 root, supply the same plan at the higher label and verify `PLAN-DIGEST`.
