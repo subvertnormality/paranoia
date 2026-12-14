@@ -167,6 +167,7 @@ alternatives. Fresh selectors see a shuffled, anonymized ballot.
 - Both providers participate. Use `models` for vendor overrides. Never pass
   `engine` or singular `model`. Research defaults on and needs web search.
   The example disables both. The default does not retain a snapshot ref.
+  [Inspect and remove retained refs](tool-reference.md#retained-snapshots) after use.
 
 ## Tracked state machine
 
@@ -179,10 +180,15 @@ recovery instruction before scheduling another review.
 | `STATE-UNAVAILABLE` | Stop and preserve state. Resolve the reported fault. Never recreate clearance from logs. |
 | `REVIEW-PAUSED` | [Retry the pending round](#resume-a-pause) with complete coordinator accounting. |
 | `CLAIM-CLOSURE: AUDIT-FAILED` | Inspect the phase, kind and reason. Fix the cause, then use a higher round on that plan lineage. A fixed size limit needs a bounded input change. |
-| `CORRECTION-GATE` | Close or replace the named class or use an eligible bound rebut. A triage token cannot release this gate. |
+| `ARCHITECTURE-CHECKPOINT: required` | No proposed class or debt changes applied. Address the cause across the class or use an eligible bound rebut. Triage cannot release this checkpoint. |
 | Open blocking findings | Reproduce the original failure. Repair and test it or submit counter-evidence. Use the next round after settlement. |
 | `FINAL-REGRESSION: required` | Use the named engine and a higher label on the unchanged snapshot. |
 | `CONVERGENCE: NOT-BLOCKED` | Check qualification and outcome separately. Stop structural retries. |
+
+`CORRECTION-GATE` records a constraint applied **during** the round. Check
+`CLASS-REGISTER`, `CLASS-CLOSURE`, open debt, `STRUCTURAL-PHASE` and the
+verdict for the result. If the gated class closed, work on any remaining
+blockers or run the required final. Do not reopen the closed class.
 
 A processing failure does not refute a claim. Preserve the wording unless
 the underlying evidence warrants a change. Check the governing convergence

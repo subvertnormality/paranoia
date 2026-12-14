@@ -316,7 +316,7 @@ renderers. Historical prompt measurements remain historical after authoring chan
   round-label span, current-debt start label, and current reviewer session for `rebut`; do not infer a per-round
   presence count that durable state does not store. Mark any class reopen transition as a reopen
   wave so a prior scope disposition is explicitly re-armed. Early signals are diagnostic; the
-  bounded correction/reopen limits below are load-bearing settlement gates.
+  [bounded correction/reopen limits](review.md#persistent-correction-and-rebut) are load-bearing settlement gates.
 
 ## Removal and failure handling
 

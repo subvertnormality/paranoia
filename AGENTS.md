@@ -14,6 +14,18 @@ requires all affected guides. User instructions take precedence.
 | Arbitration, research, cleaning, reconciliation, patch proposals, Git admission | [Arbitration and proposals](docs/maintainers/arbitration.md) |
 | Acceptance harnesses, historical receipts, class fixtures, benchmarks | [Qualification](docs/maintainers/qualification.md) |
 
+Some rules span guides. For each task above, also follow these links when applicable.
+
+- **Class authoring and closure** require [class definitions](docs/maintainers/qualification.md#class-definitions-and-harnesses)
+  and [member coverage, correction aggregation and final ownership](docs/maintainers/evidence.md#discovery-and-continuation).
+  Apply that latter section for any correction, final or plan discovery change.
+- **Consolidation and rebut** also require [shared recovery](docs/maintainers/arbitration.md#shared-recovery-rules).
+- **Arbitration, Git admission and proposal evidence** also require
+  [source boundaries](docs/maintainers/evidence.md#external-scope-and-source-authority)
+  and [capture rules](docs/maintainers/evidence.md#sec-and-filing-extraction).
+- **Proposal and routing changes** require both [proposal execution](docs/maintainers/arbitration.md#proposal-execution)
+  and [tiered eligibility](docs/maintainers/review.md#routing-and-tiered-acceptance).
+
 For shared provider or model changes read all four. For user-facing changes
 update the [human](README.md), [agent](docs/llm-reference.md) and
 [reference](docs/tool-reference.md) paths together. Check current request

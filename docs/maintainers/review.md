@@ -17,7 +17,7 @@ validation and retry ceiling.
 Tiered review is the default on main (promoted 2026-10-02 from `codex/beta-tiered-review`;
 wire release name `tiered-review-beta-1`, kept stable). docs/beta-tiered-review-plan.md is its
 design record and remains the bounded contract for this behaviour; it supersedes the opt-in
-proposal default below. Omitted `propose_patch` means automatic eligibility (never
+[historical proposal default](arbitration.md#proposal-execution). Omitted `propose_patch` means automatic eligibility (never
 coerced to a boolean); false makes zero proposal calls; explicit true keeps its preflight
 rejection. Proposals run only after a blocked census or blocked cold final, resuming that
 source session with its actual model/effort. Structural roles route by durable phase

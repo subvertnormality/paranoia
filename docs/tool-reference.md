@@ -269,7 +269,7 @@ Both modes retain the terminal reframe safeguard.
 | `models` | object | Provider defaults | Optional `{codex, claude}` model overrides |
 | `cleaner_model` | string | `claude-opus-5` | Cleaner override |
 | `order_seed` | string | Generated | Reproduce labels and ordering from an earlier run |
-| `retain_snapshot` | boolean | `false` | Create `refs/paranoia/arbitrate/<stamp>` to survive Git GC |
+| `retain_snapshot` | boolean | `false` | Create `refs/paranoia/arbitrate/<stamp>-<first 12 hex characters of commit ID>` to survive Git GC |
 | `research` | boolean | `true` | Discover and server-capture shared authoritative web evidence |
 | `effort` | `low`, `medium`, or `high` | Astra/Opus/Sol `high`, Fable and other models `medium` | Both creators’ and deciders’ effort |
 | `web_search` | boolean | `true` | Discovery authorization; required by `research: true` |
@@ -358,6 +358,17 @@ HTTP 200 alone does not establish usable evidence. Oversized binding inputs may
 use explicit quote windows as described below; remaining budget failures are
 excluded with a server-owned reason. Research counts never replace decisive-evidence
 substantiation or make a context-only packet governing.
+
+### Retained snapshots
+
+Arbitration snapshots the working tree, including local edits and non-ignored
+untracked files. Check for sensitive files before calling. By default there
+is no persistent ref. With `retain_snapshot: true` the snapshot remains
+reachable until you remove its ref. List refs in the reviewed repository
+with `git for-each-ref --format='%(refname)' refs/paranoia/arbitrate/`.
+When you have finished using the evidence, copy the exact full ref from
+that list and substitute it for `<ref>` in `git update-ref -d <ref>`.
+Removing the ref does not immediately erase Git objects or audit records.
 
 ### Neutral ballot example
 
@@ -481,9 +492,12 @@ The displayed report can withhold credit for mismatched observations or IDs.
 Use the governing `CONVERGENCE` trailer for structural clearance and the
 criterion gaps for the project's remaining evaluation work.
 
-Code findings use `[BLOCKER]`, `[MAJOR]`, `[MINOR]`, or `[OUT-OF-SCOPE]`. Plan
-findings use `[FATAL]`, `[MAJOR]`, `[MINOR]`, or `[OUT-OF-SCOPE]`. Tracked
-recurrences include `[RECURRENCE <class-id>]`.
+Tracked reviews accept `FATAL`, `BLOCKER` and `MAJOR` as blocking severities
+in either mode. Plan reviews normally use `FATAL` as the highest label and
+code reviews use `BLOCKER`. `MINOR` and `OUT-OF-SCOPE` are advisory.
+Staged findings with class IDs show `[classes: ...]`. Check `CLASS-REGISTER`,
+`CLASS-CLOSURE`, `STRUCTURAL-DEBT` and the governing `CONVERGENCE` for
+recurring problems and unresolved blockers.
 
 A terminal staged failure begins `# STAGED REVIEW FAILED`, contains a bounded
 diagnostic, and never implies that missing findings mean success.

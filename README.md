@@ -18,8 +18,12 @@ doesn't apply fixes. You or your coding agent decide what to change and test.
 Local installation still uses remote models. Repository content and prompts
 can reach the providers. Use a project you can share, keep secrets out of the
 review and treat local audit logs as sensitive. Reviews consume subscription
-quota. A full review can run several calls and take minutes. Plan verification
-and arbitration can also search and fetch external sources.
+quota. A full review can run several calls and take minutes.
+
+**Web search is on by default** for ordinary reviews and questions.
+Set `web_search: false` on each call that should run without browsing.
+Plan claim verification and arbitration research also fetch external sources
+and require search. See [network access](docs/how-it-works.md#safety-model).
 
 You need Git 2.36+, Python 3.11+ with venv and pip, and a signed-in reviewer CLI.
 Check the row for the host you use. Arbitration needs both CLIs.
@@ -111,8 +115,8 @@ review. If setup fails, use the [troubleshooting guide](docs/workflows.md#troubl
 On a feature branch with commits ahead of `main`, try this request. Replace
 the example stakes with the actual operating conditions.
 
-> Use Paranoia to review my committed branch against main, round 1. This is
-> a single-user command-line tool on a trusted machine. It reads untrusted
+> Use Paranoia to review my committed branch against main, round 1, with web
+> search off. This is a single-user command-line tool on a trusted machine. It reads untrusted
 > files. Losing a file is serious. Rejecting an unsupported file is acceptable.
 > Show me the blocking evidence before making edits.
 

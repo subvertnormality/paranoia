@@ -378,8 +378,13 @@ The whole call has a 7,200-second circuit breaker. Generation, cleaning and atte
   not changed.
 - Paranoia uses authenticated CLIs. Prompts and repository evidence can
   reach the providers. Local run diagnostics can contain sensitive data.
-- Public HTTP(S) capture occurs only for enabled claim verification and
-  arbitration research.
+- Ordinary reviewers have web access by default, including Claude's `WebFetch`.
+  Set `web_search: false` per request to disable browsing. This still sends
+  evidence to the reviewer provider.
+- Separately, the server captures public HTTP(S) evidence for enabled plan
+  claim verification and arbitration research. For structural-only plans
+  disable `claim_verification`. For repository-only arbitration disable
+  `research`. Disable `web_search` as well to turn off reviewer browsing.
 
 ## Audit logs and durable state
 
