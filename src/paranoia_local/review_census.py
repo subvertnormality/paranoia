@@ -1278,8 +1278,9 @@ def _supported_rows(
                        "Put supporting details on separate lines.")
             elif values != [value]:
                 gap = (f"PASS quote differs from {key}. Check the full observation and evidence. "
-                       "If only the quote differs, retry a higher round with identical inputs "
-                       "and unchanged snapshot for cold reassessment. Changed evidence can "
+                       "If only the quote differs after a clear final, use a higher round "
+                       "with unchanged evidence, snapshot and review settings for cold reassessment. "
+                       "Omit already applied exempt additions. Changed evidence can "
                        "require a fresh census.")
             else:
                 gap = None

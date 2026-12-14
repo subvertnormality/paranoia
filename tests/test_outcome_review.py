@@ -561,12 +561,19 @@ def test_quote_only_reassessment(make_case, monkeypatch):
     opts = dict(diff_intent=f"Candidate: {revision(h)}\nC1: Consumer read two. Verified twice.",
                 propose_patch=False)
     h.review(plan_text="C1: app.value must equal two.", **opts)
-    report = h.review(**opts)
+    exemption = dict(class_id="example", path="app.py", line=1, line_text="value = 2")
+    report = h.review(**opts, exempt=[exemption])
     assert "UNVERIFIED" in report and "PASS quote differs" in report
+    assert "Omit already applied exempt additions" in report
+    snapshot = h.audit()["structural_snapshot"]
+    path = h.state_root / "lineages" / (h.lineage + ".json")
+    assert len(json.loads(path.read_bytes())["exemptions"]) == 1
     assert h.audit()["staged_settlement"]["outcome"] == claim
     claim["criteria"][0]["observed"] = "Consumer read two. Verified twice."
     assert "Outcome acceptance: PASS" in h.review(**opts)
     assert len(h.provider.calls) == 6
+    assert snapshot == h.audit()["structural_snapshot"]
+    assert len(json.loads(path.read_bytes())["exemptions"]) == 1
     h.review(**dict(opts, diff_intent=opts["diff_intent"] + " New evidence."))
     assert len(h.provider.calls) == 10
 
@@ -605,7 +612,7 @@ def test_checkpoint_replay_and_binding():
 def test_insufficient_observations_do_not_recommend_identical_retry(evidence):
     rows, _ = supported(assessment()["criteria"], "C1: check app.", evidence)
     assert rows[0]["status"] == "UNVERIFIED"
-    assert "identical inputs" not in rows[0]["gap"]
+    assert "cold reassessment" not in rows[0]["gap"]
 
 
 def test_oversized_quote_needs_shorter_observation():

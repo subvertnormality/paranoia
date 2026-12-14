@@ -816,8 +816,9 @@ Test the original failure. If it is repaired, distinguish newly discovered
 failures and explain their material consequences independently. A preference
 for more diagnostic detail alone can wait. False agreement on unshared evidence
 cannot. Keep one concise observed sentence per criterion on its own line.
-For quote-only discrepancies keep the entire input unchanged apart from the
-next round label. Changing evidence can start a new census.
+For quote-only discrepancies after a clear final, keep the evidence, snapshot
+and review settings unchanged. Use a higher round label and omit already
+applied `exempt` additions. Changing evidence can start a new census.
 
 After each four settled rounds with blocking findings still open, expect a
 zero-call pause until the coordinator accounts for each blocker. See
