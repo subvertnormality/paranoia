@@ -5615,8 +5615,13 @@ def test_plan_handler_replaces_artifact_demand_with_phase_bound_class(
     assert successor and intermediate.classes[successor].status == cc.OPEN
     assert intermediate.review_state["debt"][0]["class_ids"] == [successor]
 
+    triage = json.loads(next(line for line in first.splitlines()
+                             if line.startswith('{"review_triage":')))["review_triage"]
+    row, = triage["blockers"]
+    row.update(basis="requested", check="Check that runtime acceptance is bound in the plan.",
+               consequence="The implementation obligation could be omitted.")
     second = handlers.critique_plan(
-        {**arguments, "round":3}, engine=handlers.eng.CodexEngine(),
+        {**arguments, "round":3, "review_triage":triage}, engine=handlers.eng.CodexEngine(),
         log_dir=tmp_path / "logs", now=lambda:"PB2",
     )
     assert f"CLOSE {successor}" in second

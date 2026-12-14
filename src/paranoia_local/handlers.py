@@ -4382,7 +4382,7 @@ def critique_plan(
                         )
                         proposal_trailer_finalized = True
                     review_log_path = _log(log_dir, "critique_plan", engine, review, now, {
-                        "review_triage": triage,
+                        **({"review_triage": triage} if triage else {}),
                         "grounded": bool(repo), "model": model,
                         "round": arguments.get("round"), "already_raised": already,
                         "plan_digest": hashlib.sha256(
@@ -4504,7 +4504,7 @@ def critique_plan(
     claim_audit_path = review_log_path if review_logged else None
     if not review_logged:
         claim_audit_path = _log(log_dir, "critique_plan", engine, review, now, {
-        "review_triage": triage,
+        **({"review_triage": triage} if triage else {}),
         "grounded": bool(repo), "model": model,
         # None of this was recorded before, so a plan seam was not reconstructible at
         # all — neither what was suppressed nor which plan was reviewed.
