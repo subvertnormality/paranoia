@@ -4431,6 +4431,8 @@ def test_open_creator_boundaries_collision_and_fallback(repo, tmp_path, monkeypa
     assert gen.combine({first: "Other"}, PAIRS, info)[first + "-1"] == SCALED
     assert info["origins"][first] == ["caller"]
     assert gen.parse_pair(json.dumps(["x"*1200, "y"]).ljust(16000))[1] == "y"
+    with pytest.raises(ah.ArbitrationError, match="1228 characters"):
+        gen.parse_pair(json.dumps(["x"*1228, "other"]))
     for reply in ('["x","y"] []', '["x","y"]'.ljust(16001), '["a","b","c"]'):
         with pytest.raises(ValueError):
             gen.parse_pair(reply)
