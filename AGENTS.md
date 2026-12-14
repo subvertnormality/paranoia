@@ -31,6 +31,10 @@ update the [human](README.md), [agent](docs/llm-reference.md) and
 [reference](docs/tool-reference.md) paths together. Check current request
 examples against the registered tools. Preserve historical inputs and results.
 
+Keep [human prompts](docs/workflows.md), the [caller procedure](docs/llm-reference.md#from-request-to-result)
+and MCP discovery consistent. Test discovery outside this checkout. Preserve
+standalone review without a contract and respect the caller's authority.
+
 ## Plan, implement and verify
 
 For multi-card delivery, follow the README coordinator guidance. Name the

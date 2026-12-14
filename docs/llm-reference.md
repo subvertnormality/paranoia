@@ -5,6 +5,80 @@ Use this page to call the tools. If editing Paranoia itself, follow
 installed MCP `tools/list` response and the [tool reference](tool-reference.md).
 The handler also checks Git, lineage, evidence and session state.
 
+## From request to result
+
+The host owns the loop. Each critique advances at most one round. Start
+with the user's scope. A review request alone grants no edit authority.
+Keep commit, push and merge within the permissions already given.
+
+| User intent | Start here | Stop when |
+|---|---|---|
+| Implement a feature with Paranoia | Follow the five steps below | Verified delivery or an explicit unresolved gap |
+| Review an existing branch | Tracked `critique_branch` without a contract | Cleared or an edit or decision outside scope is needed |
+| Check code against an agreed plan | Bind that plan directly in CODE round 1 | Report both clearance and evidence gaps |
+| Review a plan | `critique_plan` only | Cleared or a revision outside scope is needed |
+| One-off review | Disable class closure, also disable branch convergence, omit branch contract | Return the report without tracking or clearance |
+| Question, decision or dispute | Use the matching [single tool](#tool-selection) | Return its result and limits |
+
+Never invent a contract for an existing branch. For authorised implementation
+use `critique_plan` before coding and `critique_branch` after testing.
+If authorised to fix, repair
+confirmed issues through convergence. Otherwise report findings and any
+proposed patch without applying it. Respect provider, cost and network
+limits. For no browsing set `web_search: false` explicitly and disable
+arbitration research too. If verified PLAN needs external access you lack,
+report the gap. Only use structural-only PLAN when authorised.
+
+### Implement a feature
+
+1. **Find the decision that matters.** Trace the real entry point to the
+   consumer. Check existing behaviour and tests. State the goal, stakes,
+   constraints and exclusions. Ask only about choices that change success.
+   Prefer the simplest approach that preserves the required effects.
+2. **Design the check before the solution.** Write a short LF plan. Give
+   each independent promise a unique ID, starting state, action, expected
+   result and evidence source independent of the implementation. Include a
+   plausible failure and a passing control. A decline response can hide a
+   debit. Read the ledger too, and allow an exact-balance payment to catch
+   an always-decline fix. Either a guard or rollback can work. Drop checks
+   that exclude sound alternatives or duplicate the same proof. For split
+   work assign [combined verification](acceptance.md#design-acceptance-across-cards-as-the-coordinator).
+3. **Challenge the plan.** Start tracked [PLAN](#critique_plan) at round 1.
+   Ask what broken implementation could pass and which simpler correct one
+   would fail. Resolve material objections and claim blockers on that history.
+   Follow the [state machine](#tracked-state-machine) through the required
+   final. Only implement after governing clearance. Keep the agreed plan.
+4. **Build and prove it.** Reproduce the failure where feasible. Implement
+   the smallest coherent fix. Test through the consumer and inspect side
+   effects. If authorised, commit and verify that exact revision. Otherwise
+   report local results and the missing commit. For delivery start a separate tracked
+   [CODE](#critique_branch) history with the complete agreed plan in round 1.
+   Supply the full candidate hash, procedure and one current observation per
+   ID for committed work. A changed requirement needs agreement and a new
+   contract. A code correction stays on the existing history.
+5. **Close the loop.** Triage the whole report before editing. Check the
+   original failure, group shared causes, fix once and rerun affected tests
+   and controls. Check for regressions before another paid call. Carry current
+   evidence for every ID through the required final. Report revision, checks,
+   [structural verdict and outcome](#output-parsing) separately. Never turn
+   a missing observation into PASS.
+
+### Decide whether another round helps
+
+- If a finding still reproduces, name the violated requirement or independent
+  material risk. Fix the cause within scope. If disproved, cite the actual
+  counterexample and evidence. Use [rebut](#rebut) when appropriate.
+- If a suggestion only prefers a different design, retain equivalent proof.
+  Record useful advisory work separately. Don't grow the architecture to
+  chase preferences. A real new failure deserves its own check even when
+  every planned criterion passes.
+- If the same class returns or two repairs leave blockers unchanged, stop
+  patching. Revisit the shared assumption and choose a simpler repair or
+  surface a scope decision. Never reset history to clear a finding.
+- Repeat unchanged only for a required final with no other work, an eligible
+  [quote reassessment](#output-parsing) or a resolved transient failure after
+  checking state. A pause needs accounting. Don't poll an unchanged blocker.
+
 ## Tool selection
 
 | Task | Call | Authority |
@@ -220,7 +294,7 @@ Give `id`, `basis` (criterion ID, `independent` or `disputed`), `check` and
 `consequence` (1–600 characters each for the last two). Explain the original
 test and impact or why you dispute it.
 
-Retry the same pending label. Keep any [proposal disposition](tool-reference.md#proposal-disposition)
+After a pause retry the same pending label. Keep any [proposal disposition](tool-reference.md#proposal-disposition)
 with its exact audit basename and one reason per departed target. A pause
 consumes neither. The reviewer still decides. If logging fails, keep your
 record locally.

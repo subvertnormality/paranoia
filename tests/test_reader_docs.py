@@ -16,7 +16,7 @@ PAGES = {
         "README.md", "CONTRIBUTING.md", "AGENTS.md", "CLAUDE.md", "llms.txt",
         "docs/README.md", "docs/llm-reference.md", "docs/tool-reference.md",
         "docs/how-it-works.md", "docs/workflows.md", "docs/acceptance.md",
-        "docs/reader-audit.md", "docs/reader-docs-plan.md",
+        "docs/reader-audit.md", "docs/reader-docs-plan.md", "docs/intent-guide-plan.md",
     )
 } | set((ROOT / "docs/maintainers").glob("*.md"))
 PROJECT = "https://github.com/subvertnormality/paranoia"
@@ -109,3 +109,14 @@ def test_pending_final_can_coexist_with_a_refuted_claim():
         assert "FINAL-REGRESSION: required engine=codex" in trailer
         assert f"1 {verdict}" in trailer
         assert trailer.splitlines()[-1].startswith(f"CONVERGENCE: BLOCKED — {reason} closure")
+
+
+def test_workflow_prompts_are_visible_before_protocol_examples():
+    workflows = (ROOT / "docs/workflows.md").read_text()
+    for task in (
+        "Implement a feature", "Review a plan", "Review a branch or working tree",
+        "One-shot reviews", "Ask a focused question", "Arbitrate a decision",
+        "Challenge a finding", "Correction checkpoints",
+    ):
+        section = workflows.split(f"## {task}\n", 1)[1].split("\n## ", 1)[0]
+        assert re.search(r"^> .*Paranoia", section.split("```", 1)[0], re.M), task

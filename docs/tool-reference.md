@@ -10,6 +10,14 @@ The installed [schema](../src/paranoia_local/server.py) describes request
 shapes. Handlers also check field combinations, permissions, Git objects,
 available models and the current review state.
 
+## How a caller finds the workflow
+
+On SDKs supporting initialization instructions the server supplies a short
+operating guide at connection time. Review tool descriptions also give the
+essential steps and the [caller guide](llm-reference.md) address. Hosts vary
+in what they expose. The caller chooses each subsequent action. A tool call
+cannot grant edit permission, schedule an automatic repair or publish code.
+
 ## Shared review arguments
 
 `critique_branch`, `critique_plan`, `query`, and `rebut` accept these overrides:

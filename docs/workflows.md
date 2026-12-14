@@ -1,13 +1,50 @@
 # Use Paranoia on a project
 
-[Choose a tool](../README.md#choose-a-tool) · [Interpret a review](#tracked-reviews) ·
+[Implement a feature](#implement-a-feature) · [Choose a tool](../README.md#choose-a-tool) · [Interpret a review](#tracked-reviews) ·
 [Resume a pause](#correction-checkpoints) · [Fix setup problems](#troubleshooting)
 
-The JSON blocks show MCP calls. Replace example paths, branch names, IDs and
+Copy a quoted prompt into your coding agent. The JSON blocks are for direct MCP calls. Replace example paths, branch names, IDs and
 session references with values from your project. A host may ask for the
 arguments alone. Verify the paths exist and use a fresh lineage for new work.
 
+## Implement a feature
+
+> Use Paranoia to prevent overdrafts. Customers can spend their full balance.
+
+Start with the [human walkthrough](../README.md#implement-a-feature).
+Your agent should inspect the current debit path, agree on observable
+success and challenge the plan before coding. It should exercise both
+a refusal and a valid payment through the API, then read the ledger
+independently. A new helper or a green test count alone proves neither.
+
+Ask for the reviewed revision, each observed result, the independent verdict
+and anything still unverified. If commit permission is missing, the agent
+can test authorised local edits and report the remaining evidence gap.
+[Agent procedure](llm-reference.md#from-request-to-result) ·
+[Worked acceptance checks](acceptance.md#example-of-an-eval-that-catches-the-wrong-result)
+
+### What we learned building Paranoia
+
+The [arbitration change](https://github.com/subvertnormality/paranoia/pull/165)
+took 23 code review rounds. One real risk was that a misspelled option field
+could silently replace a fixed shortlist with generated choices. A good
+check sends the typo through the public interface and verifies rejection
+before any model call, then sends a valid shortlist and checks the choices
+reach the vote. This protects the decision without prescribing a parser.
+
+In the [documentation review](https://github.com/subvertnormality/paranoia/pull/168)
+a green suite missed a bad instruction. Two plans both needed a final review.
+One had a supported claim and the other a refuted claim. Only the first was
+ready to rerun unchanged. We added a [paired regression](../tests/test_reader_docs.py)
+and fixed each affected guide together.
+
+Use the same approach when a review stalls. Ask which result is still wrong,
+what would expose it and whether one change resolves several findings.
+A long review is a reason to reassess the approach. It doesn't prove quality.
+
 ## Ask a focused question
+
+> Ask Paranoia whether the payment retry loop can charge twice. Keep web search off.
 
 Use `query` for a focused second opinion.
 
@@ -27,6 +64,13 @@ It returns a direct, cited answer with a confidence level and does not create a
 tracked review.
 
 ## Review a plan
+
+> Use Paranoia to review docs/overdraft-plan.md. What bug could pass these checks?
+
+Expect design findings and evidence gaps. This request stops before coding.
+To authorise plan revisions too, try this.
+
+> Improve docs/overdraft-plan.md with Paranoia until it clears. Leave the code alone.
 
 Tracked plan reviews require an explicit, stable lineage (the key for one review history) because plans do not
 have a branch name that can identify their history.
@@ -63,6 +107,22 @@ cold-attestation failures remain evidence-work debt; Paranoia will not turn
 those operational failures into suggested factual rewrites.
 
 ## Review a branch or working tree
+
+> Review this branch against main using Paranoia.
+
+This works without a plan or acceptance criteria. Ask for changes explicitly
+if you want the agent to act on the findings.
+
+> Use Paranoia to review this branch, fix confirmed issues and rerun the checks.
+
+If a plan already exists, name it.
+
+> Use Paranoia to check this branch against docs/overdraft-plan.md.
+
+This request binds the existing plan from the first code review.
+It doesn't ask for a new design review. Expect gaps where observations are missing.
+
+> Review my uncommitted changes using Paranoia. Report findings only.
 
 For committed work, make sure the base and head resolve locally. This example
 reviews commits on the current feature branch and leaves local edits out.
@@ -105,6 +165,8 @@ before starting the code lineage. The example above starts without a contract.
 
 ## Tracked reviews
 
+> Continue the existing Paranoia review using the fixes I just committed.
+
 Read the last server verdict and its reasons. The **round** is a label you
 supply. The **phase** tells you what the reviewer will do. A clean census can
 still return BLOCKED because the independent final has yet to run.
@@ -127,6 +189,8 @@ still return BLOCKED because the independent final has yet to run.
    Structural clearance by itself cannot establish the promised behavior.
 
 ### Review a suggested patch
+
+> Check Paranoia’s proposed fix against the failing case. Explain any gaps before applying it.
 
 By default (`propose_patch` omitted), the source reviewer is asked for a supplemental
 unapplied candidate diff after a blocked census (the successful census lane author) or a blocked
@@ -159,6 +223,9 @@ reviewer prompts or clearance and does not establish that a repair works. See th
 specified in [the LFS cleanliness contract](lfs-proposal-cleanliness-139-plan.md).
 
 ## Correction checkpoints
+
+> Use the Paranoia checkpoint to retest the original failures before editing.
+> Dispute anything the evidence already rules out.
 
 When a settled review prints `CHECKPOINT DUE`, use its `review_triage`
 template **before editing**. It already contains the next checkpoint token
@@ -205,6 +272,8 @@ characters each for `check` and `consequence`. Do not reuse another token.
 If the triage audit is unavailable, keep a local copy of your submission.
 
 ## Challenge a finding
+
+> Ask the same Paranoia reviewer to reconsider the race finding using the lock at db.py:74.
 
 When a completed review supplies an eligible `session_ref`, use it with
 specific counter-evidence. Replace the example session before submitting.
@@ -261,6 +330,17 @@ known conflict exists. Routing does not replace durable bound-rebut authority.
 
 ## Arbitrate a decision
 
+> Use Paranoia to arbitrate how to represent a threshold in our logs.
+> It must round-trip four decimal places. Use repository evidence only.
+
+To restrict the ballot, specify the alternatives.
+
+> Use Paranoia to choose only between Decimal and scaled integers for this threshold.
+> Keep the same precision requirement and use repository evidence only.
+
+For repository-only arbitration disable both research and web search.
+Treat a provisional choice as unresolved. Neither prompt authorises edits.
+
 For an open question, give both vendors the same requirements. Each proposes
 two alternatives before fresh sessions vote. Omit
 options or supply up to four. Use `closed_options: true` with two to four
@@ -308,6 +388,14 @@ leave a proposal uninformed. Check the [outcome table](tool-reference.md#arbitra
 before acting. A provisional choice is never a settled selection.
 
 ## One-shot reviews
+
+> Give me a one-off Paranoia review of this branch. No fixes or follow-up rounds.
+
+For a design sketch, try this instead.
+
+> Give me a one-off Paranoia review of docs/overdraft-plan.md. Don't implement it.
+
+Expect advice without tracked clearance. One request can still make multiple calls.
 
 For an exploratory branch review with no durable convergence state, use this **argument fragment**.
 

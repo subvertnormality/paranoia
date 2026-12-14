@@ -39,6 +39,16 @@ with the owner. With one refuted claim, inspect the source packet and correct
 the plan before continuing. Both results are blocked. Only the latter needs
 a factual edit. The focused test renders both trailers with scripted state.
 
+## Test short requests
+
+Use the [intent walkthrough](intent-guide-plan.md#walkthrough-and-controls)
+without assuming the caller has contributor instructions. For each request,
+check the README and the example prompts in workflows, then the agent procedure.
+Test tool discovery separately with initialization visible and hidden.
+Reject invented permissions, unnecessary planning, unverified delivery claims
+and retries without a reason. Include a check that would pass a harmful bug
+and a simpler valid fix. Record observed calls separately from suggested actions.
+
 ## Verify a revision
 
 1. Run `python -m pytest -q tests/test_reader_docs.py` in the
