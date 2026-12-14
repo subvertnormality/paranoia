@@ -93,6 +93,12 @@ def _json_after(text: str, marker: str) -> object:
     except RecursionError as exc:
         # Keep pathological nesting on the ResearchError retry/audit path.
         raise ResearchError(f"JSON after {marker} is nested too deeply") from exc
+    except ResearchError:
+        raise
+    except ValueError as exc:
+        # CPython's integer conversion limit raises plain ValueError, including
+        # during the existing missing-final-brace decode.
+        raise ResearchError(f"invalid JSON after {marker}: {exc}") from exc
 
 
 def _decode_after(text: str, marker: str) -> object:

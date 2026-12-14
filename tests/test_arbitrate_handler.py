@@ -4634,6 +4634,7 @@ def test_open_fallback_reserves_creator_diagnostics_before_ancillary_data(tmp_pa
 @pytest.mark.parametrize("marker", [
     'OPTION: {"id":"archived","statement":"Use integers.","origins":["caller"]}',
     "round 2 · claude: selected archive · risk NONE", "ROUND-2 FLIPS: codex: before -> after",
+    '["one","two"]', '{"bindings":[]}', "--- app.py lines 1-4 ---",
     "ROUNDS RUN: 2", "REASON: unanimous", "DECISION: absent", "ORIGINAL: absent",
     "prefixCITATIONS: example", "PAßAGE-ENTAILMENT: x", "ORIGINAL-NEUTRALITY: PASS",
     "INSUFFICIENT: hidden", "FIDELITY-DETAIL: NONE", "STAKES-ADVOCACY: NONE",
@@ -4809,3 +4810,78 @@ def test_open_and_closed_preserve_research_status_under_pressure(repo, tmp_path,
     for group, vendor in (("runs", "codex"), ("failures", "claude")):
         row, = record["research_attempts"][group]
         assert row["engine"] == vendor and row["attempts"] == attempts
+
+
+def test_open_cleaner_invalid_unicode_stays_in_cleaner_retry(repo, tmp_path):
+    pairs = {vendor: [o["statement"] for o in OPTIONS] for vendor in PAIRS}
+    voter = Agent(lambda *_: "opt-float")
+    def clean(**kwargs):
+        reply = voter(**kwargs)
+        if len(voter.calls) == 1:
+            return reply.replace("float.", "float.\ud800")
+        return reply
+
+    report = run(repo, open_agent(clean, [], pairs), tmp_path, closed_options=False)
+    record = json.loads(Path(trailer_field(report, "AUDIT")).read_text())
+    assert record["outcome"] == "CONVERGED"
+    assert [r["role"] for r in record["phase_attempts"]] == ["cleaner", "cleaner", "attester"]
+    assert "UTF-8" in record["phase_attempts"][0]["rejection"]
+
+
+@pytest.mark.parametrize("fail", [False, True])
+def test_closed_option_meaning_survives_multiline_and_selector_failure(repo, tmp_path, fail):
+    options = [{"id": "opt-first", "statement": "Append literal\nseparator."},
+               {"id": "opt-second", "statement": "Append literal separator."}]
+    voter = Agent(lambda *_: "opt-second", statements={"opt-second": options[1]["statement"]})
+    def select(**kwargs):
+        if fail and kwargs["engine_name"] == "claude":
+            raise RuntimeError("selector unavailable")
+        return voter(**kwargs)
+    report = run(repo, select, tmp_path, options=options, clean=False)
+    assert trailer_field(report, "ARBITRATION") == ("FAILED" if fail else "CONVERGED")
+    assert '"Append literal\\nseparator."' in report and 'Append literal separator.' in report
+    if fail:
+        inventory = json.loads(next(line.removeprefix("Candidate inventory: ")
+                                    for line in report.splitlines() if line.startswith("Candidate inventory: ")))
+        assert inventory["originals"] == inventory["effective"] == {o["id"]: o["statement"] for o in options}
+        assert inventory["origins"] == {o["id"]: ["caller"] for o in options}
+
+
+def test_open_research_decoder_limit_keeps_attempts_and_capture(repo, tmp_path, monkeypatch):
+    discovery = ar.DISCOVERY_MARKER + "\n" + json.dumps({"claims": [{
+        "kind": "behavior", "proposition": "The API retries twice.",
+        "candidate": {"url": "https://docs.example.com/api", "title": "API docs",
+                      "publisher": "Example", "source_kind": "primary",
+                      "authority_basis": "Example defines the API", "relation": "supports_claim"},
+    }]})
+    too_large = ar.BINDING_MARKER + '\n{"bindings":[{"claim_index":' + '8'*5000 + '}]}'
+    engines = [
+        ScriptedResearchEngine("codex", [eng.Review(
+            ar.DISCOVERY_MARKER + '\n{"claims":[]}', "peer", "empty discovery"),
+            eng.Review(ar.BINDING_MARKER + '\n{"bindings":[]}', "peer-binding", "empty binding")]),
+        ScriptedResearchEngine("claude", [
+            eng.Review(discovery, "discovery-session", "discovery"),
+            eng.Review(too_large, "binding-session", "binding"),
+            eng.Review(too_large, "binding-session", "retry"),
+        ]),
+    ]
+    monkeypatch.setattr(ah.external_sources, "capture_all", lambda candidates, **kwargs: [
+        es.Capture(candidate, candidate.url, 200, "text/html", "a"*64, "b"*64, "The API retries twice.")
+        for candidate in candidates
+    ])
+    monkeypatch.setattr(ah.logs, "write_log", lambda *a, **kw: None)
+    voter = Agent(lambda *_: "opt-float")
+    report = ah.arbitrate({**BASE, "repo_path": str(repo), "closed_options": False,
+                           "clean": False, "research": True}, engines=engines,
+                          run_agent=open_agent(voter, []), log_dir=tmp_path)
+    assert trailer_field(report, "ARBITRATION") == "FAILED" and not voter.calls
+    record = json.loads(report.split("## Audit fallback\n\n```json\n")[1].split("\n```")[0])
+    assert len(record["research"]["failures"]) == 1, report[:1200]
+    failure, = record["research"]["failures"]
+    assert failure["engine"] == "claude" and failure["kind"] == "validation"
+    assert len(failure["captures"]) == 1
+    assert [a["phase"] for a in failure["attempts"]] == [
+        "discovery", "binding", "binding-validation-retry",
+    ]
+    assert all("invalid JSON" in a["error"] for a in failure["attempts"][1:])
+    assert record["research"]["runs"][0]["engine"] == "codex"

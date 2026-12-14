@@ -255,7 +255,8 @@ candidate list, web search or peer response. A failed creator fails the run.
 
 Open model names, including the cleaner override, require 1–1,024 printable
 characters, no whitespace and no leading hyphen. Open caller statements must be distinct after trimming, printable on one line
-and free of protocol markers. State mandatory constraints in the shared brief.
+and free of protocol markers. Start with prose. Leading JSON brackets or braces
+and carried-region headers beginning with three hyphens are reserved. State mandatory constraints in the shared brief.
 A missing constraint or skipped file can leave creators underinformed.
 
 Python retains caller IDs, assigns content-based IDs to new candidates and

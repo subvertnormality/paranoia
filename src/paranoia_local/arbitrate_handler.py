@@ -709,7 +709,7 @@ def _caller_advocacy_diagnostic(
         )
     try:
         value = json.loads(body[len("PRESENT "):], object_pairs_hook=_unique_json_object)
-    except (json.JSONDecodeError, ArbitrationError) as exc:
+    except (ValueError, RecursionError) as exc:
         raise ArbitrationError(
             f"{field.upper()}-ADVOCACY PRESENT must contain one JSON object: {exc}"
         ) from exc
@@ -838,7 +838,7 @@ def parse_attestation(
             elif body.startswith("FAIL "):
                 try:
                     value = json.loads(body[5:], object_pairs_hook=_unique_json_object)
-                except (json.JSONDecodeError, ArbitrationError) as exc:
+                except (ValueError, RecursionError) as exc:
                     raise ArbitrationError(
                         f"ORIGINAL-NEUTRALITY FAIL must contain one JSON object: {exc}"
                     ) from exc
@@ -903,7 +903,7 @@ def parse_attestation(
             raise ArbitrationError("changed fidelity requires a specific FIDELITY-DETAIL")
         try:
             detail_value = json.loads(fidelity_detail, object_pairs_hook=_unique_json_object)
-        except json.JSONDecodeError as exc:
+        except (ValueError, RecursionError) as exc:
             raise ArbitrationError(
                 f"FIDELITY-DETAIL must be one JSON object: {exc}"
             ) from exc
@@ -1025,6 +1025,14 @@ def render_decider_body(
 def _line(text: str) -> str:
     """Keep data and diagnostics inside their own report line."""
     return " ".join(text.splitlines()).encode("utf-8", "backslashreplace").decode()
+
+
+def _option_line(value: str) -> str:
+    # Leave ordinary prose readable. Quote any text which could be mistaken
+    # for a quoted string or which cannot be displayed verbatim on one line.
+    if value.isprintable() and not value.startswith('"') and "`" not in value:
+        return value
+    return json.dumps(value).replace("`", r"\u0060")
 
 
 def _public_report(text: str) -> str:
@@ -1429,6 +1437,8 @@ def _arbitrate(
         "closed_options": closed, "mode_supplied": "closed_options" in arguments,
         "options_supplied": "options" in arguments, "caller_options": raw_callers,
     }
+    if closed:
+        generation_record.update(originals=originals, origins={oid: ["caller"] for oid in originals})
     established.update({
         "generation": generation_record,
         "repo": repo, "snapshot": snapshot, "refs_before": refs_at_start,
@@ -2044,7 +2054,8 @@ def _failed_established_report(
     info = artifacts.get("generation", {})
     if info.get("originals"):
         parts.append("Candidate inventory: " + json.dumps({
-            key: info.get(key) for key in ("originals", "origins", "effective")
+            "originals": info["originals"], "origins": info["origins"],
+            "effective": info.get("effective") if artifacts.get("label_maps") else None,
         }))
     if omission_note := _carried_omission_note(artifacts):
         parts.extend([omission_note, ""])
@@ -2134,7 +2145,8 @@ def _failed_decision_report(
     info = artifacts.get("generation", {})
     if info.get("originals"):
         parts.append("Candidate inventory: " + json.dumps({
-            key: info.get(key) for key in ("originals", "origins", "effective")
+            "originals": info["originals"], "origins": info["origins"],
+            "effective": info.get("effective") if artifacts.get("label_maps") else None,
         }))
     if omission_note := _carried_omission_note(artifacts):
         parts.extend([omission_note, ""])
@@ -2724,6 +2736,10 @@ def _clean_and_attest(
             complaint = f"Your previous attempt was rejected: {last_error}\nReturn only the four blocks."
             continue
         try:
+            try:
+                cleaned_raw.encode("utf-8")
+            except UnicodeEncodeError as exc:
+                raise ArbitrationError("cleaner returned invalid UTF-8 text") from exc
             parsed = parse_cleaned_packet(
                 cleaned_raw, list(originals), caller_gave_context=bool(context)
             )
@@ -3375,9 +3391,9 @@ def _render_report(
         cleaned = packet.statements.get(oid, "")
         origins = generation_record.get("origins", {}).get(oid, ["caller"])
         out.append(f"- **{oid}** ({', '.join(origins)})")
-        out.append(f"  - as given:  {_line(original)}")
+        out.append(f"  - as given:  {_option_line(original)}")
         if cleaned != original:
-            out.append(f"  - as shown:  {_line(cleaned)}")
+            out.append(f"  - as shown:  {_option_line(cleaned)}")
     out.append("")
 
     out.append(f"## Framing · cleaning: {packet.cleaning}")

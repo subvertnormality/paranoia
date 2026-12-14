@@ -50,6 +50,7 @@ def check_statement(text: str) -> None:
             f"option statement is {len(text)} characters (expected 1–{arb.MAX_OPTION_CHARS})"
         )
     if (not text.isprintable()
+            or text.startswith(("[", "{", "---"))
             or "===" in text or "```" in text
             or MARKER.search(text.upper())
             or re.search(r"SOURCE:\s*src-[0-9a-f]{16}|OPTION-[0-9a-f]{16}", text, re.I)):
