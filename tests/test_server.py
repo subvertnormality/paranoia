@@ -42,10 +42,10 @@ class TestToolListing:
         names = {t.name for t in server.TOOLS}
         assert names == {"critique_branch", "critique_plan", "query", "rebut", "arbitrate"}
 
-    def test_arbitrate_requires_its_four_inputs(self) -> None:
+    def test_arbitrate_requires_its_three_inputs(self) -> None:
         tool = next(t for t in server.TOOLS if t.name == "arbitrate")
         assert set(tool.inputSchema["required"]) == {
-            "repo_path", "decision", "options", "stakes"
+            "repo_path", "decision", "stakes"
         }
 
     def test_arbitrate_exposes_no_single_engine_override(self) -> None:
@@ -249,3 +249,36 @@ class TestBuildServer:
     def test_builds_named_server(self) -> None:
         srv = server.build_server(default_engine_name="codex")
         assert srv.name == "paranoia-local"
+
+
+def test_arbitration_mode_schema_matrix():
+    import jsonschema
+    schema = next(t.inputSchema for t in server.TOOLS if t.name == "arbitrate")
+    validator = jsonschema.Draft202012Validator(schema)
+    from paranoia_local import arbitrate_handler
+    assert set(schema["properties"]) == arbitrate_handler.OPEN_ARGUMENTS
+    for typo in ({"optons": []}, {"closed_option": True}):
+        assert not validator.is_valid(dict(repo_path="/repo", decision="Choose", stakes="test", **typo))
+    for closed in ("omitted", False, True, None, 1, "false"):
+        for count in range(-1, 6):
+            args = dict(repo_path="/tmp/repo", decision="Choose.", stakes="unstated")
+            if closed != "omitted":
+                args["closed_options"] = closed
+            if count >= 0:
+                args["options"] = [dict(id=f"opt-{i}", statement=f"Use {i}.") for i in range(count)]
+            assert validator.is_valid(args) == (
+                (closed == "omitted" or closed is False) and count <= 4
+                or closed is True and 2 <= count <= 4
+            )
+
+
+def test_open_model_overrides_are_cli_values():
+    import jsonschema
+    schema = next(t.inputSchema for t in server.TOOLS if t.name == "arbitrate")
+    validator = jsonschema.Draft202012Validator(schema)
+    args = dict(repo_path="/tmp/repo", decision="Choose.", stakes="unstated")
+    assert not validator.is_valid({**args, "options": [{"id": "x\n", "statement": "One."}]})
+    for model in ["bad\u200bmodel", "--help", "-p", " -x", "a\0b", "", "x"*1025, None]:
+        for fields in ({"cleaner_model": model}, {"models": {"codex": model}},
+                       {"models": {"claude": model}}):
+            assert not validator.is_valid({**args, **fields})

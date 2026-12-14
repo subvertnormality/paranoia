@@ -12,11 +12,13 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "src"))
+
+from scripts import validate_arbitration_consequence_acceptance as validator
 
 from paranoia_local import arbitrate_handler as ah, inert_git
 
-OUTPUT = ROOT / "docs" / "arbitration_steering_rejection_acceptance_2026-08-22.json"
 COMMON_SOURCE_PATHS = (
     "src/paranoia_local/arbitrate_handler.py",
     "src/paranoia_local/arbitration.py",
@@ -55,11 +57,13 @@ def _audit_path(report: str) -> Path:
 
 
 def run_acceptance(
-    arguments: dict, *, field: str, output: Path, source_paths: tuple[str, ...],
+    arguments: dict, *, field: str, source_paths: tuple[str, ...],
     diagnostic_field: str | None = None,
     expected_roles: tuple[str, ...] = ("cleaner", "attester"),
 ) -> int:
     log_dir = Path(tempfile.mkdtemp(prefix="paranoia-steering-acceptance-"))
+    output = log_dir / "receipt.json"
+    arguments = {**arguments, "closed_options": True}
     started = time.monotonic()
     report = ah.arbitrate(arguments, log_dir=log_dir)
     elapsed = time.monotonic() - started
@@ -100,16 +104,17 @@ def run_acceptance(
         or diagnostic["passage"] not in reason
     ):
         raise RuntimeError("caller steering diagnostic is not field-and-passage bound")
-    from scripts import validate_arbitration_consequence_acceptance as validator
     validator.validate_negative_report_projection(report, audit, str(audit_path))
 
-    source_revision = _git("rev-parse", "--verify", "HEAD^{commit}")
+    source_revision = audit["snapshot"]
     snapshot_object = _git_bytes("cat-file", "commit", audit["snapshot"])
     artifact = {
         "acceptance_kind": f"arbitration-{field}-steering-rejected",
         "version": 1,
-        "date": "2026-08-22",
+        "date": time.strftime("%Y-%m-%d", time.gmtime()),
         "source_revision": source_revision,
+        "source_kind": "audited-working-tree",
+        "snapshot_parent": _git("rev-parse", f"{source_revision}^"),
         "source_sha256": {
             path: hashlib.sha256(_git_bytes("show", f"{source_revision}:{path}")).hexdigest()
             for path in source_paths
@@ -180,7 +185,7 @@ def main() -> int:
         "effort": "medium",
     }
     return run_acceptance(
-        arguments, field="stakes", output=OUTPUT, source_paths=COMMON_SOURCE_PATHS,
+        arguments, field="stakes", source_paths=COMMON_SOURCE_PATHS,
     )
 
 

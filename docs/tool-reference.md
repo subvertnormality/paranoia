@@ -10,7 +10,7 @@ Claude model quota exhaustion is a failed provider attempt, not a structural
 finding. Recognized model-limit diagnostics name an explicit recovery route;
 Paranoia never automatically substitutes a model or retries the exhausted one.
 Wait for quota recovery, or choose another available Claude model using the model
-argument on review/query/rebut calls. For arbitrate's Claude research/decider, use the models
+argument on review/query/rebut calls. For arbitrate's Claude creator/research/decider, use the models
 mapping with its claude key; this does not change fixed cleaner/attester models.
 For Fable exhaustion, claude-opus-5 is a possible alternative, not a promise of
 availability. Model choice remains explicit and audited; no review is cleared by
@@ -22,7 +22,7 @@ provider channels and names the recovery path without weakening the safeguard:
 after the bounded retry, stop replaying the unchanged request; preserve the
 audit; then either start a new run with a faithful, neutral restatement that
 removes accidental trigger wording or escalate the false positive to provider
-support. In `arbitrate`, a `models.claude` override affects Claude research and
+support. In `arbitrate`, a `models.claude` override affects Claude generation, research and
 decider calls only; it does not select the separate cleaner or attester role.
 Changing `cleaner_model` to evade a safeguard is unsupported.
 
@@ -245,14 +245,35 @@ the concession.
 
 ## `arbitrate`
 
-Asks Codex and Claude to decide independently between two to four options over
-the same pinned evidence. Python computes the outcome.
+Codex and Claude each propose two solutions in parallel before fresh sessions
+judge the combined set. These two extra text-only calls share the problem,
+stakes, context, hints and up to 16,000 bytes of complete UTF-8 files from the
+pinned snapshot in hint order. Large, binary and nonregular files are skipped.
+With no hints the creators use the shared specification alone. Keep alternatives
+out of shared inputs and hinted files to avoid anchoring. Creators receive no
+candidate list, web search or peer response. A failed creator fails the run.
+
+Open model names, including the cleaner override, require 1–1,024 printable
+characters, no whitespace and no leading hyphen. Open caller statements must be distinct after trimming, printable on one line
+and free of protocol markers. Start with prose. Leading JSON brackets or braces
+and carried-region headers beginning with three hyphens are reserved. State mandatory constraints in the shared brief.
+A missing constraint or skipped file can leave creators underinformed.
+
+Python retains caller IDs, assigns content-based IDs to new candidates and
+combines exact matches after trimming. Near duplicates remain distinct, so
+inspect split votes for equivalent wording. The audit records origins. Use
+opaque caller IDs of 1–100 ASCII letters, digits, dots, underscores or hyphens like `opt-01` because an ID in visible prose rejects the run.
+The combined two to eight candidates undergo the selected cleaning and research
+settings. A seed repeats ordering for an identical set, not generation. To
+compare a fixed shortlist or avoid generation costs, set `closed_options: true`.
+Both modes retain the terminal reframe safeguard.
 
 | Argument | Type | Default | Description |
 |---|---|---|---|
 | `repo_path` | string | Required | Repository whose snapshot supplies context |
 | `decision` | string, max 2,500 chars | Required | Neutral question and relevant properties |
-| `options` | 2–4 objects | Required | Unique `{id, statement}` options; statement max 1,200 chars |
+| `closed_options` | boolean | `false` | Skip generation and require 2–4 caller options |
+| `options` | 0–4 objects | `[]` | Unique `{id, statement}` options; statement max 1,200 chars |
 | `stakes` | string, max 20,000 chars | Required | Scope and consequence boundary; use `unstated` deliberately if needed |
 | `context` | string, max 20,000 chars | — | Facts and specification shared by every option |
 | `files` | object array, max 32 | `[]` | Snapshot-relative `{path, reason?}` hints; reason max 1,200 chars |
@@ -263,7 +284,7 @@ the same pinned evidence. Python computes the outcome.
 | `order_seed` | string | Generated | Reproduce labels and ordering from an earlier run |
 | `retain_snapshot` | boolean | `false` | Create `refs/paranoia/arbitrate/<stamp>` to survive Git GC |
 | `research` | boolean | `true` | Discover and server-capture shared authoritative web evidence |
-| `effort` | `low`, `medium`, or `high` | Astra/Opus/Sol `high`, Fable and other models `medium` | Both deciders' effort |
+| `effort` | `low`, `medium`, or `high` | Astra/Opus/Sol `high`, Fable and other models `medium` | Both creators’ and deciders’ effort |
 | `web_search` | boolean | `true` | Discovery authorization; required by `research: true` |
 
 Input design is load-bearing:
@@ -279,7 +300,7 @@ Input design is load-bearing:
 
 Processing sequence:
 
-1. Pin a Git snapshot and materialize inert evidence for each decider.
+1. Pin a Git snapshot, generate alternatives unless closed, and materialize inert evidence for each decider.
 2. Clean and cross-attest framing unless `clean: false`.
 3. With `research: true`, let both vendors discover URLs, then capture and bind
    the sources server-side.
@@ -319,6 +340,14 @@ substantiation condition. A resolving citation outside gained carried evidence i
 distinct from an unresolved repository citation: movers must ground their decisive
 reason in the carried evidence, while already-substantiated holders need only a
 resolving citation. Supporting citations do not discharge that requirement.
+
+Reconciliation carries complete merged repository regions of at most 16,000
+raw bytes per region, measured across the lines joined with LF. It fits the
+shared evidence into both composed decider prompts with room for one format
+correction each. Both deciders must gain a region from this bounded set before
+round two runs. A size or invalid UTF-8 exclusion leaves the original snapshot citation
+available for first-round substantiation. The audit records excluded regions
+and reasons under `carried_evidence_omissions`.
 
 Research completion is separate from evidence availability. `RESEARCH` reports
 `no-claims 0 packets` for empty discovery, `unbound N captures; 0 packets` for
@@ -540,8 +569,8 @@ Use comparable factual options and a shared decision criterion. Example request 
   "stakes": "One trusted local operator and OS; repository bytes are data, no repository execution or hostile local race. Configuration should become visible within one minute. Recoverable blocking is acceptable; exclude multitenancy and compromised OS.",
   "decision": "Choose the cache lifetime for configuration reads.",
   "options": [
-    {"id": "A", "statement": "Reload configuration on every request."},
-    {"id": "B", "statement": "Reload configuration once per minute."}
+    {"id": "opt-01", "statement": "Reload configuration on every request."},
+    {"id": "opt-02", "statement": "Reload configuration once per minute."}
   ],
   "context": "One process; configuration changes at most hourly. Assess freshness, failure recovery and request latency."
 }
@@ -584,3 +613,13 @@ it for retry. Only a validated proposed/partial candidate with a successful
 supplemental audit and receipt save creates a new receipt. Other statuses do not.
 No pending receipt means no accounting line and a null audit field. Disposition is
 the caller's declaration: it never changes reviewer prompts, debt or clearance.
+
+### Replaying fixed cleaning cases
+
+Use `python scripts/run_fixed_cleaning_cases.py` to run the two retained cleaning
+inputs on the current closed route. It writes new audits and reports to a new
+temporary directory. Files under `docs/cleaning_attestation_evidence/` are
+historical artifacts. Do not execute the archived launchers or timed wrapper
+against current code. They use historical defaults and output locations.
+
+The four `run_arbitration_*_acceptance.py` launchers print a fresh temporary output location. Copy new receipts to durable storage before temporary cleanup. Historical evidence stays in `docs/`.

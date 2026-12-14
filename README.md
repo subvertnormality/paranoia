@@ -117,7 +117,7 @@ run the review again until the result is `CONVERGENCE: NOT-BLOCKED`.
 | [`critique_plan`](docs/tool-reference.md#critique_plan) | You want a plan checked against the repository and its external premises |
 | [`query`](docs/tool-reference.md#query) | You need one cited answer, not a full review |
 | [`rebut`](docs/tool-reference.md#rebut) | You have evidence that a previous finding is wrong |
-| [`arbitrate`](docs/tool-reference.md#arbitrate) | You need Codex and Claude to decide independently between 2–4 options |
+| [`arbitrate`](docs/tool-reference.md#arbitrate) | You need Codex and Claude to independently propose and judge solutions, or compare 2–4 fixed options |
 
 The [complete tool reference](docs/tool-reference.md) documents every argument,
 default, constraint, result, and failure mode.
@@ -495,6 +495,10 @@ known conflict exists. Routing does not replace durable bound-rebut authority.
 
 ### Arbitrate a decision
 
+By default both vendors independently propose solutions before comparison. Omit
+options or supply up to four. Use `closed_options: true` with two to four
+options to skip generation. See [the design](docs/open-arbitration-plan.md).
+
 `arbitrate` runs both vendors independently over one pinned repository snapshot:
 
 ```json
@@ -504,8 +508,8 @@ known conflict exists. Routing does not replace durable bound-rebut authority.
     "repo_path": "/absolute/path/to/project",
     "decision": "Choose the numeric type for the position-size threshold.",
     "options": [
-      {"id": "float", "statement": "Store the threshold as a float."},
-      {"id": "decimal", "statement": "Store the threshold as a Decimal."}
+      {"id": "opt-float", "statement": "Store the threshold as a float."},
+      {"id": "opt-decimal", "statement": "Store the threshold as a Decimal."}
     ],
     "stakes": "Internal CLI; the threshold is used only in a log line.",
     "files": [{"path": "scripts/lib/registry.py", "reason": "current writer"}]

@@ -62,7 +62,7 @@ def _before_outcome_review(root):
         historical[path] = subprocess.check_output(["git", "show", f"{base}:{path}"], cwd=root)
         binding.update(hashlib.sha256(historical[path]).digest())
         binding.update(hashlib.sha256((root / path).read_bytes()).digest())
-    assert binding.hexdigest() == "7f6ddda8ff0adaf8571a192f6963c3cae8e5dd1b7ef8962e978dade654c55180"
+    assert binding.hexdigest() == "1904e755950a8d12268d377e8a37c89ea950209a57d800d1df7fb0809c8de5bf"
     return historical
 
 
@@ -196,6 +196,7 @@ def test_native_proposal_disposition_acceptance(name, current):
                 assert _branch_proposal_handler_ast(source) == _branch_proposal_handler_ast(blob(relative))
                 continue
             if path == "engines.py":
+                source = source.replace(b"Claude creator/research/decider", b"Claude research/decider", 1)
                 source = source.replace(
                     b'default_model = "claude-fable-5-2"',
                     b'default_model = "claude-fable-5-1"',

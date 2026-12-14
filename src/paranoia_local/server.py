@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 from typing import Any, Callable
 
+from jsonschema import Draft202012Validator
 from mcp.server import Server
 from mcp.server.stdio import stdio_server
 from mcp.types import TextContent, Tool
@@ -91,6 +92,11 @@ _ROUND = {
         "every in-scope severity and correction targets durable debt. Round numbers never "
         "suppress advisory findings or waive blockers."
     ),
+}
+
+_OPEN_MODEL = {
+    "minLength": 1, "maxLength": 1024,
+    "not": {"pattern": r"^-|[\s\u0000-\u001f\u007f-\u009f\u200b-\u200f\ufeff\ud800-\udfff]"},
 }
 
 _STAKES_REQUIRED = {
@@ -413,7 +419,9 @@ TOOLS: list[Tool] = [
     Tool(
         name="arbitrate",
         description=(
-            "Decide between 2-4 options by independent two-vendor adjudication. An Opus agent "
+            "By default both vendors separately propose two options in two extra text-only "
+            "calls before fresh sessions judge the combined set. Set closed_options true "
+            "for a fixed 2-4 option ballot. An Opus agent "
             "neutralizes the framing (cross-vendor attested), performs bounded two-vendor URL "
             "discovery plus server-controlled Trafilatura capture by default, then BOTH frontier engines choose "
             "cold and unaware of each other, over one pinned snapshot, each seeing a "
@@ -443,9 +451,11 @@ TOOLS: list[Tool] = [
                     "maxLength": 2500,
                     "description": "What is being decided, and the properties that bear on it — NOT the evidence for it, which belongs in `context` (max 2500 chars). State it neutrally; your own recommendation will be stripped, and including it only wastes a cleaning round.",
                 },
+                "closed_options": {"type": "boolean", "default": False,
+                                   "description": "Skip proposal generation and require 2–4 options."},
                 "options": {
                     "type": "array",
-                    "minItems": 2,
+                    "minItems": 0,
                     "maxItems": 4,
                     "items": {
                         "type": "object",
@@ -453,9 +463,9 @@ TOOLS: list[Tool] = [
                             "id": {"type": "string", "description": "Stable id — the vocabulary of the record. Never shown to a decider."},
                             "statement": {"type": "string", "maxLength": 1200, "description": "What this option is (max 1200 chars). Include this option's distinct mechanism, scope, and consequences. Substantive detail may differ from other options; presentation is normalized without transferring content. Self-contained: never reference another option by id, since the two deciders see different orders."},
                         },
-                        "required": ["id", "statement"],
+                        "required": ["id", "statement"], "additionalProperties": False,
                     },
-                    "description": "2-4 mutually exclusive options, each with a caller-stable id. Array order is irrelevant — canonical order is derived by sorting ids.",
+                    "description": "Up to four optional candidates. Open mode requires distinct trimmed statements on one printable line without protocol markers and 1–100 character ASCII IDs using letters, digits, dots, underscores or hyphens. Array order is irrelevant — canonical order is derived by sorting ids.",
                 },
                 "stakes": {**_STAKES_REQUIRED, "maxLength": 20000},
                 "context": {"type": "string", "maxLength": 20000, "description": "Background shared by every option: common facts and common specification only. Option-specific mechanisms and consequences stay in their option statements. Preserved byte-for-byte rather than cleaned; the cross-vendor attester rejects context advocacy only with an exact server-validated field passage.",},
@@ -489,7 +499,7 @@ TOOLS: list[Tool] = [
                     "description": "Per-vendor model overrides. There is no single `engine`/`model` override: arbitration needs both vendors.",
                 },
                 "cleaner_model": {"type": "string", "description": "Override the cleaner model (default claude-opus-5)."},
-                "order_seed": {"type": "string", "description": "Replay a previous run's ORDER-SEED to reproduce its labels and option ordering."},
+                "order_seed": {"type": "string", "description": "Replay a previous run's ORDER-SEED for labels and order on the same ballot. Generation may vary."},
                 "retain_snapshot": {
                     "type": "boolean",
                     "description": "Create refs/paranoia/arbitrate/<stamp> so the evidence survives git gc (default false — the only mode that writes a ref).",
@@ -508,7 +518,19 @@ TOOLS: list[Tool] = [
                     ),
                 },
             },
-            "required": ["repo_path", "decision", "options", "stakes"],
+            "additionalProperties": False,
+            "required": ["repo_path", "decision", "stakes"],
+            "if": {"required": ["closed_options"], "properties": {"closed_options": {"const": True}}},
+            "then": {"required": ["options"], "properties": {"options": {"minItems": 2}}},
+            "else": {"properties": {
+                "options": {"items": {"properties": {
+                    "id": {"minLength": 1, "maxLength": 100, "not": {"pattern": "[^A-Za-z0-9_.-]"}},
+                }}},
+                "cleaner_model": _OPEN_MODEL,
+                "models": {"additionalProperties": False, "properties": {
+                    "codex": _OPEN_MODEL, "claude": _OPEN_MODEL,
+                }},
+            }},
         },
     ),
     Tool(
@@ -573,6 +595,11 @@ def _dispatch(
     try:
         multi = _MULTI_ENGINE_HANDLERS.get(name)
         if multi is not None:
+            # Older supported MCP servers do not validate tool arguments.
+            schema = next(tool.inputSchema for tool in TOOLS if tool.name == name)
+            error = next(Draft202012Validator(schema).iter_errors(arguments), None)
+            if error is not None:
+                return f"[paranoia-local error] Invalid {name} arguments ({error.validator})"
             kwargs: dict[str, Any] = {"log_dir": log_dir}
             if now is not None:
                 kwargs["now"] = now

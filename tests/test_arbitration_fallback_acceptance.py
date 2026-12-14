@@ -178,3 +178,63 @@ def test_fallback_acceptance_rejects_unbound_delivery_claims(mutation: str):
         ordinary = _audit("ordinary")
         ordinary["phase_attempts"][0]["execution"]["cli_version"] = None
         assert not validator._cleaning_and_attestation_bound(ordinary, fallback=False)
+
+
+def test_open_arbitration_launchers_isolate_new_receipts(tmp_path, monkeypatch):
+    import sys
+    import tempfile
+    from scripts import run_arbitration_consequence_acceptance as consequence
+    from scripts import run_arbitration_context_steering_rejection_acceptance as context
+    from scripts import run_arbitration_steering_rejection_acceptance as stakes
+
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    docs = ROOT / "docs"
+    history = list(docs.glob("arbitration*08-22.json")) + list(
+        (docs / "arbitration_fallback_evidence").glob("*")
+    )
+    before = {p: p.read_bytes() for p in history if p.is_file()}
+    original_open = Path.open
+
+    def protected_open(path, mode="r", *args, **kwargs):
+        if any(flag in mode for flag in "wax+"):
+            assert path.is_relative_to(tmp_path)
+        return original_open(path, mode, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", protected_open)
+    # Simulate HEAD advancing while the providers work. Use a real,
+    # distinct Git object for the reviewed tree and the actual source reads.
+    reviewed = consequence._git("rev-parse", "HEAD^")
+    assert reviewed != consequence._git("rev-parse", "HEAD")
+    for launcher, kind in ((consequence, "consequence"), (stakes, "steering_rejection"),
+                           (context, "context_steering_rejection")):
+        receipt = json.loads(before[docs / f"arbitration_{kind}_acceptance_2026-08-22.json"])
+
+        def replay(arguments, *, log_dir):
+            assert arguments["closed_options"] is True
+            path = log_dir / "audit.json"
+            path.write_text(json.dumps({**receipt["audit"], "snapshot": reviewed}))
+            report = receipt["report"]
+            original = report.split("AUDIT: ")[1].splitlines()[0]
+            return report.replace(original, str(path))
+
+        monkeypatch.setattr(consequence.ah, "arbitrate", replay)
+        assert launcher.main() == 0
+
+    def collect(repo, log_dir, *, fallback):
+        path = log_dir / f"{fallback}.json"
+        path.write_text(json.dumps({"snapshot": "HEAD"}))
+        return path, {}
+
+    monkeypatch.setattr(sys, "argv", ["runner", str(ROOT)])
+    monkeypatch.setattr(runner, "_run", collect)
+    runner.main()
+    receipts = list(tmp_path.glob("*/receipt.json"))
+    assert len(receipts) == 3
+    assert all(json.loads(p.read_text())["input"]["closed_options"] for p in receipts)
+    for path in receipts:
+        receipt = json.loads(path.read_text())
+        assert receipt["source_revision"] == receipt["audit"]["snapshot"] == reviewed
+        assert receipt["snapshot_parent"] == consequence._git("rev-parse", reviewed + "^")
+        assert receipt["snapshot_binding"]["tree"] == consequence._git("rev-parse", reviewed + "^{tree}")
+    assert len(list(tmp_path.glob("*/snapshot-commit.txt"))) == 1
+    assert all(p.read_bytes() == data for p, data in before.items())

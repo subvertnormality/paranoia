@@ -16,7 +16,6 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from paranoia_local import arbitrate_handler as ah, inert_git
 
-OUTPUT = ROOT / "docs" / "arbitration_consequence_acceptance_2026-08-22.json"
 SOURCE_PATHS = (
     "src/paranoia_local/arbitrate_handler.py",
     "src/paranoia_local/arbitration.py",
@@ -89,6 +88,8 @@ def main() -> int:
         "effort": "medium",
     }
     log_dir = Path(tempfile.mkdtemp(prefix="paranoia-consequence-acceptance-"))
+    output = log_dir / "receipt.json"
+    arguments = {**arguments, "closed_options": True}
     started = time.monotonic()
     report = ah.arbitrate(arguments, log_dir=log_dir)
     elapsed = time.monotonic() - started
@@ -109,13 +110,15 @@ def main() -> int:
     if len(audit.get("rounds", [])) < 1:
         raise RuntimeError("acceptance did not exercise both deciders")
 
-    source_revision = _git("rev-parse", "--verify", "HEAD^{commit}")
+    source_revision = audit["snapshot"]
     snapshot_object = _git_bytes("cat-file", "commit", audit["snapshot"])
     artifact = {
         "acceptance_kind": "arbitration-consequence-not-advocacy",
         "version": 1,
-        "date": "2026-08-22",
+        "date": time.strftime("%Y-%m-%d", time.gmtime()),
         "source_revision": source_revision,
+        "source_kind": "audited-working-tree",
+        "snapshot_parent": _git("rev-parse", f"{source_revision}^"),
         "source_sha256": {
             path: hashlib.sha256(_git_bytes("show", f"{source_revision}:{path}")).hexdigest()
             for path in SOURCE_PATHS
@@ -150,11 +153,11 @@ def main() -> int:
             ],
         },
     }
-    OUTPUT.write_text(
+    output.write_text(
         json.dumps(artifact, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
     )
-    print(f"wrote {OUTPUT} from {len(attempts)} model call(s) in {elapsed:.1f}s")
+    print(f"wrote {output} from {len(attempts)} model call(s) in {elapsed:.1f}s")
     return 0
 
 

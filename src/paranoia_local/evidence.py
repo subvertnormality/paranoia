@@ -361,6 +361,7 @@ def resolve_citation(
     snapshot: str,
     links: dict[str, str] | LinkResolver,
     context: int,
+    include_body: bool = True,
 ) -> tuple[Region, str] | None:
     """A citation → its carried region and the lines themselves, or None if it drops.
 
@@ -406,10 +407,14 @@ def resolve_citation(
         # round 2 sends rather than the whole file or the revision it came from.
         line_digests=digest_lines(lines[lo - 1 : hi]),
     )
-    return region, read_region(repo, region) or ""
+    return region, (read_region(repo, region) or "") if include_body else ""
 
 
-def read_region(repo: Path, region: Region) -> str | None:
+class RegionTooLarge(ValueError):
+    """The complete region cannot be rendered within its raw byte allowance."""
+
+
+def read_region(repo: Path, region: Region, *, max_bytes: int | None = None) -> str | None:
     """The bytes of EXACTLY `region.lo..region.hi`.
 
     Reading from the anchor and re-expanding would under-carry a merged region —
@@ -425,8 +430,12 @@ def read_region(repo: Path, region: Region) -> str | None:
     hi = min(len(lines), region.hi)
     if lo > hi:
         return None
+    if max_bytes is not None and sum(len(line) for line in lines[lo - 1 : hi]) + hi - lo > max_bytes:
+        raise RegionTooLarge
+    # Only the bounded reconciliation route credits these bytes as shared.
+    errors = "strict" if max_bytes is not None else "replace"
     return "\n".join(
-        f"{n:>6}  {lines[n - 1].decode('utf-8', errors='replace')}"
+        f"{n:>6}  {lines[n - 1].decode('utf-8', errors=errors)}"
         for n in range(lo, hi + 1)
     )
 

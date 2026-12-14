@@ -69,12 +69,22 @@ class Packet:
         return self.source.governing
 
 
+def _require_utf8(value: str, field: str) -> None:
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise ResearchError(f"{field} must be valid UTF-8 text") from exc
+
+
 def _one_line(value: object, field: str, limit: int) -> str:
     if not isinstance(value, str) or not value.strip():
         raise ResearchError(f"{field} must be a non-empty string")
     text = " ".join(value.split())
     if len(text) > limit:
         raise ResearchError(f"{field} exceeds {limit} characters")
+    # Preserve URL parsing diagnostics before validating accepted URL text.
+    if field != "url":
+        _require_utf8(text, field)
     return text
 
 
@@ -93,6 +103,12 @@ def _json_after(text: str, marker: str) -> object:
     except RecursionError as exc:
         # Keep pathological nesting on the ResearchError retry/audit path.
         raise ResearchError(f"JSON after {marker} is nested too deeply") from exc
+    except ResearchError:
+        raise
+    except ValueError as exc:
+        # CPython's integer conversion limit raises plain ValueError, including
+        # during the existing missing-final-brace decode.
+        raise ResearchError(f"invalid JSON after {marker}: {exc}") from exc
 
 
 def _decode_after(text: str, marker: str) -> object:
@@ -153,6 +169,8 @@ def _key_diff(actual: Iterable[str], allowed: set[str], required: set[str]) -> s
 
 
 def _check_quote(quote: object, index: int, field: str = "quote") -> None:
+    if isinstance(quote, str):
+        _require_utf8(quote, field)
     if not isinstance(quote, str) or not quote.strip() or len(quote) > 1200:
         raise ResearchError(f"claim {index} {field} must be nonempty text through 1200 characters")
 
@@ -177,7 +195,7 @@ def parse_discovery(text: str, *, forbidden: Iterable[str] = ()) -> tuple[Discov
                 + _key_diff(item, required | {"quote"}, required)
             )
         kind = item["kind"]
-        if kind not in CLAIM_KINDS:
+        if not isinstance(kind, str) or kind not in CLAIM_KINDS:
             raise ResearchError(f"claim {index} kind must be one of {sorted(CLAIM_KINDS)}")
         proposition = _one_line(item["proposition"], "proposition", MAX_PROPOSITION_CHARS)
         normalized = sources.normalize_text(proposition).casefold()
@@ -217,6 +235,7 @@ def parse_discovery(text: str, *, forbidden: Iterable[str] = ()) -> tuple[Discov
             if len(detail) > 200:
                 detail = detail[:200] + "..."
             raise ResearchError(f"claim {index} candidate is invalid: {detail}") from exc
+        _require_utf8(candidate.url, "url")
         quote = item.get("quote")
         if "quote" in item:
             _check_quote(quote, index)
@@ -384,7 +403,7 @@ def parse_binding_result(
         if not isinstance(item, dict) or set(item) not in (fields, fields | {"reason"}):
             raise ResearchError("binding item fields are invalid")
         index = item["claim_index"]
-        if not isinstance(index, int) or not 0 <= index < len(claims) or index in seen:
+        if type(index) is not int or not 0 <= index < len(claims) or index in seen:
             raise ResearchError("binding claim_index is invalid or duplicated")
         seen.add(index)
         usable = item["usable"]

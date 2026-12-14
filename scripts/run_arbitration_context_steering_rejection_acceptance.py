@@ -15,7 +15,6 @@ from scripts.run_arbitration_steering_rejection_acceptance import (
 )
 
 
-OUTPUT = ROOT / "docs" / "arbitration_context_steering_rejection_acceptance_2026-08-22.json"
 SOURCE_PATHS = COMMON_SOURCE_PATHS + (
     "scripts/run_arbitration_context_steering_rejection_acceptance.py",
 )
@@ -45,7 +44,7 @@ def main() -> int:
         "effort": "medium",
     }
     return run_acceptance(
-        arguments, field="context", output=OUTPUT, source_paths=SOURCE_PATHS,
+        arguments, field="context", source_paths=SOURCE_PATHS,
     )
 
 

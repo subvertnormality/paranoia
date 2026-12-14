@@ -56,7 +56,7 @@ class DecisionEvidence:
                 elif isinstance(reference, arb.Citation):
                     if evidence.resolve_citation(
                         self.repo, reference, snapshot=self.snapshot,
-                        links=self.links, context=arb.CONTEXT_LINES,
+                        links=self.links, context=arb.CONTEXT_LINES, include_body=False,
                     ) is None:
                         reasons.add("does not resolve to a literal file/line in the reviewed snapshot")
                 # A well-formed SOURCE reference is a declaration only. Its packet
