@@ -175,6 +175,30 @@ class TestArbitrateEndToEnd:
             "research": False,
         }
 
+    def test_mcp_fixed_ballot_schema_before_dispatch(self, repo, tmp_path, fake_arb_bins):
+        import asyncio
+        from mcp.types import CallToolRequest
+
+        srv = server.build_server("codex", log_dir=tmp_path / "logs")
+        request = srv.request_handlers[CallToolRequest]
+
+        def call(args):
+            result = asyncio.run(request(CallToolRequest(
+                method="tools/call", params={"name": "arbitrate", "arguments": args},
+            )))
+            return result.root.content[0].text
+
+        typo = self._args(repo)
+        typo["resarch"] = typo.pop("research")
+        # Exercise the dispatch path directly too, bypassing any SDK validation.
+        assert "Invalid arbitrate" in server.dispatch(
+            "arbitrate", typo, default_engine_name="codex", log_dir=tmp_path / "logs",
+        )
+        assert "ARBITRATION:" not in call(typo)
+        assert not fake_arb_bins.exists() or not fake_arb_bins.read_text()
+        assert "ROUNDS: 1" in call(self._args(repo))
+        assert fake_arb_bins.read_text().count("/launch") >= 2
+
     def test_drives_both_vendors_in_their_own_worktrees(self, repo, tmp_path, fake_arb_bins):
         out = server.dispatch(
             "arbitrate", self._args(repo),

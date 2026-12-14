@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 from typing import Any, Callable
 
+from jsonschema import Draft202012Validator
 from mcp.server import Server
 from mcp.server.stdio import stdio_server
 from mcp.types import TextContent, Tool
@@ -594,6 +595,11 @@ def _dispatch(
     try:
         multi = _MULTI_ENGINE_HANDLERS.get(name)
         if multi is not None:
+            # Older supported MCP servers do not validate tool arguments.
+            schema = next(tool.inputSchema for tool in TOOLS if tool.name == name)
+            error = next(Draft202012Validator(schema).iter_errors(arguments), None)
+            if error is not None:
+                return f"[paranoia-local error] Invalid {name} arguments ({error.validator})"
             kwargs: dict[str, Any] = {"log_dir": log_dir}
             if now is not None:
                 kwargs["now"] = now
