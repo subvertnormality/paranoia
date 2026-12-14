@@ -4,11 +4,30 @@ from pathlib import Path
 
 import pytest
 
-from scripts.acceptance_sources import current_class_source_required
+from scripts.acceptance_sources import current_class_source_required, matches_class_source
 from .test_issue115_history import invoke_existing
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULES = ("src/paranoia_local/arbitration_research.py", "src/paranoia_local/external_sources.py")
+
+
+def test_release_metadata_is_the_only_initializer_difference():
+    import tomllib
+    import paranoia_local
+    from paranoia_local import external_sources, server
+
+    metadata = tomllib.loads((ROOT / "pyproject.toml").read_text())
+    assert metadata["project"]["version"] == paranoia_local.__version__ == "1.0.0"
+    assert server.build_server("codex").create_initialization_options().server_version == "1.0.0"
+    assert external_sources.BASE_REQUEST_HEADERS["User-Agent"] == "paranoia-local/1.0.0 evidence-capture"
+    name = "src/paranoia_local/__init__.py"
+    current = (ROOT / name).read_bytes()
+    historical = current.replace(b'"1.0.0"', b'"0.1.0"')
+    assert current != historical
+    assert matches_class_source(name, historical, current)
+    assert not matches_class_source("other.py", historical, current)
+    assert not matches_class_source(name, historical, current + b"extra = True\n")
+    assert not matches_class_source(name, historical, current.replace(b'1.0.0', b'2.0.0'))
 
 
 def test_only_named_unexecuted_modules_are_historical_context():

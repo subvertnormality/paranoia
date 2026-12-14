@@ -144,6 +144,9 @@ review context or eligible rebuttal. Reviewers don't see triage records.
 
 ## Installation
 
+For a pinned [1.0.0 installation](../README.md#1-install-the-server), use
+the tag's guides. Check the connected server's tools before sending requests.
+
 Follow [setup](../README.md#quickstart) in the environment that runs the host.
 For a Claude Code host, confirm `--engine codex`. For a Codex host, confirm
 `--engine claude` and `tool_timeout_sec = 15000`. Check both provider CLIs for

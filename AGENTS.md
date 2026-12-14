@@ -170,6 +170,9 @@ include `reset_round`, `reopen_count` and `last_session_ref`.
 
 ## Delivery discipline
 
+For releases, match the package metadata and `paranoia_local.__version__`
+to the tag. Verify the built distributions outside the source checkout.
+
 Use `apply_patch` for edits and preserve unrelated user changes. Add focused tests for root
 invariants and the real model-facing schema. Model JSON examples must contain concrete valid
 literals—never `"fact|decision"` or similar pseudo-enums—and correction prompts must name the

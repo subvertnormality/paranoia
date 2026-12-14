@@ -1659,10 +1659,10 @@ def test_persistent_correction_gate_acceptance_is_source_and_route_bound() -> No
             stdout=subprocess.PIPE,
         ).stdout
         assert hashlib.sha256(recorded).hexdigest() == expected
-        from scripts.acceptance_sources import current_class_source_required
+        from scripts.acceptance_sources import current_class_source_required, matches_class_source
         if not current_class_source_required(relative, allowed_later):
             continue
-        if (root / relative).read_bytes() == recorded:
+        if matches_class_source(relative, recorded, (root / relative).read_bytes()):
             continue
         changed.add(relative)
         allowance = allowed_later[relative]
@@ -2091,10 +2091,10 @@ def test_keyed_handler_acceptance_replays_production_lifecycle(tmp_path):
         assert artifact["module_metrics"][relative] == {
             "bytes":len(historical), "lines":len(historical.splitlines()),
         }
-        from scripts.acceptance_sources import current_class_source_required
+        from scripts.acceptance_sources import current_class_source_required, matches_class_source
         if not current_class_source_required(relative, artifact["allowed_later_source_diffs"]):
             continue
-        if (root / relative).read_bytes() == historical:
+        if matches_class_source(relative, historical, (root / relative).read_bytes()):
             continue
         changed.add(relative)
         allowance = artifact["allowed_later_source_diffs"].get(relative)

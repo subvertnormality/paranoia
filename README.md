@@ -95,6 +95,10 @@ show whether your subscription has access to the [required models](docs/tool-ref
 
 ### 1. Install the server
 
+To install [Paranoia 1.0.0](https://github.com/subvertnormality/paranoia/releases/tag/v1.0.0),
+run `git switch --detach v1.0.0` after `cd paranoia` below. Otherwise the
+commands install the current default branch.
+
 Run these commands in Bash on Linux, macOS or WSL. Keep this folder in place.
 The registered command will use its virtual environment.
 
@@ -220,7 +224,7 @@ each criterion. See the [executor guide and numbered-plan handoff](docs/acceptan
 
 ## Configuration
 
-See [repository defaults and SEC identity](docs/workflows.md#configuration),
+See [repository configuration](docs/workflows.md#configuration),
 [privacy, cost and storage](docs/how-it-works.md#safety-model) and
 [tool arguments](docs/tool-reference.md). After updating this checkout,
 repeat the pip install step and restart the host.

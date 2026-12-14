@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Callable, Iterable
 from urllib.parse import urljoin, urlparse
 
+from . import __version__
 
 SOURCE_KINDS = frozenset({"primary", "authoritative", "secondary", "ugc"})
 AUTHORITATIVE_KINDS = frozenset({"primary", "authoritative"})
@@ -43,7 +44,7 @@ READ_TIMEOUT_SEC = 40
 MAX_REDIRECTS = 5
 READ_CHUNK_BYTES = 64 * 1024
 BASE_REQUEST_HEADERS = {
-    "User-Agent": "paranoia-local/0.1 evidence-capture",
+    "User-Agent": f"paranoia-local/{__version__} evidence-capture",
     "Accept": "text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.1",
     "Accept-Language": "en-US,en;q=0.8",
     "Accept-Encoding": "identity",
