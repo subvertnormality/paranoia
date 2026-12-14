@@ -32,8 +32,8 @@ dev = [
 paranoia-local = "paranoia_local.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/subvertnormality/paranoia-local"
-Source = "https://github.com/subvertnormality/paranoia-local"
+Homepage = "https://github.com/subvertnormality/paranoia"
+Source = "https://github.com/subvertnormality/paranoia"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/paranoia_local"]
