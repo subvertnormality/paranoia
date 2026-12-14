@@ -19,7 +19,7 @@ from mcp.server import Server
 from mcp.server.stdio import stdio_server
 from mcp.types import TextContent, Tool
 
-from . import arbitrate_handler, handlers, review_policy, telemetry, session_routing
+from . import __version__, arbitrate_handler, handlers, review_policy, telemetry, session_routing
 from . import proposal_disposition as pd
 from .engines import MODEL_FAMILY_EFFORT, get_engine
 from .logs import DEFAULT_LOG_DIR
@@ -684,7 +684,7 @@ def build_server(
     log_dir: Path = DEFAULT_LOG_DIR,
     now: Clock | None = None,
 ) -> Server:
-    srv: Server = Server("paranoia-local")
+    srv: Server = Server("paranoia-local", version=__version__)
 
     # Older supported SDKs expose only the tool descriptions.
     if hasattr(srv, "instructions"):

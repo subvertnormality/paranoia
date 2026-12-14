@@ -22,6 +22,18 @@ def current_class_source_required(relative: str, existing_allowances: dict) -> b
     return relative not in HISTORICAL_CLASS_CONTEXT or relative in existing_allowances
 
 
+def matches_class_source(relative: str, historical: bytes, current: bytes) -> bool:
+    """Compare after authenticating the historical blob. Only the release literal may differ."""
+    if current == historical:
+        return True
+    old = b'__version__ = "0.1.0"\n'
+    return (
+        relative == "src/paranoia_local/__init__.py"
+        and historical.endswith(old)
+        and current == historical.removesuffix(old) + b'__version__ = "1.0.0"\n'
+    )
+
+
 def historical_inventory(root: Path, revision: str, configured) -> set[str]:
     result = subprocess.run(
         ["git", "ls-tree", "-r", "--name-only", revision, "--", "src/paranoia_local"],

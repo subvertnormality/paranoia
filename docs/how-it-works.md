@@ -283,12 +283,9 @@ closure. A repository's own web URL remains self-context, not evidence for its
 plan. Redirect destinations determine source eligibility and identity.
 
 HTTP 403 receives at most one same-URL retry with a fresh redirect counter and the
-original deadline. It uses the browser-compatible header unless an operator has
-configured `PARANOIA_SEC_USER_AGENT` under the authoritative
-[SEC request identity policy](tool-reference.md#sec-request-identity-policy); those requests retain the
-declared identity. Headers are recomputed at every validated redirect so that
-the contact never follows a redirect off SEC. Paranoia does not add cookies,
-browser automation, mirrors, or access-control bypasses.
+original deadline. Paranoia checks the destination and selects headers again
+on every redirect. It does not add cookies, browser automation, mirrors or
+access-control bypasses.
 
 ### Outcomes and later rounds
 

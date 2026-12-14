@@ -612,10 +612,10 @@ def validate_artifact(
         ).stdout
         if hashlib.sha256(historical).hexdigest() != expected:
             raise ValueError(f"historical source digest mismatch for {relative}")
-        from scripts.acceptance_sources import current_class_source_required
+        from scripts.acceptance_sources import current_class_source_required, matches_class_source
         if not current_class_source_required(relative, allowed_later):
             continue
-        if (root / relative).read_bytes() != historical:
+        if not matches_class_source(relative, historical, (root / relative).read_bytes()):
             changed.add(relative)
             allowance = allowed_later.get(relative)
             if not isinstance(allowance, dict) or set(allowance) != {"sha256", "scope"}:

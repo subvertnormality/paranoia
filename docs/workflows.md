@@ -25,24 +25,11 @@ cannot establish committed clearance.
 [Agent procedure](llm-reference.md#from-request-to-result) ·
 [Worked acceptance checks](acceptance.md#example-of-an-eval-that-catches-the-wrong-result)
 
-### What we learned building Paranoia
+### If review stalls
 
-The [arbitration change](https://github.com/subvertnormality/paranoia/pull/165)
-took 23 code review rounds. One real risk was that a misspelled option field
-could silently replace a fixed shortlist with generated choices. A good
-check sends the typo through the public interface and verifies rejection
-before any model call, then sends a valid shortlist and checks the choices
-reach the vote. This protects the decision without prescribing a parser.
-
-In the [documentation review](https://github.com/subvertnormality/paranoia/pull/168)
-a green suite missed a bad instruction. Two plans both needed a final review.
-One had a supported claim and the other a refuted claim. Only the first was
-ready to rerun unchanged. We added a [paired regression](../tests/test_reader_docs.py)
-and fixed each affected guide together.
-
-Use the same approach when a review stalls. Ask which result is still wrong,
-what would expose it and whether one change resolves several findings.
-A long review is a reason to reassess the approach. It doesn't prove quality.
+Ask which result is still wrong, what would expose it and whether one
+change resolves several findings. Compare the remaining work with the
+original request before [starting another round](#correction-checkpoints).
 
 ## Implement a specification
 
@@ -435,7 +422,7 @@ This example implements the fixed shortlist above.
       {"id": "opt-decimal", "statement": "Store the threshold as a Decimal."}
     ],
     "stakes": "Internal CLI; the threshold is used only in a log line.",
-    "files": [{"path": "scripts/lib/registry.py", "reason": "current writer"}]
+    "files": [{"path": "src/threshold.py", "reason": "current writer"}]
   }
 }
 ```
@@ -449,11 +436,8 @@ third model to choose between the votes.
 its [full reference](tool-reference.md#arbitrate) before relying on the
 outcome or using `retain_snapshot`.
 
-Captured evidence supports text-bearing PDFs and single-document EDGAR SGML
-filings as well as ordinary HTML and plain text. Arbitration can use explicitly
-labelled quote windows from larger captures; plan verification retains complete
-source context. Per-claim binding diagnostics explain capture failure, budget
-exclusion and model rejection. See [capture and binding policy](tool-reference.md#captured-filing-evidence).
+For decisions involving external sources, check the
+[capture and binding limits](tool-reference.md#extraction-and-binding-limits).
 
 For a repository-only decision disable both `research` and `web_search`.
 Make constraints explicit. Each creator sees at most 16,000 bytes of complete
@@ -512,16 +496,6 @@ paranoia-local --engine {codex|claude} [--log-dir DIR]
 Audit records default to `~/.paranoia/logs/`. Durable review state defaults to
 `~/.paranoia/lineages/` and deliberately does not follow `--log-dir`. Set
 `PARANOIA_STATE_ROOT` to relocate lineage state.
-
-For SEC evidence capture, optionally set `PARANOIA_SEC_USER_AGENT` in the server's
-environment to your real application/operator identity and contact email, for
-example `YourResearchTool contact@your-real-domain.example` (replace the example
-with your own details). The authoritative [SEC request identity policy](tool-reference.md#sec-request-identity-policy)
-defines accepted contact tokens and limits. It is used only for `sec.gov` and its subdomains, including
-after redirects, and retained on the existing single 403 retry. Other hosts keep
-the generic headers. Invalid configuration blocks SEC capture with a value-free
-diagnostic; unset configuration preserves existing behavior. A declared identity
-does not guarantee access or establish source authority.
 
 ## Troubleshooting
 

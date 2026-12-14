@@ -106,10 +106,8 @@ prompt-size measurements describe their recorded source, not this later wording.
    Only HTTP 403 receives one same-URL retry, using a fresh five-redirect
    handler but the same absolute deadline and public-address/final-URL checks. Persistent 403
    remains unusable and retains its final URL, numeric status, bounded error, and retry fact.
-   The retry uses a browser-compatible header except on SEC hosts with an operator-owned
-   `PARANOIA_SEC_USER_AGENT`; those requests retain the declared identity. See the
-   authoritative [SEC request identity policy](tool-reference.md#sec-request-identity-policy). Header selection repeats at
-   every validated redirect, and the contact is never forwarded off SEC. No
+   Header selection repeats at every validated redirect to keep a
+   host-specific identity on its intended domain. No
    authentication, cookies, headless browser, CAPTCHA/paywall bypass, or mirror is attempted.
 4. A fresh tool-free attester receives only each atomic proposition, declared publisher and
    authority basis, capture metadata, relation, location, and exact passage. A source governs

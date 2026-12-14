@@ -42,9 +42,9 @@ must fit within the measured live dispatch, with millisecond rounding accounted 
 
 ## SEC and filing extraction
 
-Issue #141 follows the authoritative SEC request identity policy in
-docs/tool-reference.md#sec-request-identity-policy, including its email-token rule.
-It adds optional PARANOIA_SEC_USER_AGENT for exact sec.gov and its
+### SEC request identity policy
+
+Issue #141 defines the optional `PARANOIA_SEC_USER_AGENT` for exact sec.gov and its
 dot-delimited subdomains. Freeze the operator-owned printable ASCII identity
 once per capture; require a contact email and at most 512 characters when SEC
 is actually requested. Never echo it in diagnostics or forward it off SEC:
@@ -52,7 +52,15 @@ recompute and replace the header at every validated redirect. Preserve the
 single 403 retry, fresh redirect counter and original deadline; configured SEC
 requests keep the declared identity on retry. Unset configuration stays compatible.
 
-Issue #146 follows docs/filing-research-146-plan.md. Shared PDF/EDGAR extraction
+Require an email token bounded by the start or end of the value, a space,
+or an angle or round bracket. The local part has alphanumeric, underscore,
+percent, plus or hyphen segments separated by single dots. Require at least
+two DNS labels of 1–63 ASCII letters, digits or hyphens without edge hyphens.
+The final label has 2–63 ASCII letters. No mailbox check is performed.
+
+### Filing extraction
+
+Issue #146 follows the [filing research plan](../filing-research-146-plan.md). Shared PDF/EDGAR extraction
 retains server-captured provenance. Only arbitration may use larger complete
 captures and explicitly labelled quote-located binding windows; plan verification
 keeps its existing complete-source limits and authority/attestation requirements.
