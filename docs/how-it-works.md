@@ -217,7 +217,8 @@ implemented result.
 
 ### Persistence and rebuttal
 
-When a blocking class persists across enough round-label span or repeatedly
+A persistence notice can offer [bound rebut](tool-reference.md#rebut) during
+correction before a gate applies. When a blocking class persists across enough round-label span or repeatedly
 reopens, Paranoia stops accepting another ordinary correction. The class must
 close, be replaced with a more accurate invariant, or receive a class-bound
 `rebut` using the reported current session and exact debt ID. `HOLD` is
@@ -340,10 +341,13 @@ they have no author session history. Set `closed_options: true` for a fixed
 ballot of two to four caller options and no generation calls.
 
 With `clean: true`, Claude Opus removes advocacy and presentation asymmetry, and
-Codex attests that substantive meaning was preserved. Caller `context` and
-`stakes` remain byte-for-byte authoritative and are checked separately. Deciders
+Codex attests that substantive meaning was preserved. The cleaner cannot change
+`context` or effective `stakes`. Context stays verbatim. Paranoia trims stakes
+and expands `unstated` to the default. Disabling cleaning skips advocacy
+attestation. Voting workspaces are prepared after any generation, cleaning
+and research calls. Check the audit for spend if setup fails. Deciders
 see opposite option order under opaque labels and are unaware of each other.
-If unchanged caller-owned context or stakes advocates for an option, the run
+With cleaning enabled, if caller context or effective stakes advocates for an option, the run
 fails with `CLEANING: caller-framing-rejected` and names the exact actionable
 passage. For cleaner-owned decision, option, and hint fields, an original-
 neutrality failure instead disables original fallback: a terminal fidelity,

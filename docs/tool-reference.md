@@ -123,6 +123,16 @@ Example:
 }
 ```
 
+### Branch contract format
+
+Use nonempty strict UTF-8 text of at most 1,000,000 characters with LF line
+separators only and no NUL. Preserve the final newline if present. When PLAN
+reads a file it normalizes CRLF and CR to LF. CODE reads the bytes strictly.
+For an approved CRLF file pass the exact normalized PLAN text as `plan_text`
+or point `plan_path` at an equivalent LF copy. Check the SHA-256 of the
+normalized UTF-8 bytes against the agreed text and supply the full lowercase
+hex digest as `plan_digest` to detect drift before reservation.
+
 ## `critique_plan`
 
 Reviews a plan against the repository it describes. External claim verification
@@ -202,10 +212,15 @@ known conflict exists. Routing does not replace durable bound-rebut authority.
 | `repo_path` | string | Required | Same repository used for the review |
 | `session_ref` | string | Required | Session reference from the review footer |
 | `rebuttal` | string | Required | Concrete counter-evidence |
-| `lineage` | string | — | Optional gated lineage; requires all other binding values |
+| `lineage` | string | — | Optional correction lineage; requires all other binding values |
 | `class_id` | string | — | Optional active blocking class |
 | `debt_id` | string | — | Optional exact open debt bound only to `class_id` |
 | `lineage_mode` | `plan` or `branch` | — | Optional lineage mode |
+
+During correction, a `PERSISTENCE` notice can offer bound rebut before any
+correction gate. Use the current session and one open debt bound solely to
+the active blocking class. All blocking classes need bound blocking debt.
+Resolve outstanding structural failures first.
 
 The unbound form returns prose `CONCEDE` or `HOLD` with fresh citations and does
 not mutate lineage state. The four class-binding arguments are all-or-none. A
@@ -282,17 +297,19 @@ Input design is load-bearing:
 - Do not refer to another option by ID inside a statement. Deciders see different
   opaque labels and counterbalanced orders.
 - Keep file hints balanced; both deciders receive the same list.
-- Caller `context` and `stakes` remain byte-for-byte authoritative and are
-  checked for advocacy.
+- Paranoia preserves `context` verbatim, trims `stakes` and expands `unstated`
+  to the default. The cleaner cannot rewrite either effective value.
+  `clean: false` skips advocacy attestation.
 
 Processing sequence:
 
-1. Pin a Git snapshot, generate alternatives unless closed, and materialize inert evidence for each decider.
+1. Pin a Git snapshot and generate alternatives unless closed.
 2. Clean and cross-attest framing unless `clean: false`.
 3. With `research: true`, let both vendors discover URLs, then capture and bind
    the sources server-side.
-4. Give both deciders identical evidence with live web disabled and
-   counterbalanced presentation.
+4. Prepare separate inert voting workspaces. Give both deciders identical
+   evidence with live web disabled and counterbalanced presentation. Setup
+   can fail after paid calls. Check the attempt audit before retrying.
 5. Resolve citations and compute the result in Python.
 6. On divergence, run one fact-only reconciliation only when new evidence exists.
 

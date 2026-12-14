@@ -154,6 +154,8 @@ saying the request was checked cannot establish the final balance.
 
 After PLAN converges, pass the exact agreed plan to `critique_branch` as
 `plan_text` or an absolute `plan_path` on round 1 of the branch lineage.
+Use [LF-only contract text](tool-reference.md#branch-contract-format). For a CRLF file,
+pass the normalized text reviewed in PLAN and verify its digest.
 During PLAN, start each binding criterion on a separate line with a unique
 ID using C or AC, an optional hyphen and digits (`C1:`, `AC-2:`).
 Refer to it elsewhere by the bare ID. An undeclared standalone ID such as

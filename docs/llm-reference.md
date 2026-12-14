@@ -88,6 +88,8 @@ then stays dormant. A one-shot plan uses `class_closure: false` with no
 Use the default committed comparison for outcome credit. Only round 1 can
 bind a new contract. Supply one of `plan_text` or absolute `plan_path` then,
 or neither for a contract-free review. Later omission reuses stored authority.
+Use [strict UTF-8 with LF only](tool-reference.md#branch-contract-format).
+For CRLF files send the normalized PLAN text and verify its digest.
 A changed contract needs a new lineage. Never reset one to clear debt.
 
 ```json
@@ -133,7 +135,9 @@ cannot resolve conflicting known owners or confer settlement authority.
 - Omit all four binding fields for a non-mutating challenge, including one-off
   findings with no class. Take the evidence to the next correction.
 - Supply `lineage`, `class_id`, `debt_id` and `lineage_mode` together only for
-  an eligible gated class and current session. `HOLD` leaves debt open.
+  an eligible active blocking class in correction and its current session.
+  A persistence notice can offer this before any gate. Use one open debt
+  bound only to that class. Resolve structural failures first. `HOLD` leaves debt open.
   A validated `CONCEDE` closes only the targeted debt and any eligible class
   without remaining blockers. It never clears the review. Address surviving
   blocking findings before correction. After the last blocking finding closes,

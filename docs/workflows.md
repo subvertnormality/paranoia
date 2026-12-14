@@ -95,7 +95,8 @@ Choose inputs for the decision you need.
 - `already_raised`: short, accepted, `file:line`-cited claims from earlier rounds.
 
 You can bind an approved implementation plan to the branch review with
-`plan_text` or an absolute `plan_path`. Round 1 freezes that
+`plan_text` or an absolute `plan_path`. Use the [LF-only branch format](tool-reference.md#branch-contract-format),
+including for plans approved from CRLF files. Round 1 freezes that
 contract for the lineage; later rounds verify the implementation against the same
 text. Changing the contract requires a new lineage.
 
@@ -222,7 +223,8 @@ any concession into the next critique correction's focus; debt stays open until
 validated settlement. Zero open classes alone never means convergence: blocking
 one-off debt still gates the governing CONVERGENCE verdict.
 
-For a persistently gated class, optional
+During correction, a persistence notice can offer [bound rebut](tool-reference.md#rebut)
+before any gate. For an eligible active blocking class, optional
 `lineage`, `class_id`, `debt_id`, and `lineage_mode` arguments bind the result
 to one current durable target. `HOLD` is audit-only. A validated `CONCEDE`
 closes that debt and closes its class only when no sibling blocker remains.
