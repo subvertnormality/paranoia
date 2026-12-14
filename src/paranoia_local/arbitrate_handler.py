@@ -305,13 +305,16 @@ def _write_bounded_audit(
     # their complete, ordered dispatch outcomes independently of those bytes.
     research = record.get("research", {})
     if isinstance(research, Mapping) and research:
-        status_keys = ("phase", "status", "admitted", "invoked", "returncode",
-                       "execution_error", "prompt_sha256", "raw_sha256")
         priority["research_attempts"] = {
             group: [{
                 **{key: row[key] for key in ("engine", "phase", "kind", "calls") if key in row},
-                "attempts": [{k: attempt[k] for k in status_keys if k in attempt}
-                             for attempt in row.get("attempts", []) if isinstance(attempt, Mapping)],
+                "attempts": _bounded_audit_value(
+                    row.get("attempts", []), string_limit=512, item_limit=32, depth_limit=5,
+                ),
+                "captures": [
+                    {key: capture.get(key) for key in ("content_sha256", "text_sha256")}
+                    for capture in row.get("original_captures") or row.get("captures", [])
+                ],
             } for row in research.get(group, ()) if isinstance(row, Mapping)]
             for group in ("runs", "failures")
         }
@@ -2220,6 +2223,8 @@ def _read_union(
     for region in union:
         try:
             body = evidence.read_region(repo, region, max_bytes=MAX_CARRIED_REGION_BYTES)
+        except UnicodeDecodeError:
+            reason = "region-encoding"
         except evidence.RegionTooLarge:
             reason = "region-size"
         else:

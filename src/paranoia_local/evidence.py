@@ -432,8 +432,10 @@ def read_region(repo: Path, region: Region, *, max_bytes: int | None = None) -> 
         return None
     if max_bytes is not None and sum(len(line) for line in lines[lo - 1 : hi]) + hi - lo > max_bytes:
         raise RegionTooLarge
+    # Only the bounded reconciliation route credits these bytes as shared.
+    errors = "strict" if max_bytes is not None else "replace"
     return "\n".join(
-        f"{n:>6}  {lines[n - 1].decode('utf-8', errors='replace')}"
+        f"{n:>6}  {lines[n - 1].decode('utf-8', errors=errors)}"
         for n in range(lo, hi + 1)
     )
 

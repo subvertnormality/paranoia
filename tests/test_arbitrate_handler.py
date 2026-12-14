@@ -4696,10 +4696,11 @@ def test_closed_empty_seed_keeps_generated_default(repo, tmp_path):
 
 
 @pytest.mark.parametrize("closed", [True, False])
-@pytest.mark.parametrize("extra_byte", [False, True])
-def test_round_two_raw_utf8_boundary(repo, tmp_path, closed, extra_byte):
-    text = "é" * 8000 + ("!" if extra_byte else "")
-    (repo / "units.txt").write_bytes(text.encode())
+@pytest.mark.parametrize("reason", [None, "region-size", "region-encoding"])
+def test_round_two_raw_utf8_boundary(repo, tmp_path, closed, reason):
+    text = "é" * 8000
+    data = text.encode() + (b"!" if reason == "region-size" else b"")
+    (repo / "units.txt").write_bytes(b"\xff" if reason == "region-encoding" else data)
     (repo / "other.py").write_text("value = 1\n")
     agent = Agent(
         lambda name, rnd: "opt-decimal" if name == "claude" and rnd == 1 else "opt-float",
@@ -4711,16 +4712,16 @@ def test_round_two_raw_utf8_boundary(repo, tmp_path, closed, extra_byte):
     )
     report = run(repo, open_agent(agent, []), tmp_path, clean=False, closed_options=closed)
     assert trailer_field(report, "ROUNDS") == "2"
-    assert trailer_field(report, "ARBITRATION") == ("UNRESOLVED" if extra_byte else "CONVERGED")
-    assert trailer_field(report, "SELECTED") == ("none" if extra_byte else "opt-float")
+    assert trailer_field(report, "ARBITRATION") == ("UNRESOLVED" if reason else "CONVERGED")
+    assert trailer_field(report, "SELECTED") == ("none" if reason else "opt-float")
     audit = json.loads(Path(trailer_field(report, "AUDIT")).read_text())
     assert audit["carried_evidence_omissions"] == ([{
-        "path": "units.txt", "commit": audit["snapshot"], "lo": 1, "hi": 1, "reason": "region-size",
-    }] if extra_byte else [])
+        "path": "units.txt", "commit": audit["snapshot"], "lo": 1, "hi": 1, "reason": reason,
+    }] if reason else [])
     assert len(agent.calls) == 4
     for call in agent.calls[2:]:
-        assert ("é" in call["body"]) is not extra_byte
-        if not extra_byte:
+        assert ("é" in call["body"]) is (reason is None)
+        if not reason:
             assert text in call["body"]
 
 
@@ -4784,7 +4785,8 @@ def test_open_and_closed_preserve_research_status_under_pressure(repo, tmp_path,
     monkeypatch.setattr(ah.logs, "write_log", lambda *a, **kw: None)
     attempts = [{"phase": phase, "status": "provider-completed", "admitted": True,
                  "invoked": True, "returncode": 0} for phase in
-                ("discovery", "binding", "binding-validation-retry")]
+                ("discovery", "discovery-validation-retry", "binding", "binding-validation-retry")]
+    attempts[0].update(error="invalid claim", session_ref="abc", extracted_excerpt="bad reply")
     source = es.CandidateSource("https://docs.example.com/api", "API docs", "Example",
                                 "primary", "Defines API", "supports_claim")
     capture = es.Capture(source, source.url, 200, "text/html", "a"*64, "b"*64, "🟠"*2000)
@@ -4794,10 +4796,10 @@ def test_open_and_closed_preserve_research_status_under_pressure(repo, tmp_path,
         if kw["engine"].name == "claude":
             raise ah.ResearchFailure("binding failed", record={
                 "engine": "claude", "phase": "binding-validation-retry", "kind": "validation",
-                "attempts": attempts, "calls": 3, "captures": [ah.asdict(capture)]*12,
+                "attempts": attempts, "calls": 4, "captures": [ah.asdict(capture)]*12,
             })
         return ah.ResearchRun("codex", "m", (claim,)*12, (None,)*12, (capture,)*12,
-                              "discovery", "binding", 3, (), (), tuple(attempts))
+                              "discovery", "binding", 3, (), (), tuple(attempts[:3]))
 
     report = ah.arbitrate({**BASE, "closed_options": closed, "repo_path": str(repo),
                            "clean": False, "research": True}, run_research=researcher,
@@ -4809,7 +4811,9 @@ def test_open_and_closed_preserve_research_status_under_pressure(repo, tmp_path,
     assert record["outcome"] == "FAILED"
     for group, vendor in (("runs", "codex"), ("failures", "claude")):
         row, = record["research_attempts"][group]
-        assert row["engine"] == vendor and row["attempts"] == attempts
+        assert row["engine"] == vendor
+        assert row["attempts"] == (attempts if vendor == "claude" else attempts[:3])
+        assert row["captures"] == [{"content_sha256": "a"*64, "text_sha256": "b"*64}]*12
 
 
 def test_open_cleaner_invalid_unicode_stays_in_cleaner_retry(repo, tmp_path):

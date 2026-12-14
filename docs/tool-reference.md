@@ -345,7 +345,7 @@ Reconciliation carries complete merged repository regions of at most 16,000
 raw bytes per region, measured across the lines joined with LF. It fits the
 shared evidence into both composed decider prompts with room for one format
 correction each. Both deciders must gain a region from this bounded set before
-round two runs. A size exclusion leaves the original snapshot citation
+round two runs. A size or invalid UTF-8 exclusion leaves the original snapshot citation
 available for first-round substantiation. The audit records excluded regions
 and reasons under `carried_evidence_omissions`.
 
