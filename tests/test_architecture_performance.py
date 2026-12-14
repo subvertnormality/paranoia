@@ -337,6 +337,8 @@ def test_dispatch_records_total_for_every_mode(tmp_path, monkeypatch, tool):
     table = server._MULTI_ENGINE_HANDLERS if tool == "arbitrate" else server._HANDLERS
     monkeypatch.setitem(table, tool, lambda *args, **kwargs: "result")
     args = {"engine":"codex", "session_ref":"unknown"} if tool == "rebut" else {}
+    if tool == "arbitrate":
+        args = {"repo_path": str(tmp_path), "decision": "Choose a format.", "stakes": "Local test."}
     assert server.dispatch(tool, args, default_engine_name="codex", log_dir=tmp_path) == "result"
     data = json.loads(next(tmp_path.glob("*-run-*.json")).read_text())
     assert data["reviewed_tool"] == tool and data["total_elapsed_ms"] >= 0
