@@ -1269,10 +1269,15 @@ def _supported_rows(
                 gap = "Candidate mismatch. Rerun on the reviewed revision and supply exactly one Candidate: hash."
             elif len(values) > 1:
                 gap = f"Conflicting or repeated observations. Supply one current {key}: result."
-            elif (values != [value] or len(value.split()) < 2
+            elif (not values or len(values[0].split()) < 2
                   or re.fullmatch(r"(?:all )?(?:[\d,]+ )?(?:tests? |suite )?passed(?: in .*)?",
-                                  value, re.I)):
+                                  values[0], re.I)):
                 gap = f"Supply {key}: <specific observed result> in current diff_intent and quote it exactly."
+            elif values != [value]:
+                gap = (f"PASS quote differs from {key}. Check the full observation and evidence. "
+                       "If only the quote differs, retry a higher round with identical inputs "
+                       "and unchanged snapshot for cold reassessment. Changed evidence can "
+                       "require a fresh census.")
             else:
                 gap = None
             if gap:

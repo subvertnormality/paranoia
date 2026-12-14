@@ -623,3 +623,14 @@ historical artifacts. Do not execute the archived launchers or timed wrapper
 against current code. They use historical defaults and output locations.
 
 The four `run_arbitration_*_acceptance.py` launchers print a fresh temporary output location. Copy new receipts to durable storage before temporary cleanup. Historical evidence stays in `docs/`.
+
+### Long CODE reviews
+
+On a tracked plan-bearing branch, each positive multiple of four settled
+rounds with open blocking findings requires [coordinator triage](../README.md#correction-checkpoints).
+The check uses persisted debt before stakes or snapshot changes. A pause has
+no reviewer session and no proposal disposition. Retry the pending label on
+the same lineage with the printed token. The tool records admitted triage in
+the review audit and reports unavailable logging. It does not send the record
+to reviewers or grant credit for a dispute. The token is a binding to prior
+state, not an authorization secret.
