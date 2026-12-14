@@ -54,6 +54,11 @@ MAX_REJECTED_RESEARCH_CHARS = 12_000
 MAX_PHASE_REPLY_CHARS = 32_000
 MAX_AUDIT_FALLBACK_CHARS = 1_000_000
 MAX_CARRIED_REGION_BYTES = 16_000
+OPEN_ARGUMENTS = frozenset({
+    "repo_path", "decision", "closed_options", "options", "stakes", "context", "files",
+    "subject", "clean", "models", "cleaner_model", "order_seed", "retain_snapshot",
+    "effort", "web_search", "research",
+})
 DECIDER_CORRECTION_DIAGNOSTIC_CHARS = 1_000
 DECIDER_CORRECTION_SUFFIX = (
     "\n\n=== FORMAT CORRECTION ===\n"
@@ -1342,6 +1347,8 @@ def _arbitrate(
     closed = arguments.get("closed_options", False)
     if type(closed) is not bool:
         raise ArbitrationError("closed_options must be boolean")
+    if not closed and arguments.keys() - OPEN_ARGUMENTS:
+        raise ArbitrationError("unknown arbitration argument, check options and closed_options")
     raw_options = arguments.get("options", [])
     if not isinstance(raw_options, list):
         raise ArbitrationError("options must be an array")

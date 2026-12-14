@@ -5011,3 +5011,12 @@ def test_open_failed_round_preserves_long_exclusion(repo, tmp_path, monkeypatch)
     assert record["carried_evidence_omissions"] == [{
         "path": name, "commit": record["snapshot"], "lo": 1, "hi": 1, "reason": "region-encoding",
     }]
+
+@pytest.mark.parametrize("typo", [{"optons": OPTIONS}, {"closed_option": True, "options": OPTIONS}])
+def test_open_typo_before_generation(repo, tmp_path, typo):
+    voter = Agent(lambda *_: "opt-float")
+    creators = []
+    report = ah.arbitrate(dict(repo_path=str(repo), decision="Choose.", stakes="test", **typo),
+                          engines=ENGINES, run_agent=open_agent(voter, creators), log_dir=tmp_path)
+    assert "unknown arbitration argument" in report
+    assert not creators and not voter.calls

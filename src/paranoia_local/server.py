@@ -517,6 +517,7 @@ TOOLS: list[Tool] = [
                     ),
                 },
             },
+            "additionalProperties": False,
             "required": ["repo_path", "decision", "stakes"],
             "if": {"required": ["closed_options"], "properties": {"closed_options": {"const": True}}},
             "then": {"required": ["options"], "properties": {"options": {"minItems": 2}}},

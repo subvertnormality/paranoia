@@ -255,6 +255,10 @@ def test_arbitration_mode_schema_matrix():
     import jsonschema
     schema = next(t.inputSchema for t in server.TOOLS if t.name == "arbitrate")
     validator = jsonschema.Draft202012Validator(schema)
+    from paranoia_local import arbitrate_handler
+    assert set(schema["properties"]) == arbitrate_handler.OPEN_ARGUMENTS
+    for typo in ({"optons": []}, {"closed_option": True}):
+        assert not validator.is_valid(dict(repo_path="/repo", decision="Choose", stakes="test", **typo))
     for closed in ("omitted", False, True, None, 1, "false"):
         for count in range(-1, 6):
             args = dict(repo_path="/tmp/repo", decision="Choose.", stakes="unstated")
