@@ -296,6 +296,7 @@ def _write_bounded_audit(
         "outcome", "selected", "provisional_selected", "snapshot", "label_maps",
         "refs_before", "refs_after", "refs_moved", "ref_provenance_error",
         "generation", "rounds", "failed_round", "phase_attempts", "reason",
+        "carried_evidence_omissions",
     ) if key in record}
     for key in ("rounds", "failed_round", "phase_attempts", "reason", "ref_provenance_error"):
         if key in priority:

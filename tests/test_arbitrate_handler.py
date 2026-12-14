@@ -4697,7 +4697,17 @@ def test_closed_empty_seed_keeps_generated_default(repo, tmp_path):
 
 @pytest.mark.parametrize("closed", [True, False])
 @pytest.mark.parametrize("reason", [None, "region-size", "region-encoding"])
-def test_round_two_raw_utf8_boundary(repo, tmp_path, closed, reason):
+@pytest.mark.parametrize("fallback", [False, True])
+def test_round_two_raw_utf8_boundary(repo, tmp_path, monkeypatch, closed, reason, fallback):
+    captured = {}
+    if fallback:
+        def unavailable(*args, record, **kwargs):
+            captured.update(record)
+            # Force the four-item projection even at the 512-character limit.
+            record["research"]["bulk"] = [["🟠"*2000]*24]*24
+            record["research"]["more"] = record["research"]["bulk"]
+            return None
+        monkeypatch.setattr(ah.logs, "write_log", unavailable)
     text = "é" * 8000
     data = text.encode() + (b"!" if reason == "region-size" else b"")
     (repo / "units.txt").write_bytes(b"\xff" if reason == "region-encoding" else data)
@@ -4714,7 +4724,13 @@ def test_round_two_raw_utf8_boundary(repo, tmp_path, closed, reason):
     assert trailer_field(report, "ROUNDS") == "2"
     assert trailer_field(report, "ARBITRATION") == ("UNRESOLVED" if reason else "CONVERGED")
     assert trailer_field(report, "SELECTED") == ("none" if reason else "opt-float")
-    audit = json.loads(Path(trailer_field(report, "AUDIT")).read_text())
+    if fallback:
+        raw = report.split("## Audit fallback\n\n```json\n")[1].split("\n```")[0]
+        assert len(raw) <= ah.MAX_AUDIT_FALLBACK_CHARS
+        audit = json.loads(raw)
+        assert audit["carried_evidence_omissions"] == captured["carried_evidence_omissions"]
+    else:
+        audit = json.loads(Path(trailer_field(report, "AUDIT")).read_text())
     assert audit["carried_evidence_omissions"] == ([{
         "path": "units.txt", "commit": audit["snapshot"], "lo": 1, "hi": 1, "reason": reason,
     }] if reason else [])
