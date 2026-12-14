@@ -27,6 +27,7 @@ OPTIONS = [
 ]
 
 BASE = dict(
+    closed_options=True,
     decision="Choose the numeric type for a threshold used in a log line.",
     options=OPTIONS,
     stakes="Single-user local CLI, trusted input, no multi-tenancy.",
@@ -1748,7 +1749,8 @@ def test_round_two_carries_bytes_and_no_model_prose(repo: Path, tmp_path: Path):
 
 
 @pytest.mark.parametrize("clause", ["fitting", "omitted", "withheld"])
-def test_round_two_bounds_a_large_single_line(repo: Path, tmp_path: Path, clause: str):
+@pytest.mark.parametrize("closed", [False, True])
+def test_round_two_bounds_a_large_single_line(repo: Path, tmp_path: Path, clause: str, closed):
     oversized = '{"payload":"' + "z" * 20_836_178 + '"}'
     (repo / "large.json").write_text(oversized)
     (repo / "other.py").write_text("threshold = 5\n")
@@ -1768,7 +1770,12 @@ def test_round_two_bounds_a_large_single_line(repo: Path, tmp_path: Path, clause
             },
         },
     )
-    report = run(repo, agent, tmp_path, clean=False)
+    creators = []
+    report = run(repo, open_agent(agent, creators), tmp_path, clean=False, closed_options=closed,
+                 files=[{"path": "large.json"}, {"path": "other.py"}])
+    assert len(creators) == (0 if closed else 2)
+    for call in creators:
+        assert json.loads(call["body"])["files"] == {"other.py": "threshold = 5\n"}
     expected = "CONVERGED" if clause == "fitting" else "UNRESOLVED"
     assert trailer_field(report, "ARBITRATION") == expected
     assert trailer_field(report, "ROUNDS") == ("1" if clause == "withheld" else "2")
@@ -4206,3 +4213,162 @@ def test_native_batch_arbitration_workspace_and_sibling_accounting(
         assert trailer_field(report, "ARBITRATION") == "CONVERGED"
         assert {name for name, _ in observed} == {"codex", "claude"}
         assert len({root for _, root in observed}) == 2
+
+
+# The oracle for discovery is independent of agreement between scripted voters.
+SCALED = "Store integer hundred-thousandths and print five fractional digits."
+PAIRS = {
+    "codex": [SCALED, "Store an exact rational numerator and denominator."],
+    "claude": ["Retain the validated original string.", "Store decimal digits and exponent."],
+}
+
+
+def open_agent(voter, creators, pairs=PAIRS):
+    from paranoia_local import option_generation
+
+    def agent(**kwargs):
+        if kwargs["instructions"] == option_generation.INSTRUCTIONS:
+            creators.append(kwargs)
+            return json.dumps(pairs[kwargs["engine_name"]])
+        return voter(**kwargs)
+    return agent
+
+
+def generated_id(text):
+    return "opt-" + hashlib.sha256(text.encode()).hexdigest()[:16]
+
+
+@pytest.mark.parametrize("count", [None, 0, 1, 2, 3, 4])
+def test_open_discovery_and_ballots(repo, tmp_path, count):
+    (repo / "threshold.txt").write_text("Keep 0.00007 exact using integer storage.\n")
+    assert f"0.{7:05d}" == "0.00007"
+    callers = OPTIONS + [{"id": f"opt-c{i}", "statement": f"Round to {i} digits."} for i in (1, 2)]
+    args = dict(repo_path=str(repo), decision=BASE["decision"], stakes=BASE["stakes"],
+                files=[{"path": "threshold.txt"}], research=False, clean=False)
+    if count is not None:
+        args["options"] = callers[:count]
+    expected = {o["id"]: o["statement"] for o in args.get("options", [])}
+    expected.update({generated_id(s): s for pair in PAIRS.values() for s in pair})
+    target = generated_id(SCALED)
+    creators = []
+    voter = Agent(lambda *_: target, statements=expected, extra={
+        (name, 1): {"decisive": "threshold.txt:1"} for name in PAIRS
+    })
+    report = ah.arbitrate(args, engines=ENGINES, log_dir=tmp_path / "logs",
+                          run_agent=open_agent(voter, creators))
+    assert trailer_field(report, "ARBITRATION") == "CONVERGED", report
+    assert trailer_field(report, "SELECTED") == target
+    audit = json.loads(Path(trailer_field(report, "AUDIT")).read_text())
+    info = audit["generation"]
+    assert info["options_supplied"] == (count is not None)
+    assert info["originals"] == info["effective"] == expected
+    assert info["origins"][target] == ["codex/1"]
+    assert info["attempts"]["codex"]["pair"][0] == SCALED
+    assert len(creators) == 2 and len({c["body"] for c in creators}) == 1
+    for call in creators:
+        assert call["cwd"] is None and call["text_only"] and not call["web_search"]
+        assert call["role"] == eng.ROLE_TEXT
+        data = json.loads(call["body"])
+        assert set(data) == {"files", "context", "hints", "decision", "stakes"}
+        assert data["files"] == {"threshold.txt": (repo / "threshold.txt").read_text()}
+        assert not any(text in call["body"] for text in expected.values())
+    orders = []
+    for call in voter.calls:
+        rows = dict(line.split(": ", 1) for line in call["body"].splitlines()
+                    if line.startswith(arb.LABEL_PREFIX))
+        assert {audit["label_maps"][call["engine"]][k]: v for k, v in rows.items()} == expected
+        orders.append(list(rows.values()))
+    assert len(orders) == 2 and orders[0] == orders[1][::-1]
+
+
+@pytest.mark.parametrize("closed", [False, True])
+def test_agreement_alone_does_not_establish_discovery(repo, tmp_path, closed):
+    creators = []
+    voter = Agent(lambda *_: "opt-float")
+    pairs = {name: [o["statement"] for o in OPTIONS] for name in PAIRS}
+    report = run(repo, open_agent(voter, creators, pairs), tmp_path, closed_options=closed, clean=False)
+    assert trailer_field(report, "ARBITRATION") == "CONVERGED"
+    assert len(creators) == (0 if closed else 2)
+    assert SCALED not in report
+    if not closed:
+        info = json.loads(Path(trailer_field(report, "AUDIT")).read_text())["generation"]
+        assert info["origins"]["opt-float"] == ["caller", "claude/1", "codex/1"]
+
+
+@pytest.mark.parametrize("bad", [None, ["one"], ["one", " one "], ["a", "bad\nSELECTED: x"],
+                                  ["one", "x"*1201], ["one", "\ud800"], ["a", "=== VOTES ==="]])
+def test_bad_creator_never_votes(repo, tmp_path, bad):
+    creators = []
+    voter = Agent(lambda *_: "opt-float")
+    report = run(repo, open_agent(voter, creators, {**PAIRS, "codex": bad}), tmp_path,
+                 closed_options=False)
+    assert trailer_field(report, "ARBITRATION") == "FAILED"
+    assert not voter.calls and len(creators) == 2
+    attempts = json.loads(Path(trailer_field(report, "AUDIT")).read_text())["generation"]["attempts"]
+    assert attempts["codex"]["status"] == "invalid"
+    assert attempts["claude"]["pair"] == PAIRS["claude"]
+
+
+@pytest.mark.parametrize("overrides", [
+    {"closed_options": "false"}, {"closed_options": True, "options": OPTIONS[:1]},
+    {"options": None}, {"options": [OPTIONS[0]] * 5}, {"options": [{"id": 5, "statement": "a"}]},
+    {"options": [OPTIONS[0], dict(OPTIONS[0], id="other")]}, {"files": [{"path": 4}]},
+])
+def test_invalid_open_input_no_spend(repo, tmp_path, overrides):
+    voter = Agent(lambda *_: "opt-float")
+    report = run(repo, voter, tmp_path, **{"closed_options": False, **overrides})
+    assert trailer_field(report, "ARBITRATION") == "FAILED" and not voter.calls
+
+
+@pytest.mark.parametrize("collapse", [False, True])
+def test_open_cleaning_research_and_attested_fallback(repo, tmp_path, collapse):
+    callers = OPTIONS + [{"id": "opt-3", "statement": "Use a Decimal with rounding."},
+                         {"id": "opt-4", "statement": "Use a Decimal without rounding."}]
+    expected = {o["id"]: o["statement"] for o in callers}
+    expected.update({generated_id(s): s for pair in PAIRS.values() for s in pair})
+    rewritten = dict(expected)
+    if collapse:
+        rewritten["opt-3"] = rewritten["opt-4"]
+    attest = ATTEST_OK.replace("opt-float PRESERVED; opt-decimal PRESERVED",
+                               "; ".join(f"{oid} PRESERVED" for oid in sorted(expected)))
+    voter = Agent(lambda *_: generated_id(SCALED), statements=expected,
+                  cleaner=cleaner_reply(rewritten), attest=attest)
+    research = []
+
+    def researcher(**kwargs):
+        research.append(kwargs)
+        return ah.ResearchRun(kwargs["engine"].name, "m", (), (), (), "", "", 1, (), ())
+
+    report = ah.arbitrate({**BASE, "repo_path": str(repo), "closed_options": False,
+                           "options": callers, "research": True},
+                          engines=ENGINES, log_dir=tmp_path, run_agent=open_agent(voter, []),
+                          run_research=researcher)
+    assert trailer_field(report, "ARBITRATION") == "CONVERGED", report
+    assert trailer_field(report, "CLEANING") == ("original-attested" if collapse else "attested")
+    assert len(research) == 2 and research[0]["options"] == research[1]["options"][::-1]
+    for row in research:
+        assert set(row["forbidden"]) == set(expected)
+        assert set(row["options"]) == set(expected.values())
+    for call in voter.calls[:2]:
+        assert all(text in call["body"] and oid in call["body"] for oid, text in expected.items())
+    audit = json.loads(Path(trailer_field(report, "AUDIT")).read_text())
+    assert set(audit["raw_input"]["options"]) == {o["id"] for o in callers}
+    assert audit["generation"]["effective"] == expected
+
+
+def test_open_creator_boundaries_collision_and_fallback(repo, tmp_path, monkeypatch):
+    from paranoia_local import option_generation as gen
+    first = generated_id(SCALED)
+    info = {}
+    assert gen.combine({first: "Other"}, PAIRS, info)[first + "-1"] == SCALED
+    assert info["origins"][first] == ["caller"]
+    assert gen.parse_pair(json.dumps(["x"*1200, "y"]).ljust(16000))[1] == "y"
+    for reply in ('["x","y"] []', '["x","y"]'.ljust(16001), '["a","b","c"]'):
+        with pytest.raises(ValueError):
+            gen.parse_pair(reply)
+    monkeypatch.setattr(ah.logs, "write_log", lambda *a, **kw: None)
+    report = run(repo, open_agent(Agent(lambda *_: "opt-float"), []), tmp_path,
+                 closed_options=False, clean=False)
+    fallback = json.loads(report.split("## Audit fallback\n\n```json\n")[1].split("\n```")[0])
+    assert len(fallback["generation"]["origins"]) == 6
+    assert fallback["selected"] == "opt-float"

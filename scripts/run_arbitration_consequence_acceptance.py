@@ -90,7 +90,7 @@ def main() -> int:
     }
     log_dir = Path(tempfile.mkdtemp(prefix="paranoia-consequence-acceptance-"))
     started = time.monotonic()
-    report = ah.arbitrate(arguments, log_dir=log_dir)
+    report = ah.arbitrate({**arguments, "closed_options": True}, log_dir=log_dir)
     elapsed = time.monotonic() - started
     audit_path = _audit_path(report)
     audit = json.loads(audit_path.read_text(encoding="utf-8"))

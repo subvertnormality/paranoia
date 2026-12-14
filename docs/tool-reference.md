@@ -22,7 +22,7 @@ provider channels and names the recovery path without weakening the safeguard:
 after the bounded retry, stop replaying the unchanged request; preserve the
 audit; then either start a new run with a faithful, neutral restatement that
 removes accidental trigger wording or escalate the false positive to provider
-support. In `arbitrate`, a `models.claude` override affects Claude research and
+support. In `arbitrate`, a `models.claude` override affects Claude generation, research and
 decider calls only; it does not select the separate cleaner or attester role.
 Changing `cleaner_model` to evade a safeguard is unsupported.
 
@@ -245,14 +245,29 @@ the concession.
 
 ## `arbitrate`
 
-Asks Codex and Claude to decide independently between two to four options over
-the same pinned evidence. Python computes the outcome.
+Codex and Claude each propose two solutions in parallel before fresh sessions
+judge the combined set. These two extra text-only calls share the problem,
+stakes, context, hints and up to 16,000 bytes of complete UTF-8 files from the
+pinned snapshot in hint order. Large, binary and nonregular files are skipped.
+With no hints the creators use the shared specification alone. Keep alternatives
+out of shared inputs and hinted files to avoid anchoring. Creators receive no
+candidate list, web search or peer response. A failed creator fails the run.
+
+Python retains caller IDs, assigns content-based IDs to new candidates and
+combines exact matches after trimming. Near duplicates remain distinct, so
+inspect split votes for equivalent wording. The audit records origins. Use
+opaque caller IDs of 1–100 ASCII letters, digits, dots, underscores or hyphens like `opt-01` because an ID in visible prose rejects the run.
+The combined two to eight candidates undergo the selected cleaning and research
+settings. A seed repeats ordering for an identical set, not generation. To
+compare a fixed shortlist or avoid generation costs, set `closed_options: true`.
+Both modes retain the terminal reframe safeguard.
 
 | Argument | Type | Default | Description |
 |---|---|---|---|
 | `repo_path` | string | Required | Repository whose snapshot supplies context |
 | `decision` | string, max 2,500 chars | Required | Neutral question and relevant properties |
-| `options` | 2–4 objects | Required | Unique `{id, statement}` options; statement max 1,200 chars |
+| `closed_options` | boolean | `false` | Skip generation and require 2–4 caller options |
+| `options` | 0–4 objects | `[]` | Unique `{id, statement}` options; statement max 1,200 chars |
 | `stakes` | string, max 20,000 chars | Required | Scope and consequence boundary; use `unstated` deliberately if needed |
 | `context` | string, max 20,000 chars | — | Facts and specification shared by every option |
 | `files` | object array, max 32 | `[]` | Snapshot-relative `{path, reason?}` hints; reason max 1,200 chars |
@@ -263,7 +278,7 @@ the same pinned evidence. Python computes the outcome.
 | `order_seed` | string | Generated | Reproduce labels and ordering from an earlier run |
 | `retain_snapshot` | boolean | `false` | Create `refs/paranoia/arbitrate/<stamp>` to survive Git GC |
 | `research` | boolean | `true` | Discover and server-capture shared authoritative web evidence |
-| `effort` | `low`, `medium`, or `high` | Astra/Opus/Sol `high`, Fable and other models `medium` | Both deciders' effort |
+| `effort` | `low`, `medium`, or `high` | Astra/Opus/Sol `high`, Fable and other models `medium` | Both creators’ and deciders’ effort |
 | `web_search` | boolean | `true` | Discovery authorization; required by `research: true` |
 
 Input design is load-bearing:
@@ -279,7 +294,7 @@ Input design is load-bearing:
 
 Processing sequence:
 
-1. Pin a Git snapshot and materialize inert evidence for each decider.
+1. Pin a Git snapshot, generate alternatives unless closed, and materialize inert evidence for each decider.
 2. Clean and cross-attest framing unless `clean: false`.
 3. With `research: true`, let both vendors discover URLs, then capture and bind
    the sources server-side.

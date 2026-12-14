@@ -490,6 +490,7 @@ def worker(spec_path):
         call(mode, {**common, "question": QUESTION})
     elif mode == "arbitrate":
         call(mode, {"repo_path": str(repo), "decision": "Select an implementation for total(n).",
+                    "closed_options": True,
                     "options": [{"id": "inclusive", "statement": "Return n * (n + 1) // 2."},
                                 {"id": "exclusive", "statement": "Return n * (n - 1) // 2."}],
                     "context": "CONTRACT.md specifies the required input domain and arithmetic result.",

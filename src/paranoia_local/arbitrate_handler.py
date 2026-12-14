@@ -3,20 +3,20 @@
 
 Shape of a run:
 
-    preflight → snapshot → validate → clean → attest → fan out (round 1)
+    preflight → snapshot → validate → optionally generate → clean → attest → fan out (round 1)
       → verdict → §2.11 gate → maybe fan out (round 2) → verdict → report
 
 Two things make this different from the other handlers, which are each a single
 `engine.run`: it drives *both* vendors, and it never lets a model decide anything
 the protocol depends on. If you are changing this file, the invariant to preserve
-is that no model output reaches another model except repository bytes the server
-itself read.
+is that creators contribute only validated candidate statements and no voter
+receives another voter’s reasoning.
 """
 
 from __future__ import annotations
 
 from .decision_evidence import DecisionEvidence
-from . import telemetry
+from . import option_generation as generation, telemetry
 
 import hashlib
 import json
@@ -305,6 +305,24 @@ def _write_bounded_audit(
                 value, string_limit=64, item_limit=2, depth_limit=2,
             ) for key, value in list(record.items())[:MAX_AUDIT_COLLECTION_ITEMS]
         }, sort_keys=True, separators=(",", ":"), default=str)
+    info = record.get("generation", {})
+    if info.get("attempts"):
+        # Retain the complete ballot and attempt identities even when research
+        # diagnostics exhaust the ordinary positional fallback.
+        core = {k: v for k, v in info.items() if k not in {"files", "attempts"}}
+        core["attempts"] = {
+            name: _bounded_audit_value({
+                k: v for k, v in row.items() if k not in {"reply", "engine_failure", "error"}
+            })
+            for name, row in info["attempts"].items()
+        }
+        brief = {k: record.get(k) for k in (
+            "snapshot", "outcome", "selected", "provisional_selected", "label_maps",
+            "refs_before", "refs_after", "refs_moved",
+        )}
+        brief["generation"] = core
+        expanded = json.dumps({**json.loads(serialized), **brief})
+        serialized = expanded if len(expanded) <= MAX_AUDIT_FALLBACK_CHARS else json.dumps(brief)
     return None, serialized
 
 
@@ -1096,9 +1114,10 @@ def arbitrate(
             log_dir, now, progress, established,
         )
     except Exception as exc:  # every ordinary failure becomes an auditable FAILED result
+        diagnostic = " ".join(str(exc).splitlines())
         if established:
             return _failed_established_report(
-                reason=str(exc),
+                reason=diagnostic,
                 failures=[{
                     "engine": "server", "phase": "established-run",
                     "kind": type(exc).__name__, "message": str(exc),
@@ -1130,6 +1149,11 @@ def arbitrate(
                 "outcome": arb.FAILED,
                 "reason": str(exc),
                 "gate": type(exc).__name__,
+                "generation": {
+                    "closed_options": arguments.get("closed_options", False),
+                    "mode_supplied": "closed_options" in arguments,
+                    "options_supplied": "options" in arguments,
+                },
                 "rounds": [],
                 "refs_before": None if ref_error else "not observed",
                 "refs_after": None if ref_error else "not observed",
@@ -1148,13 +1172,13 @@ def arbitrate(
         parts = [
                 "# Arbitration: FAILED",
                 "",
-                str(exc),
+                diagnostic,
                 "",
         ]
         if fallback is not None:
             parts.extend(["## Audit fallback", "", "```json", fallback, "```", ""])
         parts.append(render_trailer(
-                    arb.Outcome(arb.FAILED, None, str(exc)),
+                    arb.Outcome(arb.FAILED, None, diagnostic),
                     advisory="none",
                     cleaning="not reached",
                     snapshot="none",
@@ -1224,7 +1248,37 @@ def _arbitrate(
     decision = str(arguments.get("decision", "")).strip()
     if not decision:
         raise ArbitrationError("decision is required")
-    options = arb.validate_options(arguments.get("options"))
+    closed = arguments.get("closed_options", False)
+    if type(closed) is not bool:
+        raise ArbitrationError("closed_options must be boolean")
+    raw_options = arguments.get("options", [])
+    if not isinstance(raw_options, list):
+        raise ArbitrationError("options must be an array")
+    options = arb.validate_options(raw_options, closed=closed)
+    if not closed:
+        for flag in ("clean", "research", "web_search", "retain_snapshot"):
+            if type(arguments.get(flag, False)) is not bool:
+                raise ArbitrationError(f"{flag} must be boolean")
+        for field in ("repo_path", "decision", "stakes"):
+            if not isinstance(arguments.get(field), str) or not arguments[field].strip():
+                raise ArbitrationError(f"{field} is required")
+        if (len(arguments["decision"]) > arb.MAX_DECISION_CHARS
+                or len(arguments["stakes"]) > arb.MAX_STAKES_CHARS
+                or any(len(o["statement"]) > arb.MAX_OPTION_CHARS for o in raw_options)):
+            raise ArbitrationError("open arbitration framing exceeds the public field limits")
+        if not isinstance(arguments.get("context", ""), str):
+            raise ArbitrationError("context must be text")
+        if len({o.statement for o in options}) != len(options):
+            raise ArbitrationError("duplicate caller statement")
+        for o in options:
+            if not re.fullmatch(r"[A-Za-z0-9_.-]{1,100}", o.id):
+                raise ArbitrationError("open option ids require 1–100 letters, digits, dots, underscores or hyphens")
+            generation.check_statement(o.statement)
+        if not isinstance(arguments.get("files", []), list) or any(
+            not isinstance(h, Mapping) or not isinstance(h.get("path"), str)
+            or not isinstance(h.get("reason", ""), str) for h in arguments.get("files", [])
+        ):
+            raise ArbitrationError("expected an array of file hints with string paths and reasons")
     canonical = arb.canonical_order(options)
     stakes = arb.resolve_stakes(resolve("stakes", arguments.get("stakes"), cfg, None))
     # Context is caller-owned shared specification/data. Preserve its bytes rather
@@ -1256,7 +1310,7 @@ def _arbitrate(
     # production invocations died after two Opus attempts each on exactly these
     # measurements (issue #8, fix 5).
     arb.preflight_framing(
-        decision=decision, context=context, options=canonical, cleaned=do_clean,
+        decision=decision, context=context, options=canonical, cleaned=do_clean or not closed,
         stakes=stakes, hints=raw_hints,
     )
 
@@ -1280,7 +1334,13 @@ def _arbitrate(
         ) from exc
     snapshot = _snapshot(repo)
     originals = {o.id: o.statement for o in canonical}
+    callers = dict(originals)
+    generation_record = {
+        "closed_options": closed, "mode_supplied": "closed_options" in arguments,
+        "options_supplied": "options" in arguments, "caller_options": callers,
+    }
     established.update({
+        "generation": generation_record,
         "repo": repo, "snapshot": snapshot, "refs_before": refs_at_start,
         "seed": seed, "decision": decision, "stakes": stakes, "context": context,
         "hints": raw_hints, "originals": originals,
@@ -1339,6 +1399,22 @@ def _arbitrate(
     }
     arb.reject_reserved_tokens(visible, caller_ids)
 
+    if not closed:
+        progress("generating independent alternatives")
+        pairs = generation.generate(
+            repo=repo, snapshot=snapshot, decision=decision, context=context, stakes=stakes,
+            hints=hints, deciders=deciders, models=models, efforts=efforts,
+            agent=budgeted_agent, ledger=generation_record,
+        )
+        originals = generation.combine(callers, pairs, generation_record)
+        canonical = tuple(Option(oid, text) for oid, text in originals.items())
+        caller_ids = list(originals)
+        arb.reject_reserved_tokens({**visible, **{
+            f"statement[{key}]": value for key, value in originals.items()
+        }}, caller_ids)
+        established["originals"] = originals
+        established["packet"].statements = dict(originals)
+
     established["packet"].cleaning = "in progress"
     packet, cleaning_note = _clean_and_attest(
         agent=budgeted_agent,
@@ -1354,6 +1430,8 @@ def _arbitrate(
         established=established,
     )
     established["packet"] = packet
+    if not closed:
+        generation_record["effective"] = dict(packet.statements)
     if not do_research:
         established["research_status"] = "repository-only"
 
@@ -1481,7 +1559,7 @@ def _arbitrate(
             label_attempts=attempts, log_dir=log_dir,
             now=now, artifacts=established, raw_input={
                 "decision": decision, "stakes": stakes, "context": context,
-                "options": originals, "files": hints,
+                "options": callers, "files": hints,
             },
         )
     round1 = [c.vote for c in casts1]
@@ -1540,7 +1618,7 @@ def _arbitrate(
                     presentations=presentations, label_attempts=attempts,
                     log_dir=log_dir, now=now, artifacts=established, raw_input={
                         "decision": decision, "stakes": stakes, "context": context,
-                        "options": originals, "files": hints,
+                        "options": callers, "files": hints,
                     },
                 )
             round2 = [c.vote for c in casts2]
@@ -1593,6 +1671,13 @@ def _arbitrate(
     record = render_record_block(
         outcome, subject=subject, rounds=rounds, per_round=per_round, advisory=advisory
     )
+    if not closed:
+        chosen = outcome.selected or outcome.provisional_selected
+        if chosen:
+            record += "\nOPTION: " + json.dumps({
+                "id": chosen, "statement": packet.statements[chosen],
+                "origins": generation_record["origins"][chosen],
+            }, ensure_ascii=False)
     audit_record = {
         "repo": str(repo),
         "snapshot": snapshot,
@@ -1603,7 +1688,7 @@ def _arbitrate(
         "research": _research_record(packet, research_runs),
         "raw_input": {
             "decision": decision, "stakes": stakes, "context": context,
-            "options": originals, "files": hints,
+            "options": callers, "files": hints,
         },
         "cleaned": _cleaned_packet_record(packet),
         "outcome": outcome.outcome,
@@ -1624,7 +1709,7 @@ def _arbitrate(
         per_round=per_round, advisory=advisory, snapshot=snapshot, seed=seed,
         refs_moved=refs_moved, audit=str(audit) if audit else "FAILED could not write log",
         rounds=rounds, record=record, carried_note=carried_note,
-        research_runs=research_runs,
+        research_runs=research_runs, generation_record=generation_record,
     )
     return _attach_audit_fallback(report, fallback)
 
@@ -1743,6 +1828,7 @@ def _research_record(packet: Packet, runs: Sequence[ResearchRun]) -> dict[str, A
 def _established_audit_fields(artifacts: Mapping[str, Any]) -> dict[str, Any]:
     """One projection of incremental run state shared by every terminal outcome."""
     return {
+        "generation": artifacts.get("generation", {}),
         "phase_attempts": list(artifacts.get("phase_attempts", ())),
         "caller_framing_diagnostic": artifacts.get("caller_framing_diagnostic"),
         "fallback_ineligibility_diagnostic": artifacts.get(
@@ -1845,7 +1931,7 @@ def _failed_established_report(
                 "decision": decision,
                 "stakes": stakes,
                 "context": context,
-                "options": dict(originals),
+                "options": artifacts.get("generation", {}).get("caller_options", dict(originals)),
                 "files": list(hints),
             },
             "cleaned": _cleaned_packet_record(packet),
@@ -1866,6 +1952,11 @@ def _failed_established_report(
         reason,
         "",
     ]
+    info = artifacts.get("generation", {})
+    if info.get("originals"):
+        parts.append("Candidate inventory: " + json.dumps({
+            key: info.get(key) for key in ("originals", "origins", "effective")
+        }))
     if omission_note := _carried_omission_note(artifacts):
         parts.extend([omission_note, ""])
     parts.extend(_research_diagnostic_lines(completed, failures))
@@ -1951,6 +2042,11 @@ def _failed_decision_report(
         failure_reason,
         "",
     ]
+    info = artifacts.get("generation", {})
+    if info.get("originals"):
+        parts.append("Candidate inventory: " + json.dumps({
+            key: info.get(key) for key in ("originals", "origins", "effective")
+        }))
     if omission_note := _carried_omission_note(artifacts):
         parts.extend([omission_note, ""])
     parts.extend(_research_diagnostic_lines(research_runs))
@@ -2460,11 +2556,13 @@ def _clean_and_attest(
             Packet(
                 decision=decision, stakes=stakes, context=context, hints=hints,
                 statements=dict(originals), cleaning="skipped",
-                attestation="(cleaning skipped by caller — framing is the caller's own, un-de-biased)",
+                attestation="(cleaning skipped by caller — framing is unverified)",
             ),
             "skipped",
         )
 
+    is_open = (established or {}).get("generation", {}).get("closed_options") is False
+    instructions = generation.OPEN_CLEANER if is_open else prompts.CLEANER_INSTRUCTIONS
     # Only cleaner-owned fields the caller supplied are attestable. Context is
     # caller-owned and receives its own advocacy verdict instead of fidelity scoring.
     complaint = ""
@@ -2480,7 +2578,7 @@ def _clean_and_attest(
         if established is not None:
             established["packet"].cleaning = "cleaning"
         cleaner_body = _clean_body(decision, stakes, context, hints, originals, complaint)
-        cleaner_prompt = prompts.compose(prompts.CLEANER_INSTRUCTIONS, cleaner_body)
+        cleaner_prompt = prompts.compose(instructions, cleaner_body)
         cleaner_record = {
             "role": "cleaner", "attempt": attempt + 1,
             "status": "prepared", "admitted": False, "invoked": False,
@@ -2505,7 +2603,7 @@ def _clean_and_attest(
         try:
             cleaned_raw = agent(
                 engine_name=eng.CLEANER_ENGINE, model=cleaner_model,
-                instructions=prompts.CLEANER_INSTRUCTIONS,
+                instructions=instructions,
                 body=cleaner_body, cwd=None, effort="medium", web_search=False,
                 timeout=CLEAN_TIMEOUT_SEC, text_only=True,
                 _attempt_lifecycle=cleaner_record,
@@ -2564,6 +2662,15 @@ def _clean_and_attest(
         candidate_ineligibility = _cleaned_candidate_ineligibility(
             parsed=parsed, cleaned_hints=cleaned_hints, originals=originals,
         )
+        if is_open:
+            statements = parsed["statements"]
+            if len(set(statements.values())) != len(originals):
+                candidate_ineligibility.append("cleaner collapsed distinct choices")
+            for text in statements.values():
+                try:
+                    generation.check_statement(text)
+                except (ArbitrationError, UnicodeError):
+                    candidate_ineligibility.append("unsafe cleaned option structure")
         if path_mismatch:
             candidate_ineligibility.insert(
                 0,
@@ -3162,6 +3269,7 @@ def _render_report(
     record: str,
     carried_note: str,
     research_runs: Sequence[ResearchRun],
+    generation_record: Mapping[str, Any],
 ) -> str:
     out: list[str] = [f"# Arbitration: {outcome.outcome}", "", outcome.reason, ""]
     if outcome.provisional_selected is not None:
@@ -3173,10 +3281,11 @@ def _render_report(
             "",
         ])
 
-    out.append("## Options (caller ids)")
+    out.append("## Options")
     for oid, original in originals.items():
         cleaned = packet.statements.get(oid, "")
-        out.append(f"- **{oid}**")
+        origins = generation_record.get("origins", {}).get(oid, ["caller"])
+        out.append(f"- **{oid}** ({', '.join(origins)})")
         out.append(f"  - as given:  {original}")
         if cleaned != original:
             out.append(f"  - as shown:  {cleaned}")

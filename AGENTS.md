@@ -955,3 +955,5 @@ initial/correction parser rejects prefixes, duplicate object keys at every depth
 trailing content. Preserve exact fields, independent judgments, bounds and one retry.
 Historical provider records do not qualify this wording or parser. Current native
 attestation must pass the source-bound receipt gate before readiness.
+
+Open arbitration defaults to blind independent generation. Preserve the caller-only closed_options route and terminal NEW-OPTION. See docs/open-arbitration-plan.md.

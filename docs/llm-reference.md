@@ -86,7 +86,7 @@ startup_timeout_sec = 60
 2. Plan review against code and external premises: `critique_plan`.
 3. One factual or analytical question: `query`.
 4. Dispute a prior finding using its session: `rebut`.
-5. Independent choice between 2–4 explicit options: `arbitrate`.
+5. Independent proposal generation and selection: `arbitrate`.
 
 Do not use `query` when durable convergence is required. Do not use `arbitrate`
 as a full code review.
@@ -245,15 +245,15 @@ known conflict exists. Routing does not replace durable bound-rebut authority.
 
 ## `arbitrate`
 
-Required: `repo_path`, `decision`, `options`, `stakes`.
+Supply `repo_path`, `decision` and `stakes`. Default open mode adds two independent generation calls. Supply zero to four optional candidates. Set `closed_options: true` for two to four fixed candidates.
 
 ```json
 {
   "repo_path": "/absolute/repo",
   "decision": "Neutral decision statement.",
   "options": [
-    {"id":"a","statement":"Self-contained mechanism, scope, and consequences."},
-    {"id":"b","statement":"Self-contained mechanism, scope, and consequences."}
+    {"id":"opt-01","statement":"Store a numeric threshold as a scaled integer."},
+    {"id":"opt-02","statement":"Store a numeric threshold as a decimal string."}
   ],
   "stakes": "Concrete operating model and consequences.",
   "context": "Only facts and specification shared by every option.",
@@ -261,7 +261,7 @@ Required: `repo_path`, `decision`, `options`, `stakes`.
 }
 ```
 
-Bounds: decision 2500 chars; 2–4 options; each statement 1200; context 20000;
+Bounds: decision 2500 chars; 0–4 caller options; each statement 1200; context 20000;
 stakes 20000; 32 files; each stripped reason 1200.
 
 Defaults: `clean=true`, `cleaner_model=claude-opus-5`,
@@ -274,6 +274,7 @@ Optional: `subject`, `models`, `cleaner_model`, `order_seed`, `retain_snapshot`,
 Rules:
 
 - `context` contains only common facts/specification.
+- Use opaque open-mode IDs of 1–100 ASCII letters, digits, dots, underscores or hyphens.
 - Each statement contains that option's distinct mechanism, scope,
   qualifications, tradeoffs, and consequences.
 - Statements are self-contained and do not refer to sibling IDs.

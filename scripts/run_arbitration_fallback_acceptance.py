@@ -148,12 +148,12 @@ def _run(repo: Path, log_dir: Path, *, fallback: bool) -> tuple[Path, dict[str, 
     started_utc = datetime.now(timezone.utc)
     started = time.monotonic()
     report = ah.arbitrate(
-        _arguments(
+        {**_arguments(
             repo,
             "original-neutrality-fallback-v2-20260821"
             if fallback else "ordinary-open-asymmetry-20260821",
             asymmetry=not fallback,
-        ),
+        ), "closed_options": True},
         log_dir=log_dir,
         run_agent=_fallback_agent if fallback else None,
     )

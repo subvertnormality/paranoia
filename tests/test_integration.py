@@ -164,6 +164,7 @@ class TestArbitrateEndToEnd:
         return {
             "repo_path": str(repo),
             "decision": "Pick an approach.",
+            "closed_options": True,
             "options": [
                 {"id": "opt-a", "statement": "Alpha approach."},
                 {"id": "opt-b", "statement": "Bravo approach."},

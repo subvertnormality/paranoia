@@ -316,6 +316,12 @@ filters, hooks, text conversion, configured transports, executables, or symlink
 traversal. Ref movement during setup fails before model spend; later movement is
 reported but cannot alter the pinned evidence.
 
+Before cleaning, each vendor proposes two self-contained options from a shared
+brief in a fresh text-only call. Neither receives the candidate list. Exact
+matching statements share one ID. The same models vote in fresh sessions so
+they have no author session history. Set `closed_options: true` for a fixed
+ballot of two to four caller options and no generation calls.
+
 With `clean: true`, Claude Opus removes advocacy and presentation asymmetry, and
 Codex attests that substantive meaning was preserved. Caller `context` and
 `stakes` remain byte-for-byte authoritative and are checked separately. Deciders
@@ -337,11 +343,12 @@ repository line in the snapshot or a captured source that passes authority,
 entailment, and decision-relevance checks.
 
 Python compares the votes. One fact-only reconciliation can run on divergence
-when new evidence exists; it carries server-read bytes and citations, never the
+when both sides gain complete regions within the shared prompt budget. It
+carries server-read bytes and citations, never the
 sibling model's prose. Results are `CONVERGED`, `BLOCKED`, `REFRAME_REQUIRED`,
 `UNRESOLVED`, or `FAILED`.
 
-The whole call has a 7,200-second circuit breaker. Cleaning/attestation calls use
+The whole call has a 7,200-second circuit breaker. Generation, cleaning and attestation calls use
 420-second phase limits, decision calls 1,800 seconds, and the research group
 1,440 seconds. See [`arbitration_plan.md`](arbitration_plan.md) for residual risks.
 

@@ -96,7 +96,7 @@ class Option:
     statement: str
 
 
-def validate_options(raw: object) -> tuple[Option, ...]:
+def validate_options(raw: object, *, closed: bool = True) -> tuple[Option, ...]:
     """Caller options → validated tuple, or raise.
 
     Requires an array of `{id, statement}`: a single free-text blob would make id
@@ -107,9 +107,10 @@ def validate_options(raw: object) -> tuple[Option, ...]:
         raise ArbitrationError(
             "options must be an array of {id, statement} objects, not a string"
         )
-    if not (MIN_OPTIONS <= len(raw) <= MAX_OPTIONS):
+    minimum = MIN_OPTIONS if closed else 0
+    if not (minimum <= len(raw) <= MAX_OPTIONS):
         raise ArbitrationError(
-            f"options must number {MIN_OPTIONS}..{MAX_OPTIONS}, got {len(raw)}"
+            f"options must number {minimum}..{MAX_OPTIONS}, got {len(raw)}"
         )
     out: list[Option] = []
     seen: set[str] = set()
@@ -125,6 +126,8 @@ def validate_options(raw: object) -> tuple[Option, ...]:
                 f"option object has unknown key(s): {', '.join(unknown)} "
                 f"(expected only {', '.join(sorted(OPTION_KEYS))})"
             )
+        if not all(isinstance(entry.get(key, ""), str) for key in OPTION_KEYS):
+            raise ArbitrationError("option id and statement must be strings")
         oid = str(entry.get("id", "")).strip()
         statement = str(entry.get("statement", "")).strip()
         if not oid:
