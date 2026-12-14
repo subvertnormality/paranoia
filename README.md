@@ -9,9 +9,45 @@ For a design decision, both can propose alternatives and vote independently.
 CLI, gives it the relevant evidence and returns its findings. The reviewer
 doesn't apply fixes. You or your coding agent decide what to change and test.
 
-[Quickstart](#quickstart) · [Choose a tool](#choose-a-tool) ·
+[Walkthrough](#implement-a-feature) · [Quickstart](#quickstart) · [Choose a tool](#choose-a-tool) ·
 [Read a result](#tracked-reviews) · [Agent instructions](docs/llm-reference.md) ·
 [All guides](docs/README.md)
+
+## Implement a feature
+
+After checking [provider access and cost](#before-you-start) and completing
+[setup](#quickstart), tell your coding agent what you want.
+
+> Use Paranoia to prevent overdrafts. Customers can spend their full balance.
+
+Here's what to expect in a project with a debit API. Your agent drives the
+work. Each Paranoia call returns a review or answer. The host must be able
+to follow the [caller guide](docs/llm-reference.md) and make further calls.
+
+1. **Agree on success.** Your agent checks the API and who reads the ledger.
+   A declined payment must leave the balance and ledger untouched. Spending
+   exactly the balance should post one debit.
+2. **Challenge the plan.** Paranoia looks for a bug the proposed checks
+   would miss. A decline message alone could hide a posted debit. Your agent
+   adds an independent ledger check and resolves plan blockers before coding.
+3. **Implement and test.** Your agent makes the smallest change that meets
+   both requirements. From separate 100-cent balances it tries 101 and 100.
+   A fix that declines everything fails the second case.
+4. **Review the tested change.** Your agent checks that the commit actually
+   contains the fix before reviewing it against the plan. If the fix is still
+   local, defer the branch comparison. A separate review of local edits can
+   help but cannot verify the committed branch. If a declined debit still posts, the agent
+   reproduces it, fixes the cause and reruns both checks. A fresh reviewer
+   checks the whole change before clearance.
+5. **See the evidence.** Expect the revision tested, the result of each
+   check, the review verdict and any gaps. A clean review alone can't prove
+   the ledger stayed correct. Committed evidence is required for outcome PASS.
+
+The agent should pause for a decision that changes success, missing access,
+or work beyond its authority. Commit and publication require permission.
+If the host only reports the first round, point it to the
+[workflow](docs/llm-reference.md#from-request-to-result). For a narrower task,
+[choose a standalone request](#choose-a-tool).
 
 ## Before you start
 
@@ -90,8 +126,8 @@ startup_timeout_sec = 60
 
 ### 3. Check discovery, then ask a question
 
-Restart the host in a Git project. Open `/mcp` and check for the five tools
-below. Discovery doesn't run a review. For a first paid call in a repository
+Restart the host in a Git project. Open `/mcp` and check for `query`, `critique_plan`,
+`critique_branch`, `rebut` and `arbitrate`. Discovery doesn't run a review. For a first paid call in a repository
 with a README, ask your agent the following.
 
 > Use Paranoia’s query tool with web search off. Read the current repository
@@ -102,23 +138,30 @@ review. If setup fails, use the [troubleshooting guide](docs/workflows.md#troubl
 
 ## Choose a tool
 
-| I want to… | Tool | Result |
-|---|---|---|
-| [Ask one question](docs/workflows.md#ask-a-focused-question) | `query` | Cited second opinion |
-| [Check a plan before coding](docs/workflows.md#review-a-plan) | `critique_plan` | Findings and, by default, verified external claims where applicable |
-| [Review a branch or local edits](docs/workflows.md#review-a-branch-or-working-tree) | `critique_branch` | Findings tracked across revisions |
-| [Dispute a finding](docs/workflows.md#challenge-a-finding) | `rebut` | A response from the original reviewer session |
-| [Compare alternatives](docs/workflows.md#arbitrate-a-decision) | `arbitrate` | Two independent votes and a computed result |
+You can use each tool independently. [More prompts and examples](docs/workflows.md)
+show how to request repairs, review local edits or compare a fixed shortlist.
+
+| Tell your agent | What you get |
+|---|---|
+| Review this branch using Paranoia. | [Tracked review](docs/workflows.md#review-a-branch-or-working-tree) without a plan. Findings alone don't authorise edits. |
+| Use Paranoia to check this branch against docs/debit-plan.md. | Review against that plan from the start, with an assessment of available evidence at the final. |
+| Use Paranoia to review docs/debit-plan.md. | [Design and acceptance checks](docs/workflows.md#review-a-plan) before implementation. |
+| Give me a one-off Paranoia review of this branch. | [One report](docs/workflows.md#one-shot-reviews) without tracked clearance. |
+| Ask Paranoia if a retry can charge twice. | [A cited second opinion](docs/workflows.md#ask-a-focused-question). |
+| Use Paranoia to arbitrate how to store payment amounts. | [Alternatives and independent votes](docs/workflows.md#arbitrate-a-decision). A provisional choice is unresolved. |
+| Challenge that finding with Paranoia using the transaction trace. | [The original reviewer's response](docs/workflows.md#challenge-a-finding). Concession alone doesn't clear the review. |
 
 ## Tracked reviews
 
-On a feature branch with commits ahead of `main`, try this request. Replace
-the example stakes with the actual operating conditions.
+> Use Paranoia to review this branch against main and fix confirmed problems.
 
-> Use Paranoia to review my committed branch against main, round 1, with web
-> search off. This is a single-user command-line tool on a trusted machine. It reads untrusted
-> files. Losing a file is serious. Rejecting an unsupported file is acceptable.
-> Show me the blocking evidence before making edits.
+This adds permission to repair. If commits aren't authorised, the agent can
+check local fixes. The original branch comparison remains pending until the
+fixes are committed and reviewed against the base. Without repair permission, expect the agent to report a
+blocker that needs an edit. Neither version needs a prior plan review.
+For a tracked review, keep going through any required final when no work
+or decision is outstanding. Running a one-off review may still use several
+provider calls.
 
 Paranoia keeps the history of one review in a **lineage**. The first round
 takes an inventory of findings (the **census**). Corrections check fixes.
@@ -139,7 +182,7 @@ the finding open. Even a validated `CONCEDE` still needs normal review.
 ### Correction checkpoints
 
 After each four settled rounds on a plan-bound code review, open blocking
-findings trigger a pause before further spend. Check the original failure
+findings trigger `CHECKPOINT DUE`. Missing triage pauses the next call. Check the original failure
 and its impact. Follow the [triage example](docs/workflows.md#correction-checkpoints)
 to resume without losing the pending round or proposal receipt.
 

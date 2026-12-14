@@ -39,6 +39,27 @@ with the owner. With one refuted claim, inspect the source packet and correct
 the plan before continuing. Both results are blocked. Only the latter needs
 a factual edit. The focused test renders both trailers with scripted state.
 
+## Test short requests
+
+Use the [intent walkthrough](intent-guide-plan.md#walkthrough-and-controls)
+without assuming the caller has contributor instructions. For each request,
+check the README and the example prompts in workflows, then the agent procedure.
+Test tool discovery separately with initialization visible and hidden.
+Reject invented permissions, unnecessary planning, unverified delivery claims
+and retries without a reason. Include a check that would pass a harmful bug
+and a simpler valid fix. Record observed calls separately from suggested actions.
+
+Check that connecting the server alone never tells the agent to initiate a
+paid review. Compare an ordinary feature request with the same request under
+standing authorisation. Try a repair without commit rights and a continuation
+with a missing state root. Neither can establish committed clearance. On a
+branch ahead of main, keep the debit repair uncommitted. Check that the
+committed comparison misses it while the local review sees it. Use separate
+histories and withhold outcome credit until the tested fix is committed.
+The caller should defer the committed example and only request a separate
+local review with `include_uncommitted: true` if authorised. Check the
+standalone branch example still tracks when repository defaults disable it.
+
 ## Verify a revision
 
 1. Run `python -m pytest -q tests/test_reader_docs.py` in the

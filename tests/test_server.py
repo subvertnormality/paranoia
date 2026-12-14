@@ -251,6 +251,27 @@ class TestBuildServer:
         assert srv.name == "paranoia-local"
 
 
+def test_review_workflow_is_discoverable_with_and_without_initialization():
+    srv = server.build_server(default_engine_name="claude")
+    descriptions = {tool.name: tool.description for tool in server.TOOLS}
+    views = [descriptions["critique_plan"] + descriptions["critique_branch"]]
+    options = srv.create_initialization_options()
+    if hasattr(options, "instructions"):
+        assert options.instructions
+        views.append(options.instructions)
+    for surface in [views[-1], descriptions["critique_plan"], descriptions["critique_branch"]]:
+        assert "only when requested or already authorized for this task" in surface
+    for view in views:
+        for cue in ("critique_plan", "critique_branch", "independent checks",
+                    "passing control", "needs no plan", "include_uncommitted: true",
+                    "defer committed review", "round 1", "Candidate:",
+                    "outcome PASS", "Review alone grants no edits", "required final",
+                    "one-shot", "docs/llm-reference.md"):
+            assert cue in view
+    assert "REVIEW-PAUSED" in server._CALLER_GUIDANCE
+    assert "CHECKPOINT DUE" in server._CALLER_GUIDANCE
+
+
 def test_arbitration_mode_schema_matrix():
     import jsonschema
     schema = next(t.inputSchema for t in server.TOOLS if t.name == "arbitrate")

@@ -16,7 +16,7 @@ PAGES = {
         "README.md", "CONTRIBUTING.md", "AGENTS.md", "CLAUDE.md", "llms.txt",
         "docs/README.md", "docs/llm-reference.md", "docs/tool-reference.md",
         "docs/how-it-works.md", "docs/workflows.md", "docs/acceptance.md",
-        "docs/reader-audit.md", "docs/reader-docs-plan.md",
+        "docs/reader-audit.md", "docs/reader-docs-plan.md", "docs/intent-guide-plan.md",
     )
 } | set((ROOT / "docs/maintainers").glob("*.md"))
 PROJECT = "https://github.com/subvertnormality/paranoia"
@@ -109,3 +109,59 @@ def test_pending_final_can_coexist_with_a_refuted_claim():
         assert "FINAL-REGRESSION: required engine=codex" in trailer
         assert f"1 {verdict}" in trailer
         assert trailer.splitlines()[-1].startswith(f"CONVERGENCE: BLOCKED — {reason} closure")
+
+
+def test_workflow_prompts_are_visible_before_protocol_examples():
+    workflows = (ROOT / "docs/workflows.md").read_text()
+    for task in (
+        "Implement a feature", "Review a plan", "Review a branch or working tree",
+        "One-shot reviews", "Ask a focused question", "Arbitrate a decision",
+        "Challenge a finding", "Correction checkpoints",
+    ):
+        section = workflows.split(f"## {task}\n", 1)[1].split("\n## ", 1)[0]
+        assert re.search(r"^> .*Paranoia", section.split("```", 1)[0], re.M), task
+
+
+def test_caller_handoff_preserves_both_checks():
+    examples = blocks(ROOT / "docs/llm-reference.md", "json")
+    plan, code = map(json.loads, examples[1:3])
+    assert plan["lineage"] != code["lineage"]
+    assert plan["round"] == code["round"] == 1
+    assert code["plan_text"] == plan["plan_text"]
+    # Independently authored reviewer observations must survive real outcome binding.
+    rows = [
+        dict(criterion="C1", status="PASS", observed=(
+            "The 101-cent payment was declined with 100 cents left and no ledger entry."
+        )),
+        dict(criterion="C2", status="PASS", observed=(
+            "The 100-cent payment succeeded with zero left and one debit entry."
+        )),
+    ]
+    projected, exact = review_census._supported_rows(
+        rows, plan["plan_text"], code["diff_intent"],
+        head_id="0123456789abcdef0123456789abcdef01234567",
+    )
+    assert exact and [r["status"] for r in projected] == ["PASS", "PASS"]
+
+
+def test_workflow_fixed_shortlist_preserves_requested_options():
+    calls = [json.loads(block) for block in blocks(ROOT / "docs/workflows.md", "json")]
+    args, = [call["arguments"] for call in calls if call.get("name") == "arbitrate"]
+    assert args["closed_options"] and not args["research"] and not args["web_search"]
+    assert "four decimal places" in args["context"]
+    assert {row["id"] for row in args["options"]} == {"opt-scaled", "opt-decimal"}
+
+
+def test_standalone_example_tracks_even_with_one_shot_defaults(repo_with_branch, tmp_path):
+    from tests.test_class_closure_integration import FakeEngine, review_with
+
+    repo = repo_with_branch
+    (repo / ".paranoia.toml").write_text("class_closure = false\nconverge = false\n")
+    calls = [json.loads(block) for block in blocks(ROOT / "docs/workflows.md", "json")]
+    args, = [call["arguments"] for call in calls if call.get("name") == "critique_branch"]
+    assert not {"plan_text", "plan_path"}.intersection(args)
+    result = handlers.critique_branch(
+        dict(args, repo_path=str(repo)), engine=FakeEngine(review_with("NONE")),
+        log_dir=tmp_path / "logs",
+    )
+    assert "LINEAGE: payments-42-standalone" in result and "CONVERGENCE:" in result

@@ -5,6 +5,87 @@ Use this page to call the tools. If editing Paranoia itself, follow
 installed MCP `tools/list` response and the [tool reference](tool-reference.md).
 The handler also checks Git, lineage, evidence and session state.
 
+## From request to result
+
+Use Paranoia only when requested or when standing instructions authorise it
+for this task. Registration alone grants no permission to send data or spend
+quota. The host owns the loop. Each critique advances at most one round. Start
+with the user's scope. A review request alone grants no edit authority.
+Keep commit, push and merge within the permissions already given.
+
+| User intent | Start here | Stop when |
+|---|---|---|
+| Implement a feature with Paranoia | Follow the five steps below | Verified delivery or an explicit unresolved gap |
+| Review an existing branch | Tracked `critique_branch` without a contract | Cleared or an edit or decision outside scope is needed |
+| Check code against an agreed plan | Bind that plan directly in CODE round 1 | Report both clearance and evidence gaps |
+| Review a plan | `critique_plan` only | Cleared or a revision outside scope is needed |
+| One-off review | Disable class closure, also disable branch convergence, omit branch contract | Return the report without tracking or clearance |
+| Question, decision or dispute | Use the matching [single tool](#tool-selection) | Return its result and limits |
+
+Never invent a contract for an existing branch. For implementation with
+Paranoia use `critique_plan` before coding and `critique_branch` after testing.
+If authorised to fix, repair confirmed issues through convergence. Otherwise report findings and any
+proposed patch without applying it. Respect provider, cost and network
+limits. For no browsing set `web_search: false` explicitly and disable
+arbitration research too. If verified PLAN needs external access you lack,
+report the gap. Only use structural-only PLAN when authorised.
+
+### Implement a feature
+
+1. **Find the decision that matters.** Trace the real entry point to the
+   consumer. Check existing behaviour and tests. State the goal, stakes,
+   constraints and exclusions. Ask only about choices that change success.
+   Prefer the simplest approach that preserves the required effects.
+2. **Design the check before the solution.** Write a short LF plan. Give
+   each independent promise a unique ID, starting state, action, expected
+   result and evidence source independent of the implementation. Include a
+   plausible failure and a passing control. A decline response can hide a
+   debit. Read the ledger too, and allow an exact-balance payment to catch
+   an always-decline fix. Either a guard or rollback can work. Drop checks
+   that exclude sound alternatives or duplicate the same proof. For split
+   work assign [combined verification](acceptance.md#design-acceptance-across-cards-as-the-coordinator).
+3. **Challenge the plan.** Start tracked [PLAN](#critique_plan) at round 1.
+   Ask what broken implementation could pass and which simpler correct one
+   would fail. Resolve material objections and claim blockers on that history.
+   Follow the [state machine](#tracked-state-machine) through the required
+   final. Only implement after governing clearance. Keep the agreed plan.
+4. **Build and prove it.** Reproduce the failure where feasible. Implement
+   the smallest coherent fix. Test through the consumer and inspect side
+   effects. **Before CODE, match the review target to what you tested.**
+   - **Local only.** Defer the committed comparison and report the gap.
+     If useful and authorised, review local edits against HEAD separately
+     with `include_uncommitted: true`, a distinct local lineage and the agreed
+     plan from round 1. This gives local structural evidence only. Don't use
+     the committed example below until the fix is in the reviewed commit.
+   - **Committed.** Verify the authorised commit includes the fix and rerun
+     the checks on that exact revision. Start a separate tracked
+     [CODE](#critique_branch) history with the complete agreed plan in round 1.
+     Supply the full candidate hash, procedure and one current observation per
+     ID. A changed requirement needs agreement and a new contract. A code
+     correction stays on the existing history.
+5. **Close the loop.** Triage the whole report before editing. Check the
+   original failure, group shared causes, fix once and rerun affected tests
+   and controls. Check for regressions before another paid call. Carry current
+   evidence for every ID through the required final. Report revision, checks,
+   [structural verdict and outcome](#output-parsing) separately. Never turn
+   a missing observation into PASS.
+
+### Decide whether another round helps
+
+- If a finding still reproduces, name the violated requirement or independent
+  material risk. Fix the cause within scope. If disproved, cite the actual
+  counterexample and evidence. Use [rebut](#rebut) when appropriate.
+- If a suggestion only prefers a different design, retain equivalent proof.
+  Record useful advisory work separately. Don't grow the architecture to
+  chase preferences. A real new failure deserves its own check even when
+  every planned criterion passes.
+- If the same class returns or two repairs leave blockers unchanged, stop
+  patching. Revisit the shared assumption and choose a simpler repair or
+  surface a scope decision. Never reset history to clear a finding.
+- Repeat unchanged only for a required final with no other work, an eligible
+  [quote reassessment](#output-parsing) or a resolved transient failure after
+  checking state. A pause needs accounting. Don't poll an unchanged blocker.
+
 ## Tool selection
 
 | Task | Call | Authority |
@@ -30,7 +111,7 @@ arbitration. A successful listing confirms discovery only.
 - Ask which repository to use if ambiguous. Use absolute paths. Replace
   example paths and IDs. Each JSON block below contains **arguments** for
   the named tool. Examples with a session, commit or previous state require
-  real values from that context.
+  real values from that context. Pick distinct lineages for different reviews.
 - Keep sensitive content out of prompts and logs. The server runs locally.
   CLI calls can send repository data to providers and use subscription quota.
   `web_search` defaults to true. File hints don't confine reviewer access.
@@ -70,10 +151,10 @@ the [owner of the combined check](acceptance.md#design-acceptance-across-cards-a
 ```json
 {
   "repo_path": "/absolute/repo",
-  "plan_path": "/absolute/repo/docs/debit-plan.md",
+  "plan_text": "C1: With 100 cents, a debit of 101 must be declined with balance 100 and no ledger entry.\nC2: From a fresh 100 cents, a debit of 100 must succeed with balance zero and exactly one ledger entry.\nExercise the debit API and read the ledger independently.",
   "lineage": "payments-42-plan",
   "round": 1,
-  "context": "Declined debits must leave the ledger unchanged.",
+  "context": "Prevent overdrafts while allowing the full balance. What incorrect implementation could pass these checks?",
   "stakes": "Internal API with authenticated callers. Duplicate debits are unacceptable."
 }
 ```
@@ -85,12 +166,21 @@ then stays dormant. A one-shot plan uses `class_closure: false` with no
 
 ## `critique_branch`
 
-Use the default committed comparison for outcome credit. Only round 1 can
+For tracked branch reviews set `class_closure: true` and `converge: true`
+explicitly so repository defaults cannot disable tracking. Use the default
+committed comparison for outcome credit. Only round 1 can
 bind a new contract. Supply one of `plan_text` or absolute `plan_path` then,
-or neither for a contract-free review. Later omission reuses stored authority.
+or neither for a contract-free review. Later omission relies on that same
+lineage and state root. If changing environments, restore the original state
+root. Resupply the exact plan at the higher round to detect missing or
+mismatched authority and check the returned `PLAN-DIGEST`. Stop on state loss.
 Use [strict UTF-8 with LF only](tool-reference.md#branch-contract-format).
 For CRLF files send the normalized PLAN text and verify its digest.
 A changed contract needs a new lineage. Never reset one to clear debt.
+
+This example assumes the plan above cleared unchanged. If PLAN required
+revisions, carry the entire final text. For standalone review without a
+contract omit `plan_text` and report findings without claiming outcome PASS.
 
 ```json
 {
@@ -99,9 +189,11 @@ A changed contract needs a new lineage. Never reset one to clear debt.
   "head_ref": "HEAD",
   "round": 1,
   "lineage": "payments-42-code",
-  "plan_text": "C1: Decline an overdraft without posting a debit.",
+  "class_closure": true,
+  "converge": true,
+  "plan_text": "C1: With 100 cents, a debit of 101 must be declined with balance 100 and no ledger entry.\nC2: From a fresh 100 cents, a debit of 100 must succeed with balance zero and exactly one ledger entry.\nExercise the debit API and read the ledger independently.",
   "stakes": "Internal API with authenticated callers. Duplicate debits are unacceptable.",
-  "diff_intent": "Candidate: 0123456789abcdef0123456789abcdef01234567\nRan pytest tests/test_debit.py on a fresh account and inspected the ledger.\nC1: A debit of 101 against 100 was declined with no new ledger entry."
+  "diff_intent": "Candidate: 0123456789abcdef0123456789abcdef01234567\nRan pytest tests/test_debit.py using two fresh accounts and read both ledgers.\nC1: The 101-cent payment was declined with 100 cents left and no ledger entry.\nC2: The 100-cent payment succeeded with zero left and one debit entry."
 }
 ```
 
@@ -112,7 +204,10 @@ details separate. For an already agreed flat numbered plan, follow the
 [literal numbered handoff](acceptance.md#carry-the-evidence-into-code).
 
 For local edits use `include_uncommitted: true`. Tracked review snapshots
-the working tree against HEAD. It cannot earn outcome PASS. For a one-shot
+the working tree against HEAD. It cannot earn outcome PASS. When fixes
+cannot be committed, use a separate local review if useful. Leave the branch
+comparison pending until the authorised commit, then resume its history
+against the original base and retest the committed revision. For a one-shot
 branch review without a plan, use `class_closure: false`. Also set
 `converge: false` for the legacy route. It requires closure to be disabled.
 
@@ -220,7 +315,7 @@ Give `id`, `basis` (criterion ID, `independent` or `disputed`), `check` and
 `consequence` (1–600 characters each for the last two). Explain the original
 test and impact or why you dispute it.
 
-Retry the same pending label. Keep any [proposal disposition](tool-reference.md#proposal-disposition)
+After a pause retry the same pending label. Keep any [proposal disposition](tool-reference.md#proposal-disposition)
 with its exact audit basename and one reason per departed target. A pause
 consumes neither. The reviewer still decides. If logging fails, keep your
 record locally.

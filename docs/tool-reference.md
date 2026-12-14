@@ -10,6 +10,15 @@ The installed [schema](../src/paranoia_local/server.py) describes request
 shapes. Handlers also check field combinations, permissions, Git objects,
 available models and the current review state.
 
+## How a caller finds the workflow
+
+Only use Paranoia when requested or already authorised for the task.
+On SDKs supporting initialization instructions the server supplies a short
+operating guide at connection time. Review tool descriptions also give the
+essential steps and the [caller guide](llm-reference.md) address. Hosts vary
+in what they expose. The caller chooses each subsequent action. A tool call
+cannot grant edit permission, schedule an automatic repair or publish code.
+
 ## Shared review arguments
 
 `critique_branch`, `critique_plan`, `query`, and `rebut` accept these overrides:
@@ -90,12 +99,13 @@ default and returns cited findings plus a computed convergence trailer.
 Rules:
 
 - Pair `converge: false` with `class_closure: false` for a one-shot branch review.
-- Packet review snapshots local edits against HEAD. Legacy dirty review uses the live tree.
+- Confirm the tested fix is committed before choosing the committed range.
+  Packet review snapshots local edits against HEAD with `include_uncommitted: true`. Legacy dirty review uses the live tree.
 - A plan-bearing branch review requires tracked convergence and `round: 1` for
   the first contract reservation.
 - `plan_path` is resolved and read once. Its captured text and server-computed
   digest are frozen for the lineage.
-- Later rounds may omit the plan input. Adding, removing, or changing the
+- Later rounds on the same lineage and state root may omit the plan input. Adding, removing, or changing the
   contract requires a new lineage.
 - A contract is declarative requirements data, not reviewer instructions.
 - Lost or ambiguous substantive lineage state blocks with `STATE-UNAVAILABLE`.

@@ -1,4 +1,4 @@
-"""MCP stdio server. Exposes four tools that drive a local coding-agent CLI
+"""MCP stdio server. Exposes five tools that drive a local coding-agent CLI
 (Codex or Claude Code) as an adversarial reviewer with full repo access.
 
 The heavy lifting lives in `handlers`; this module is the MCP glue plus a
@@ -142,14 +142,43 @@ _EFFORT_BY_MODEL = {
     ),
 }
 
+_GUIDE = "https://github.com/subvertnormality/paranoia/blob/main/docs/llm-reference.md"
+_USE = "Use Paranoia only when requested or already authorized for this task. "
+_PLAN_ROUTE = (
+    "For implementation, inspect the consumer and stakes. Write a short plan with unique "
+    "C1: style criteria, independent checks, a failure case and a passing control. "
+    "Use critique_plan through CONVERGENCE: NOT-BLOCKED before coding. Challenge weak checks "
+    "and needless constraints. Resolve claim blockers before a required final. "
+    "Plan review alone stops before implementation. "
+)
+_CODE_ROUTE = (
+    "Standalone critique_branch needs no plan. Match the target to the tested change. For local-only "
+    "fixes defer committed review. Optional include_uncommitted: true on a separate lineage checks "
+    "local edits against HEAD only and cannot earn outcome PASS. For implementation or an agreed "
+    "plan, bind its complete LF text in round 1 of a separate CODE lineage. For plan-bound PASS, "
+    "test the exact commit. In diff_intent give one Candidate: <full hash> line, procedure and one observed "
+    "sentence per criterion ID. Check structural clearance and outcome PASS separately. "
+)
+_SCOPE = (
+    "Review alone grants no edits. Respect commit, publication and network permissions. "
+    "One round per call. For tracked reviews, fix within authority, retest and advance the "
+    "round on the same lineage through the required final. Stop for unresolved authority or evidence. "
+)
+_CALLER_GUIDANCE = (
+    _USE + "Use query for advice, arbitrate for a choice and rebut for "
+    "counter-evidence. " + _PLAN_ROUTE + _CODE_ROUTE + _SCOPE
+    + "Triage CHECKPOINT DUE before editing. On REVIEW-PAUSED "
+    "reuse the pending label. For a one-shot disable class_closure and, for branches, converge. "
+    "Never treat a proposal or a missing verdict as clearance. Guide: " + _GUIDE
+)
+
 TOOLS: list[Tool] = [
     Tool(
         name="critique_branch",
         description=(
-            "Adversarially review a git branch/diff. A cold, strongest-frontier reviewer on the "
-            "OTHER engine reads the repo directly (full read access, its own subscription) and returns "
-            "a five-section critique with severity tags. Reviews an isolated worktree of the ref by "
-            "default; can review the dirty working tree with include_uncommitted. "
+            "Review a Git diff against its base or local edits against HEAD. "
+            + _USE + _CODE_ROUTE + "For one-shot omit the contract and disable class_closure and converge. "
+            + _SCOPE + "Guide: " + _GUIDE + " "
             + review_policy.BETA_NOTICE
             + " " + pd.CALLER_EXPECTATION
         ),
@@ -302,9 +331,9 @@ TOOLS: list[Tool] = [
     Tool(
         name="critique_plan",
         description=(
-            "Adversarially review a plan or design doc. The reviewer reads the actual "
-            "code to test the plan's premises about current behaviour — a plan built on an inverted "
-            "premise is the most dangerous kind. Returns the five-section critique with FATAL/MAJOR/MINOR tags. "
+            "Review a plan against the repository. "
+            + _USE + _PLAN_ROUTE + "For one-shot disable class_closure. " + _SCOPE
+            + "After implementation use critique_branch. Guide: " + _GUIDE + " "
             + review_policy.BETA_NOTICE
             + " " + pd.CALLER_EXPECTATION
         ),
@@ -543,7 +572,7 @@ TOOLS: list[Tool] = [
         description=(
             "Dispute a specific finding from a prior review. Resumes the SAME reviewer session (cheaper and "
             "higher-resolution than a cold re-round) with your counter-evidence; it concedes or holds with fresh citations. "
-            "The optional lineage/class/debt/mode quartet is all-or-none. A validated HOLD is audit-only; a validated CONCEDE "
+            "Unbound replies are advice only. The optional lineage/class/debt/mode quartet is all-or-none. A validated HOLD is audit-only; a validated CONCEDE "
             "closes only that exact open debt and closes its class only when no sibling blocker remains. It never grants clearance. "
             "The concession remains durable and later staged decisions must challenge it with new resolved evidence before targeting the class again. "
             "Mechanized branch classes are refused before provider spend because their canonical predicate sweep owns closure. "
@@ -652,6 +681,10 @@ def build_server(
     now: Clock | None = None,
 ) -> Server:
     srv: Server = Server("paranoia-local")
+
+    # Older supported SDKs expose only the tool descriptions.
+    if hasattr(srv, "instructions"):
+        srv.instructions = _CALLER_GUIDANCE
 
     @srv.list_tools()
     async def _list_tools() -> list[Tool]:

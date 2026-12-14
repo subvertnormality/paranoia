@@ -1,13 +1,52 @@
 # Use Paranoia on a project
 
-[Choose a tool](../README.md#choose-a-tool) · [Interpret a review](#tracked-reviews) ·
+[Implement a feature](#implement-a-feature) · [Choose a tool](../README.md#choose-a-tool) · [Interpret a review](#tracked-reviews) ·
 [Resume a pause](#correction-checkpoints) · [Fix setup problems](#troubleshooting)
 
-The JSON blocks show MCP calls. Replace example paths, branch names, IDs and
+Copy a quoted prompt into your coding agent. The JSON blocks are for direct MCP calls. Replace example paths, branch names, IDs and
 session references with values from your project. A host may ask for the
 arguments alone. Verify the paths exist and use a fresh lineage for new work.
 
+## Implement a feature
+
+> Use Paranoia to prevent overdrafts. Customers can spend their full balance.
+
+Start with the [human walkthrough](../README.md#implement-a-feature).
+Your agent should inspect the current debit path, agree on observable
+success and challenge the plan before coding. It should exercise both
+a refusal and a valid payment through the API, then read the ledger
+independently. A new helper or a green test count alone proves neither.
+
+Ask for the reviewed revision, each observed result, the independent verdict
+and anything still unverified. Before review, confirm the tested fix is in
+the commit. If it exists only locally, defer the branch comparison. An
+authorised local review can check those edits in a separate history. It
+cannot establish committed clearance.
+[Agent procedure](llm-reference.md#from-request-to-result) ·
+[Worked acceptance checks](acceptance.md#example-of-an-eval-that-catches-the-wrong-result)
+
+### What we learned building Paranoia
+
+The [arbitration change](https://github.com/subvertnormality/paranoia/pull/165)
+took 23 code review rounds. One real risk was that a misspelled option field
+could silently replace a fixed shortlist with generated choices. A good
+check sends the typo through the public interface and verifies rejection
+before any model call, then sends a valid shortlist and checks the choices
+reach the vote. This protects the decision without prescribing a parser.
+
+In the [documentation review](https://github.com/subvertnormality/paranoia/pull/168)
+a green suite missed a bad instruction. Two plans both needed a final review.
+One had a supported claim and the other a refuted claim. Only the first was
+ready to rerun unchanged. We added a [paired regression](../tests/test_reader_docs.py)
+and fixed each affected guide together.
+
+Use the same approach when a review stalls. Ask which result is still wrong,
+what would expose it and whether one change resolves several findings.
+A long review is a reason to reassess the approach. It doesn't prove quality.
+
 ## Ask a focused question
+
+> Ask Paranoia whether the payment retry loop can charge twice. Keep web search off.
 
 Use `query` for a focused second opinion.
 
@@ -27,6 +66,13 @@ It returns a direct, cited answer with a confidence level and does not create a
 tracked review.
 
 ## Review a plan
+
+> Use Paranoia to review docs/overdraft-plan.md. What bug could pass these checks?
+
+Expect design findings and evidence gaps. This request stops before coding.
+To authorise plan revisions too, try this.
+
+> Improve docs/overdraft-plan.md with Paranoia until it clears. Leave the code alone.
 
 Tracked plan reviews require an explicit, stable lineage (the key for one review history) because plans do not
 have a branch name that can identify their history.
@@ -64,8 +110,31 @@ those operational failures into suggested factual rewrites.
 
 ## Review a branch or working tree
 
-For committed work, make sure the base and head resolve locally. This example
-reviews commits on the current feature branch and leaves local edits out.
+> Review this branch against main using Paranoia.
+
+This works without a plan or acceptance criteria. Ask for changes explicitly
+if you want the agent to act on the findings.
+
+> Use Paranoia to review this branch, fix confirmed issues and rerun the checks.
+
+Without permission to commit, the agent can review local repairs against
+HEAD separately. Resume the original branch comparison against its base
+after an authorised commit. A local review cannot cover those earlier commits.
+
+If a plan already exists, name it.
+
+> Use Paranoia to check this branch against docs/overdraft-plan.md.
+
+This request binds the existing plan from the first code review.
+It doesn't ask for a new design review. Expect gaps where observations are missing.
+
+> Review my uncommitted changes using Paranoia. Report findings only.
+
+For committed work, make sure the base and head resolve locally. The example
+below starts a **standalone committed review**. For the plan-bound version
+use the [paired PLAN and CODE examples](llm-reference.md#critique_plan).
+Choose the route before starting a new code history. The two explicit flags
+keep this request tracked even when repository defaults select one-shot review.
 
 ```json
 {
@@ -73,7 +142,9 @@ reviews commits on the current feature branch and leaves local edits out.
   "arguments": {
     "repo_path": "/absolute/path/to/project",
     "base_ref": "main",
-    "lineage": "payments-42-code",
+    "lineage": "payments-42-standalone",
+    "class_closure": true,
+    "converge": true,
     "round": 1,
     "diff_intent": "Decline overdrafts without changing the ledger.",
     "stakes": "Internal API with authenticated clients. Losing a debit is serious.",
@@ -98,12 +169,16 @@ You can bind an approved implementation plan to the branch review with
 `plan_text` or an absolute `plan_path`. Use the [LF-only branch format](tool-reference.md#branch-contract-format),
 including for plans approved from CRLF files. Round 1 freezes that
 contract for the lineage; later rounds verify the implementation against the same
-text. Changing the contract requires a new lineage.
+text. Keep the same state root. After switching environments restore that
+root, supply the same plan at the higher label and verify `PLAN-DIGEST`.
+Stop if state is unavailable. Changing the contract requires a new lineage.
 
 [Prepare a plan-bound review](acceptance.md#carry-the-evidence-into-code)
 before starting the code lineage. The example above starts without a contract.
 
 ## Tracked reviews
+
+> Continue the existing Paranoia review using the fixes I just committed.
 
 Read the last server verdict and its reasons. The **round** is a label you
 supply. The **phase** tells you what the reviewer will do. A clean census can
@@ -127,6 +202,8 @@ still return BLOCKED because the independent final has yet to run.
    Structural clearance by itself cannot establish the promised behavior.
 
 ### Review a suggested patch
+
+> Check Paranoia’s proposed fix against the failing case. Explain any gaps before applying it.
 
 By default (`propose_patch` omitted), the source reviewer is asked for a supplemental
 unapplied candidate diff after a blocked census (the successful census lane author) or a blocked
@@ -160,6 +237,9 @@ specified in [the LFS cleanliness contract](lfs-proposal-cleanliness-139-plan.md
 
 ## Correction checkpoints
 
+> Use the Paranoia checkpoint to retest the original failures before editing.
+> Dispute anything the evidence already rules out.
+
 When a settled review prints `CHECKPOINT DUE`, use its `review_triage`
 template **before editing**. It already contains the next checkpoint token
 and every blocking ID. Fill the blank fields and include it on the next
@@ -190,9 +270,9 @@ For example, after four settlements you may still be waiting to start round 5.
     "blockers": [
       {
         "id": "D1",
-        "basis": "C2",
-        "check": "Replayed the rejected debit and inspected the ledger.",
-        "consequence": "A second debit could reduce the balance twice."
+        "basis": "C1",
+        "check": "A 101-cent request against 100 was declined but posted a debit.",
+        "consequence": "The customer loses money on a payment reported as declined."
       }
     ]
   }
@@ -205,6 +285,8 @@ characters each for `check` and `consequence`. Do not reuse another token.
 If the triage audit is unavailable, keep a local copy of your submission.
 
 ## Challenge a finding
+
+> Ask the same Paranoia reviewer to reconsider the race finding using the lock at db.py:74.
 
 When a completed review supplies an eligible `session_ref`, use it with
 specific counter-evidence. Replace the example session before submitting.
@@ -261,12 +343,24 @@ known conflict exists. Routing does not replace durable bound-rebut authority.
 
 ## Arbitrate a decision
 
+> Use Paranoia to arbitrate how to represent a threshold in our logs.
+> It must round-trip four decimal places. Use repository evidence only.
+
+To restrict the ballot, specify the alternatives.
+
+> Use Paranoia to compare only Decimal and scaled integers for the logging
+> threshold. It must round-trip four decimal places. Use repository evidence only.
+
+For repository-only arbitration disable both research and web search.
+Treat a provisional choice as unresolved. Neither prompt authorises edits.
+
 For an open question, give both vendors the same requirements. Each proposes
 two alternatives before fresh sessions vote. Omit
 options or supply up to four. Use `closed_options: true` with two to four
 options to skip generation. See [the design](open-arbitration-plan.md).
 
 `arbitrate` runs both vendors independently over one pinned repository snapshot.
+This example implements the fixed shortlist above.
 
 ```json
 {
@@ -275,9 +369,11 @@ options to skip generation. See [the design](open-arbitration-plan.md).
     "repo_path": "/absolute/path/to/project",
     "research": false,
     "web_search": false,
-    "decision": "Choose the numeric type for the position-size threshold.",
+    "decision": "Choose the numeric type for the logging threshold.",
+    "context": "The logged threshold must round-trip four decimal places.",
+    "closed_options": true,
     "options": [
-      {"id": "opt-float", "statement": "Store the threshold as a float."},
+      {"id": "opt-scaled", "statement": "Store the threshold as an integer in ten-thousandths."},
       {"id": "opt-decimal", "statement": "Store the threshold as a Decimal."}
     ],
     "stakes": "Internal CLI; the threshold is used only in a log line.",
@@ -308,6 +404,14 @@ leave a proposal uninformed. Check the [outcome table](tool-reference.md#arbitra
 before acting. A provisional choice is never a settled selection.
 
 ## One-shot reviews
+
+> Give me a one-off Paranoia review of this branch. No fixes or follow-up rounds.
+
+For a design sketch, try this instead.
+
+> Give me a one-off Paranoia review of docs/overdraft-plan.md. Don't implement it.
+
+Expect advice without tracked clearance. One request can still make multiple calls.
 
 For an exploratory branch review with no durable convergence state, use this **argument fragment**.
 
