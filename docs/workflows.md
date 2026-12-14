@@ -160,6 +160,11 @@ specified in [the LFS cleanliness contract](lfs-proposal-cleanliness-139-plan.md
 
 ## Correction checkpoints
 
+When a settled review prints `CHECKPOINT DUE`, use its `review_triage`
+template **before editing**. It already contains the next checkpoint token
+and every blocking ID. Fill the blank fields and include it on the next
+higher round. If you missed the notice, the next call pauses as described below.
+
 For a tracked branch with a frozen plan, a positive multiple of four settled
 rounds with open blocking findings triggers a check before the next call.
 The count includes clean settlements. Skipping label numbers won't skip a

@@ -3044,6 +3044,8 @@ def _staged_structural_review(
         reopened_class_ids=all_reopened,
         correction_gates=correction_gates,
     )
+    if mode == cc.BRANCH_MODE:
+        trailer = review_triage.notice(lineage) + trailer
     attempts.sort(key=lambda item: item.sequence or 0)
     return review, trailer, [a.json() for a in attempts]
 
