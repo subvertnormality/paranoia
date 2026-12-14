@@ -152,7 +152,9 @@ _PLAN_ROUTE = (
     "Plan review alone stops before implementation. "
 )
 _CODE_ROUTE = (
-    "Standalone critique_branch needs no plan. For implementation or review against an agreed "
+    "Standalone critique_branch needs no plan. Match the target to the tested change. For local-only "
+    "fixes defer committed review. Optional include_uncommitted: true on a separate lineage checks "
+    "local edits against HEAD only and cannot earn outcome PASS. For implementation or an agreed "
     "plan, bind its complete LF text in round 1 of a separate CODE lineage. For plan-bound PASS, "
     "test the exact commit. In diff_intent give one Candidate: <full hash> line, procedure and one observed "
     "sentence per criterion ID. Check structural clearance and outcome PASS separately. "

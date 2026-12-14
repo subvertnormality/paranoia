@@ -263,7 +263,8 @@ def test_review_workflow_is_discoverable_with_and_without_initialization():
         assert "only when requested or already authorized for this task" in surface
     for view in views:
         for cue in ("critique_plan", "critique_branch", "independent checks",
-                    "passing control", "needs no plan", "round 1", "Candidate:",
+                    "passing control", "needs no plan", "include_uncommitted: true",
+                    "defer committed review", "round 1", "Candidate:",
                     "outcome PASS", "Review alone grants no edits", "required final",
                     "one-shot", "docs/llm-reference.md"):
             assert cue in view

@@ -18,8 +18,10 @@ a refusal and a valid payment through the API, then read the ledger
 independently. A new helper or a green test count alone proves neither.
 
 Ask for the reviewed revision, each observed result, the independent verdict
-and anything still unverified. If commit permission is missing, the agent
-can test authorised local edits and report the remaining evidence gap.
+and anything still unverified. Before review, confirm the tested fix is in
+the commit. If it exists only locally, defer the branch comparison. An
+authorised local review can check those edits in a separate history. It
+cannot establish committed clearance.
 [Agent procedure](llm-reference.md#from-request-to-result) ·
 [Worked acceptance checks](acceptance.md#example-of-an-eval-that-catches-the-wrong-result)
 

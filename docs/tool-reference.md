@@ -99,7 +99,8 @@ default and returns cited findings plus a computed convergence trailer.
 Rules:
 
 - Pair `converge: false` with `class_closure: false` for a one-shot branch review.
-- Packet review snapshots local edits against HEAD. Legacy dirty review uses the live tree.
+- Confirm the tested fix is committed before choosing the committed range.
+  Packet review snapshots local edits against HEAD with `include_uncommitted: true`. Legacy dirty review uses the live tree.
 - A plan-bearing branch review requires tracked convergence and `round: 1` for
   the first contract reservation.
 - `plan_path` is resolved and read once. Its captured text and server-computed

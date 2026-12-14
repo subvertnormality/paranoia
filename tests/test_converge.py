@@ -35,6 +35,18 @@ def _args(repo: Path, **extra) -> dict:
 
 
 class TestConvergeBranch:
+    def test_local_repair_is_absent_from_the_committed_review(self, repo_with_branch, tmp_path):
+        repo = repo_with_branch
+        (repo / "app.py").write_text("prevent_overdraft = True\n")
+        for local in (False, True):
+            engine = FakeEngine()
+            args = dict(repo_path=str(repo), base_ref="main", round=1,
+                        lineage="debit-local" if local else "debit-code", propose_patch=False)
+            if local:
+                args["include_uncommitted"] = True
+            handlers.critique_branch(args, engine=engine, log_dir=tmp_path)
+            assert ("prevent_overdraft = True" in engine.calls[0]["prompt"]) == local
+
     def test_runs_in_materialized_worktree_not_live_repo(self, repo: Path, tmp_path: Path) -> None:
         _dirty(repo)
         fake = FakeEngine()

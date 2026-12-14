@@ -51,12 +51,18 @@ report the gap. Only use structural-only PLAN when authorised.
    final. Only implement after governing clearance. Keep the agreed plan.
 4. **Build and prove it.** Reproduce the failure where feasible. Implement
    the smallest coherent fix. Test through the consumer and inspect side
-   effects. If authorised, commit and verify that exact revision. Otherwise
-   report local results and the missing commit. Start a separate tracked
-   [CODE](#critique_branch) history with the complete agreed plan in round 1.
-   Supply the full candidate hash, procedure and one current observation per
-   ID for committed work. A changed requirement needs agreement and a new
-   contract. A code correction stays on the existing history.
+   effects. **Before CODE, match the review target to what you tested.**
+   - **Local only.** Defer the committed comparison and report the gap.
+     If useful and authorised, review local edits against HEAD separately
+     with `include_uncommitted: true`, a distinct local lineage and the agreed
+     plan from round 1. This gives local structural evidence only. Don't use
+     the committed example below until the fix is in the reviewed commit.
+   - **Committed.** Verify the authorised commit includes the fix and rerun
+     the checks on that exact revision. Start a separate tracked
+     [CODE](#critique_branch) history with the complete agreed plan in round 1.
+     Supply the full candidate hash, procedure and one current observation per
+     ID. A changed requirement needs agreement and a new contract. A code
+     correction stays on the existing history.
 5. **Close the loop.** Triage the whole report before editing. Check the
    original failure, group shared causes, fix once and rerun affected tests
    and controls. Check for regressions before another paid call. Carry current

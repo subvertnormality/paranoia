@@ -33,8 +33,10 @@ to follow the [caller guide](docs/llm-reference.md) and make further calls.
 3. **Implement and test.** Your agent makes the smallest change that meets
    both requirements. From separate 100-cent balances it tries 101 and 100.
    A fix that declines everything fails the second case.
-4. **Review the result.** Your agent submits the change against the agreed
-   plan. If review finds a path that still posts a declined debit, the agent
+4. **Review the tested change.** Your agent checks that the commit actually
+   contains the fix before reviewing it against the plan. If the fix is still
+   local, defer the branch comparison. A separate review of local edits can
+   help but cannot verify the committed branch. If a declined debit still posts, the agent
    reproduces it, fixes the cause and reruns both checks. A fresh reviewer
    checks the whole change before clearance.
 5. **See the evidence.** Expect the revision tested, the result of each
