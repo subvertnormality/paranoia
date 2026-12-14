@@ -4251,10 +4251,27 @@ def generated_id(text):
 
 @pytest.mark.parametrize("count", [None, 0, 1, 2, 3, 4])
 def test_open_discovery_and_ballots(repo, tmp_path, count):
-    from decimal import Decimal
+    import subprocess
+    import sys
     constraint = "Round-trip 0.00007 exactly over a signed 64-bit counter interface."
     fixture = constraint + "\nThe threshold CLI calls write_counter(value) then format_log(value).\n"
     (repo / "threshold.txt").write_text(fixture)
+    # This trusted test fixture models the fixed binary interface. Only run
+    # this literal, after equality with both separately materialized views.
+    cli = """import sys, struct
+from decimal import Decimal
+
+def write_counter(value):
+    return struct.pack('>q', value)
+
+def format_log(data):
+    return format(Decimal(struct.unpack('>q', data)[0]) / 100000, '.5f')
+
+value = Decimal(sys.argv[1])
+data = write_counter(int(value * 100000))
+print(data.hex(), format_log(data))
+"""
+    (repo / "threshold.py").write_text(cli)
     context = "Five fractional digits, nonnegative inputs below 100."
     reason = "Numeric interface contract for threshold logging"
     hints = [{"path": "threshold.txt", "reason": reason}]
@@ -4272,11 +4289,17 @@ def test_open_discovery_and_ballots(repo, tmp_path, count):
         call = next(c for c in voter.calls if c["engine"] == engine)
         evidence_path = call["cwd"] / "repository" / "threshold.txt"
         assert evidence_path.read_text().splitlines()[0] == constraint
-        units = int(Decimal("0.00007") * 100000)
-        value = int.from_bytes(units.to_bytes(8, signed=True), signed=True)
-        assert value == 7 and f"0.{value:05d}" == "0.00007"
-        assert SCALED in call["body"]
-        return target
+        assert evidence_path.with_name("threshold.py").read_text() == cli
+        for value, expected_hex in [("0.00007", "0000000000000007"), ("0.10001", "0000000000002711")]:
+            observed = subprocess.check_output(
+                [sys.executable, "-I", "-S", "-c", cli, value], text=True,
+            ).strip()
+            assert observed == f"{expected_hex} {value}"
+        # Decode the mechanism that passed the CLI checks from this ballot.
+        matching = [text for text in expected.values() if text in call["body"]
+                    and "integer hundred-thousandths" in text and "five fractional digits" in text]
+        assert len(matching) == 1
+        return generated_id(matching[0])
 
     voter = Agent(pick, statements=expected, extra={
         (name, 1): {"decisive": "threshold.txt:1"} for name in PAIRS
@@ -4351,6 +4374,8 @@ def test_bad_creator_never_votes(repo, tmp_path, bad):
 
 
 @pytest.mark.parametrize("overrides", [
+    {"models": {"codex": "bad\x00name"}}, {"cleaner_model": "bad\x00name"},
+    {"models": {"claude": "bad\ud800"}}, {"cleaner_model": "m"*1025},
     {"models": {"claude": None}}, {"effort": "invalid"}, {"order_seed": 5}, {"subject": 1},
     {"options": [dict(OPTIONS[0], id=" padded ")]}, {"options": [dict(OPTIONS[0], id="x"*101)]},
     {"closed_options": "false"}, {"closed_options": True, "options": OPTIONS[:1]},
@@ -4602,8 +4627,8 @@ def test_open_fallback_reserves_creator_diagnostics_before_ancillary_data(tmp_pa
 
 
 @pytest.mark.parametrize("source", ["caller", "creator", "rewrite"])
-def test_embedded_trailer_marker_must_never_reach_voters(repo, tmp_path, source):
-    marker = "prefixCITATIONS: example"
+@pytest.mark.parametrize("marker", ["prefixCITATIONS: example", "PAßAGE-ENTAILMENT: x"])
+def test_embedded_trailer_marker_must_never_reach_voters(repo, tmp_path, source, marker):
     originals = {o["id"]: o["statement"] for o in OPTIONS}
     pairs = {name: list(originals.values()) for name in PAIRS}
     options = OPTIONS
@@ -4615,3 +4640,36 @@ def test_embedded_trailer_marker_must_never_reach_voters(repo, tmp_path, source)
     result = run(repo, open_agent(voter, [], pairs), tmp_path, closed_options=False, options=options)
     assert trailer_field(result, "ARBITRATION") == ("CONVERGED" if source == "rewrite" else "FAILED")
     assert all(marker not in call["body"] for call in voter.calls if call["cwd"])
+
+
+def test_open_maximum_fallback_retains_every_original_and_presentation(repo, tmp_path, monkeypatch):
+    callers = OPTIONS + [{"id": f"opt-c{i}", "statement": f"Round to {i} digits."} for i in (1, 2)]
+    target = generated_id(SCALED)
+    captured = {}
+
+    def unavailable(*args, record, **kwargs):
+        captured.update(record)
+        record["research"]["bulk"] = [["a"*2001]*24]*24
+        return None
+
+    monkeypatch.setattr(ah.logs, "write_log", unavailable)
+    report = run(repo, open_agent(Agent(lambda *_: target, statements={target: SCALED}), []),
+                 tmp_path, clean=False, closed_options=False, options=callers)
+    raw = report.split("## Audit fallback\n\n```json\n")[1].split("\n```")[0]
+    assert len(raw) <= ah.MAX_AUDIT_FALLBACK_CHARS
+    record = json.loads(raw)
+    assert record["selected"] == target and record["outcome"] == "CONVERGED"
+    for field in ("generation", "snapshot", "refs_before", "refs_after", "refs_moved", "label_maps"):
+        assert record[field] == captured[field]
+    info = record["generation"]
+    assert len(info["originals"]) == len(info["effective"]) == len(info["origins"]) == 8
+    for vendor in PAIRS:
+        assert set(record["label_maps"][vendor].values()) == set(info["originals"])
+        row = info["attempts"][vendor]
+        assert row["execution"]["engine"] == vendor and json.loads(row["reply"]) == PAIRS[vendor]
+
+
+def test_closed_empty_seed_keeps_generated_default(repo, tmp_path):
+    report = run(repo, Agent(lambda *_: "opt-float"), tmp_path, clean=False, order_seed="")
+    assert trailer_field(report, "ARBITRATION") == "CONVERGED"
+    assert len(trailer_field(report, "ORDER-SEED")) == 32

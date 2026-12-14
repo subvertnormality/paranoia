@@ -253,7 +253,8 @@ With no hints the creators use the shared specification alone. Keep alternatives
 out of shared inputs and hinted files to avoid anchoring. Creators receive no
 candidate list, web search or peer response. A failed creator fails the run.
 
-Open caller statements must be distinct after trimming, printable on one line
+Open model names, including the cleaner override, must be nonblank UTF-8 text
+without NUL and at most 1,024 characters. Open caller statements must be distinct after trimming, printable on one line
 and free of protocol markers. State mandatory constraints in the shared brief.
 A missing constraint or skipped file can leave creators underinformed.
 

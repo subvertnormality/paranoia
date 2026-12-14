@@ -1271,7 +1271,7 @@ def _arbitrate(
     options = arb.validate_options(raw_options, closed=closed)
     if any(not o.id.isprintable() for o in options):
         raise ArbitrationError("option ids must be printable on one line")
-    if "order_seed" in arguments and not str(arguments["order_seed"]).isprintable():
+    if arguments.get("order_seed") and not str(arguments["order_seed"]).isprintable():
         raise ArbitrationError("order_seed must be printable on one line")
     if not closed:
         for field in ("order_seed", "subject", "cleaner_model"):
@@ -1280,11 +1280,13 @@ def _arbitrate(
         if arguments.get("effort", "high") not in ("low", "medium", "high"):
             raise ArbitrationError("effort must be low, medium or high")
         overrides = arguments.get("models", {})
-        if not isinstance(overrides, dict) or any(
-            key not in ("codex", "claude") or not isinstance(value, str) or not value.strip()
-            for key, value in overrides.items()
-        ):
-            raise ArbitrationError("models must specify nonempty vendor model names")
+        if not isinstance(overrides, dict) or set(overrides) - {"codex", "claude"}:
+            raise ArbitrationError("models requires vendor keys")
+        for model in (*overrides.values(), arguments.get("cleaner_model", eng.CLEANER_MODEL)):
+            if (not isinstance(model, str) or not model.strip() or len(model) > 1024
+                    or "\0" in model):
+                raise ArbitrationError("invalid arbitration model name")
+            model.encode("utf-8")
         for flag in ("clean", "research", "web_search", "retain_snapshot"):
             if type(arguments.get(flag, False)) is not bool:
                 raise ArbitrationError(f"{flag} must be boolean")

@@ -93,6 +93,10 @@ _ROUND = {
     ),
 }
 
+_OPEN_MODEL = {
+    "maxLength": 1024, "pattern": r"\S", "not": {"pattern": r"[\u0000\ud800-\udfff]"},
+}
+
 _STAKES_REQUIRED = {
     **_STAKES,
     "description": (
@@ -519,8 +523,9 @@ TOOLS: list[Tool] = [
                 "options": {"items": {"properties": {
                     "id": {"pattern": "^[A-Za-z0-9_.-]{1,100}$"},
                 }}},
+                "cleaner_model": _OPEN_MODEL,
                 "models": {"additionalProperties": False, "properties": {
-                    "codex": {"pattern": r"\S"}, "claude": {"pattern": r"\S"},
+                    "codex": _OPEN_MODEL, "claude": _OPEN_MODEL,
                 }},
             }},
         },

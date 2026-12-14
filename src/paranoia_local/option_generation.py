@@ -39,7 +39,7 @@ def check_statement(text: str) -> None:
     text.encode("utf-8")
     if (not 1 <= len(text) <= arb.MAX_OPTION_CHARS or not text.isprintable()
             or "===" in text or "```" in text
-            or MARKER.search(text)):
+            or MARKER.search(text.upper())):
         raise ArbitrationError("expected a single printable option without protocol markers")
 
 
