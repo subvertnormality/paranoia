@@ -199,6 +199,11 @@ TOOLS: list[Tool] = [
                     ),
                 },
                 "project_summary": {"type": "string", "description": "Neutral factual description of the project (not advocacy). The reviewer tests the diff against it."},
+                # Validate this value at the checkpoint so even a malformed
+                # submission gets the current token, IDs and recovery steps.
+                "review_triage": {
+                    "description": "Object. After REVIEW-PAUSED retry the pending round. Supply checkpoint token and blockers array. One row per open id with basis (criterion ID, independent or disputed), check of original failure and consequence or dispute reason (each 1–600 characters). Accounting only.",
+                },
                 "diff_intent": {"type": "string", "description": "Intended result, inputs, environment and observed eval results. For outcome PASS include one Candidate: <full reviewed commit hash> line and one result per frozen ID, e.g. C1: Loader returned all three IDs. Treated as claims to verify."},
                 "focus": {"type": "string", "description": "Narrow the review to a specific concern."},
                 "already_raised": _ALREADY_RAISED,

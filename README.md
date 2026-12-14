@@ -808,3 +808,27 @@ not publish secrets or a complete private audit log.
 ## License
 
 MIT © 2026 Andrew Hillel
+
+### Correction checkpoints
+
+For a tracked CODE review with a plan, reassess open blockers before editing.
+Test the original failure. If it is repaired, distinguish newly discovered
+failures and explain their material consequences independently. A preference
+for more diagnostic detail alone can wait. False agreement on unshared evidence
+cannot. Keep one concise observed sentence per criterion on its own line.
+For quote-only discrepancies after a clear final, keep the evidence, snapshot
+and review settings unchanged. Use a higher round label and omit already
+applied `exempt` additions. Changing evidence can start a new census.
+
+After each four settled rounds with blocking findings still open, expect a
+zero-call pause until the coordinator accounts for each blocker. See
+[acceptance guards](docs/acceptance-guards-plan.md). Continue the same lineage.
+
+Use the printed checkpoint token and the exact open debt IDs in
+`critique_branch.review_triage`. For example, with one open finding, send
+`{"checkpoint":"<token>","blockers":[{"id":"D1","basis":"C2","check":"The original input still selects a hidden option.","consequence":"The operator can ship the wrong change."}]}`.
+Use a captured criterion ID, `independent` for a separate material defect or
+`disputed` to explain why the alleged consequence does not apply. Each check
+and consequence takes 1–600 characters. This is coordinator accounting only.
+Reuse the same pending round and proposal disposition. The checkpoint uses
+the total settlement count, including clean rounds, and ignores label gaps.

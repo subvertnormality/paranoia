@@ -73,7 +73,8 @@ give one compact row per binding criterion. Copy each frozen ID without punctuat
 When diff_intent identifies "Acceptance: numbered items", use the actual numbers ("1", "2", ...)
 of the single flat numbered plan list only if those items are the agreed obligations. Never infer
 IDs by position or accept a mapping that omits a requirement. For PASS copy the matching
-diff_intent result sentence verbatim into observed, without its label, quotes or commentary.
+entire matching diff_intent observation verbatim into observed, without its label, quotes or
+commentary. A single named criterion can have one unlabelled observation.
 PASS needs one Candidate: line naming the full reviewed commit in diff_intent.
 Check the revision, procedure and supporting evidence independently. Aggregate test counts and
 success declarations alone are insufficient. Identify the criterion, expected result, observed
@@ -94,6 +95,12 @@ def decision_guidance(mode: str, phase: str, *, plan_contract: bool = False) -> 
     if phase == "correction":
         parts.append("Target repairs, interactions and regressions. Explain the remaining gap "
                      "or new failure introduced by the repair for each new demand.")
+        if mode == "branch":
+            parts.append("Test the original counterexample against current evidence first. "
+                         "Close repaired debt. Judge a distinct failure separately on its own "
+                         "material consequence for a binding criterion or independent operator "
+                         "risk. More diagnostic detail alone is advisory when the promised "
+                         "identity is preserved. False agreement on unshared evidence is material.")
     elif phase == "final":
         parts.append("Independent cold whole-artifact review. Explain why available evidence "
                      "cannot rule out each new failure. Challenge eval adequacy afresh.")

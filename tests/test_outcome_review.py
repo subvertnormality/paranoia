@@ -468,3 +468,154 @@ def test_aggregate_cannot_stand_for_a_consumer_observation(claim):
 def test_working_tree_cannot_qualify_against_a_synthetic_revision():
     rows, _ = rc._supported_rows(assessment()["criteria"], "C1: export two", "C1: consumer read two")
     assert rows[0]["status"] == "UNVERIFIED" and "Commit" in rows[0]["gap"]
+
+
+@pytest.mark.parametrize("proposals,logging", [(False, True), (True, True), (False, False)])
+def test_triage_checkpoint(make_case, monkeypatch, proposals, logging):
+    h = make_case("branch")
+    original = h.provider._decision
+
+    def decide(task, role, defective):
+        obj = json.loads(original(task, role, defective))
+        for finding in obj["governing_findings"]:
+            finding["classification"] = {"kind": "one_off", "reason": "Single exported constant."}
+        if defective:
+            for row in obj["debt_outcomes"]:
+                row.update(status="open", reason="The original value is still wrong.")
+        if role == "final":
+            obj["outcome"] = assessment()
+        return json.dumps(obj)
+
+    monkeypatch.setattr(h.provider, "_decision", decide)
+    h.review(plan_text="C1: app.value must equal two.", propose_patch=False)
+    for label in (4, 7, 11):
+        assert "REVIEW-PAUSED" not in h.review(round=label, propose_patch=False)
+    path = h.state_root / "lineages" / (h.lineage + ".json")
+    before = path.read_bytes()
+    calls = len(h.provider.calls)
+    from paranoia_local import class_closure as cc
+    with monkeypatch.context() as patch:
+        acquire = cc.open_latch
+        attempts = []
+
+        def fail_once(*args, **kwargs):
+            if not attempts:
+                attempts.append(True)
+                raise cc.StateUnavailable("temporary")
+            return acquire(*args, **kwargs)
+
+        patch.setattr(cc, "open_latch", fail_once)
+        failure = h.review(round=20, propose_patch=False)
+        assert "STATE-UNAVAILABLE" in failure and "total=0" in failure and "temporary" in failure
+        assert path.read_bytes() == before and len(h.provider.calls) == calls
+    report = h.review(round=20, stakes="changed", propose_patch=True)
+    assert "REVIEW-PAUSED: 4" in report and "CONVERGENCE: BLOCKED" in report, report
+    token = report.split("CHECKPOINT: ")[1].splitlines()[0]
+    debt, = h.state()["debt"]
+    assert json.dumps(debt["summary"]) in report
+    row = dict(id=debt["id"], basis="disputed", check="UNTRUSTED-CHECK quoted original result",
+               consequence="Caller disputes impact on consumers.")
+    record = dict(checkpoint=token, blockers=[row])
+    from paranoia_local import server
+    from jsonschema import Draft202012Validator
+    schema = next(tool.inputSchema for tool in server.TOOLS if tool.name == "critique_branch")
+    for bad in (None, json.dumps(record), dict(record, checkpoint="old"), dict(record, blockers=[]),
+                dict(record, blockers=[row, row]), dict(record, extra=True),
+                *(dict(record, blockers=[dict(row, **changes)]) for changes in (
+                    dict(basis="C2"), dict(id="bad"), dict(check=" "), dict(consequence="a"*601),
+                    dict(extra=True), dict(check="\ud800")))):
+        Draft202012Validator(schema).validate(dict(repo_path=str(h.repo), round=20, review_triage=bad))
+        paused = h.review(round=20, review_triage=bad)
+        assert "REVIEW-PAUSED" in paused and token in paused and debt["id"] in paused
+    assert path.read_bytes() == before and len(h.provider.calls) == calls
+    h.provider.invalid_once_for_role = "correction"
+    if not logging:
+        monkeypatch.setattr("paranoia_local.handlers._log", lambda *a, **kw: None)
+    result = h.review(round=20, review_triage=record, propose_patch=proposals)
+    assert "STRUCTURAL-DEBT: 1 blocking open" in result, result
+    if logging:
+        assert h.audit()["review_triage"] == record
+    else:
+        assert "TRIAGE-AUDIT: unavailable" in result
+    for prompt, _ in h.prompts[-2:]:
+        assert "original counterexample" in prompt and "UNTRUSTED-CHECK" not in prompt
+        assert "identity is preserved" in prompt and "False agreement" in prompt
+    h.repair()
+    assert "STRUCTURAL-PHASE: final" in h.review(round=21, propose_patch=False)
+    assert "NOT-BLOCKED" in verdict(h.review(round=22, propose_patch=False))
+
+
+def test_quote_only_reassessment(make_case, monkeypatch):
+    h = make_case("branch")
+    h.repair()
+    original = h.provider._decision
+    claim = assessment()
+
+    def decide(task, role, defective):
+        value = json.loads(original(task, role, defective))
+        if role == "final":
+            value["outcome"] = claim
+        return json.dumps(value)
+
+    monkeypatch.setattr(h.provider, "_decision", decide)
+    opts = dict(diff_intent=f"Candidate: {revision(h)}\nC1: Consumer read two. Verified twice.",
+                propose_patch=False)
+    h.review(plan_text="C1: app.value must equal two.", **opts)
+    exemption = dict(class_id="example", path="app.py", line=1, line_text="value = 2")
+    report = h.review(**opts, exempt=[exemption])
+    assert "UNVERIFIED" in report and "PASS quote differs" in report
+    assert "Omit already applied exempt additions" in report
+    snapshot = h.audit()["structural_snapshot"]
+    path = h.state_root / "lineages" / (h.lineage + ".json")
+    assert len(json.loads(path.read_bytes())["exemptions"]) == 1
+    assert h.audit()["staged_settlement"]["outcome"] == claim
+    claim["criteria"][0]["observed"] = "Consumer read two. Verified twice."
+    assert "Outcome acceptance: PASS" in h.review(**opts)
+    assert len(h.provider.calls) == 6
+    assert snapshot == h.audit()["structural_snapshot"]
+    assert len(json.loads(path.read_bytes())["exemptions"]) == 1
+    h.review(**dict(opts, diff_intent=opts["diff_intent"] + " New evidence."))
+    assert len(h.provider.calls) == 10
+
+
+def test_checkpoint_replay_and_binding():
+    from types import SimpleNamespace
+    from paranoia_local import review_triage as rt
+    # PR 165, open-arbitration-code rounds 1..23, STRUCTURAL-DEBT from each settled trailer.
+    counts = [9, 8, 4, 2, 0, 2, 2, 3, 2, 2, 1, 1, 1, 0, 1, 1, 0, 0, 1, 1, 1, 0, 0]
+    pauses = []
+    plan = SimpleNamespace(original="1. Decide.\n2. Report.", digest="plan")
+    intent = "Acceptance: numbered items"
+    for n, count in enumerate(counts, 1):
+        debt = [dict(id=f"D{i}", severity="MAJOR", status="open") for i in range(count)]
+        debt.append(dict(id="minor", severity="MINOR", status="open"))
+        prior = SimpleNamespace(rounds=n, review_state=dict(last_round=3*n, debt=debt))
+        try:
+            rt.checkpoint("code", prior, plan, intent, None)
+        except rt.Pause as exc:
+            pauses.append(n+1)
+            token = str(exc).split("CHECKPOINT: ")[1].splitlines()[0]
+            rows = [dict(id=f"D{i}", basis="1" if i == 0 else "independent",
+                         check="test", consequence="impact") for i in range(count)]
+            record = dict(checkpoint=token, blockers=rows)
+            assert rt.checkpoint("code", prior, plan, intent, record) == record
+            with pytest.raises(rt.Pause):
+                rt.checkpoint("other", prior, plan, intent, record)
+            with pytest.raises(rt.Pause):
+                rt.checkpoint("code", prior, plan, "", record)
+            if count > 1:
+                with pytest.raises(rt.Pause):
+                    rt.checkpoint("code", prior, plan, intent, dict(record, blockers=[rows[0]]*count))
+    assert pauses == [5, 9, 13, 17, 21]
+
+@pytest.mark.parametrize("evidence", ["", "C1: 200 tests passed.", "C1: first result. C1: next result."])
+def test_insufficient_observations_do_not_recommend_identical_retry(evidence):
+    rows, _ = supported(assessment()["criteria"], "C1: check app.", evidence)
+    assert rows[0]["status"] == "UNVERIFIED"
+    assert "cold reassessment" not in rows[0]["gap"]
+
+
+def test_oversized_quote_needs_shorter_observation():
+    rows, _ = supported(assessment()["criteria"], "C1: check app.", "C1: a " + "b"*1999)
+    assert "Shorten C1" in rows[0]["gap"]
+    assert rows[0]["status"] == "UNVERIFIED"

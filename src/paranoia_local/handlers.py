@@ -31,6 +31,7 @@ from typing import Any, Callable, Mapping, Sequence
 
 from . import arbitration, class_closure as cc
 from . import engines as eng, external_sources, git_objects, inert_git, inert_tree
+from . import review_triage
 from . import logs, orientation, patch_proposals as pp, plan_claims as pc, prompts, review_census as rc
 from . import staged_protocol as sp, census_execution as census
 from . import review_transitions as transitions, review_policy as rp
@@ -235,6 +236,7 @@ def _load_branch_contract(arguments: dict[str, Any]) -> _BranchContract | None:
 def _reserve_branch_contract(
     *, state_root: Path, lineage_id: str, round_no: int,
     supplied: _BranchContract | None, stamp: str, handoff_latch: bool = False,
+    legacy_fallback: bool = False,
 ) -> _BranchContract | None | tuple[_BranchContract | None, bool]:
     """Decide contract authority under the latch; optionally hand ownership to review."""
     state_path = cc.lineage_dir(state_root) / f"{lineage_id}.json"
@@ -247,7 +249,7 @@ def _reserve_branch_contract(
             cc.open_latch(state_root, lineage_id)
             owns_latch = True
         except cc.StateUnavailable:
-            if supplied is None:
+            if supplied is None and legacy_fallback:
                 # Preserve the established contract-free storage-failure lifecycle:
                 # closure.prepare will report the same fault and decide whether an
                 # injected legacy reviewer may still run. A plan-bearing call cannot
@@ -3413,6 +3415,7 @@ def critique_branch(
                     state_root=cc.default_state_root(), lineage_id=lineage_id,
                     round_no=arguments.get("round") or 1, supplied=supplied_contract,
                     stamp=now(), handoff_latch=True,
+                    legacy_fallback=type(engine) not in (eng.CodexEngine, eng.ClaudeEngine),
                 )
                 assert isinstance(reservation, tuple)
                 contract, contract_latch_owned = reservation
@@ -3583,10 +3586,22 @@ def _converge_branch_review(
         latch_owned=contract_latch_owned,
     ) if closure_on else None
     blocks = closure.prepare() if closure else []
+    triage = None
     if closure:
         try:
             closure.require_forward_round()
+            if (branch_contract is not None and closure.prepared_lineage is not None
+                    and closure.preflight_validation_error is None):
+                triage = review_triage.checkpoint(
+                    closure.lineage_id, closure.prepared_lineage, branch_contract,
+                    diff_intent or "", (closure_args or {}).get("review_triage"),
+                )
             _prepare_proposal_disposition(closure, closure_args or {})
+        except review_triage.Pause as exc:
+            closure.abandon()
+            closure.release()
+            return (f"{exc}\n{rc.attempt_trailer([])}\n"
+                    "CONVERGENCE: BLOCKED — coordinator triage required before review.")
         except BaseException:
             closure.abandon()
             closure.release()
@@ -3665,6 +3680,7 @@ def _converge_branch_review(
             if propose_patch:
                 review_log_path = _log(log_dir, "critique_branch", engine, review, now,
                      {"target": target.description, "model": model, "mode": "converge-packet",
+                      "review_triage": triage,
                       "round": review_round, "already_raised": already,
                       "usage": review.usage, "duration_ms": review.duration_ms,
                       "base_id": base_id, "head_id": head_id,
@@ -3732,8 +3748,9 @@ def _converge_branch_review(
             closure.release()
 
     if not review_logged:
-        _log(log_dir, "critique_branch", engine, review, now,
+        review_log_path = _log(log_dir, "critique_branch", engine, review, now,
          {"target": target.description, "model": model, "mode": "converge-packet",
+          "review_triage": triage,
           # Which suppression list and which round produced this prompt: without them an
           # incident cannot be replayed even with the snapshot ids below.
           "round": review_round, "already_raised": already,
@@ -3762,6 +3779,8 @@ def _converge_branch_review(
           "review_routing": _routing_audit(closure),
           "proposal_disposition": getattr(closure, "proposal_disposition", None)})
     body = _footer(review, engine) + stakes_notice
+    if triage and review_log_path is None:
+        body += "\n\nTRIAGE-AUDIT: unavailable. Keep the submitted record locally."
     if closure and closure.retry_register:
         # Same reason, for the operator: a CLOSED or a corrected predicate that the retry
         # supplied would otherwise be invisible in everything they can see.

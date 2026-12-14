@@ -959,3 +959,7 @@ attestation must pass the source-bound receipt gate before readiness.
 Open arbitration defaults to blind independent generation. Preserve the caller-only closed_options route and terminal NEW-OPTION. See docs/open-arbitration-plan.md.
 Only carry complete UTF-8 regions. Keep bounded research attempts and source digests in the audit fallback.
 Write new fixed-ballot acceptance receipts outside the historical evidence tree.
+
+For acceptance guards follow docs/acceptance-guards-plan.md. Before extending a
+correction, compare the original failing check with current evidence. Triage new
+counterexamples on their own material consequences. A pause is never clearance.
