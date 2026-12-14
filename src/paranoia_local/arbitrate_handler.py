@@ -287,49 +287,33 @@ def _write_bounded_audit(
     )
     if audit is not None:
         return audit, None
-    bounded = _bounded_audit_value(dict(record))
+    def encode(data):
+        return json.dumps(data, sort_keys=True, separators=(",", ":"), default=str)
+
+    priority = {}
     info = record.get("generation", {})
     if info.get("attempts"):
-        # Keep full bounded creator replies and diagnostics if space permits.
-        bounded["generation"] = info
-    serialized = json.dumps(bounded, sort_keys=True, separators=(",", ":"), default=str)
-    if len(serialized) <= MAX_AUDIT_FALLBACK_CHARS:
-        return None, serialized
-    for string_limit, item_limit, depth_limit in ((512, 12, 6), (128, 4, 3)):
-        if len(serialized) <= MAX_AUDIT_FALLBACK_CHARS:
-            break
-        bounded = _bounded_audit_value(
-            dict(record), string_limit=string_limit, item_limit=item_limit,
-            depth_limit=depth_limit,
-        )
-        serialized = json.dumps(
-            bounded, sort_keys=True, separators=(",", ":"), default=str,
-        )
-    if len(serialized) > MAX_AUDIT_FALLBACK_CHARS:
-        serialized = json.dumps({
-            key: _bounded_audit_value(
-                value, string_limit=64, item_limit=2, depth_limit=2,
-            ) for key, value in list(record.items())[:MAX_AUDIT_COLLECTION_ITEMS]
-        }, sort_keys=True, separators=(",", ":"), default=str)
-    if info.get("attempts"):
-        # Retain the complete ballot and attempt identities even when research
-        # diagnostics exhaust the ordinary positional fallback.
-        core = {k: v for k, v in info.items() if k not in {"files", "attempts"}}
-        core["attempts"] = {
-            name: _bounded_audit_value({
-                k: v for k, v in row.items() if k not in {"reply", "engine_failure"}
-            })
-            for name, row in info["attempts"].items()
-        }
-        brief = {k: record.get(k) for k in (
+        # Reserve the whole creator ledger before reducing ancillary data.
+        priority = {k: record.get(k) for k in (
             "snapshot", "outcome", "selected", "provisional_selected", "label_maps",
-            "refs_before", "refs_after", "refs_moved",
+            "refs_before", "refs_after", "refs_moved", "generation",
         )}
-        core["files"] = [_bounded_audit_value(row, string_limit=256) for row in info.get("files", [])]
-        brief["generation"] = core
-        expanded = json.dumps({**json.loads(serialized), **brief})
-        serialized = expanded if len(expanded) <= MAX_AUDIT_FALLBACK_CHARS else json.dumps(brief)
-    return None, serialized
+        if len(encode(priority)) > MAX_AUDIT_FALLBACK_CHARS:
+            priority["generation"] = {
+                **info,
+                "files": [_bounded_audit_value(row, string_limit=256) for row in info.get("files", [])],
+                "attempts": {name: _bounded_audit_value(row, string_limit=1200)
+                             for name, row in info["attempts"].items()},
+            }
+
+    ancillary = {k: v for k, v in record.items() if k not in priority}
+    for size, items, depth in ((2000, 24, 8), (512, 12, 6), (128, 4, 3), (64, 2, 2)):
+        bounded = _bounded_audit_value(ancillary, string_limit=size, item_limit=items,
+                                       depth_limit=depth)
+        serialized = encode({**bounded, **priority})
+        if len(serialized) <= MAX_AUDIT_FALLBACK_CHARS:
+            return None, serialized
+    return None, encode(priority)
 
 
 def _research_reply_record(
@@ -989,7 +973,26 @@ def render_decider_body(
 
 def _line(text: str) -> str:
     """Keep data and diagnostics inside their own report line."""
-    return " ".join(text.splitlines())
+    return " ".join(text.splitlines()).encode("utf-8", "backslashreplace").decode()
+
+
+def _public_report(text: str) -> str:
+    """Keep data from adding machine fields ahead of the terminal block."""
+    text = text.encode("utf-8", "backslashreplace").decode()
+    body, marker, trailer = text.rpartition("\nARBITRATION: ")
+    if not marker:
+        return text
+    fields = {line.partition(":")[0] for line in trailer.splitlines()[1:]} | {"ARBITRATION"}
+    # The paste-ready record legitimately repeats these exact values.
+    allowed = {line for line in trailer.splitlines() if line.startswith(
+        ("SELECTED: ", "PROVISIONAL-SELECTED: ", "ADVISORY: ")
+    )}
+    safe = []
+    for line in body.splitlines(keepends=True):
+        if line.partition(":")[0] in fields and line.rstrip("\r\n") not in allowed:
+            line = "> " + line
+        safe.append(line)
+    return "".join(safe) + marker + trailer
 
 
 def render_trailer(
@@ -1120,14 +1123,14 @@ def arbitrate(
     established: dict[str, Any] = {}
 
     try:
-        return _arbitrate(
+        return _public_report(_arbitrate(
             arguments, deciders, agent, run_research or _research_one,
             log_dir, now, progress, established,
-        )
+        ))
     except Exception as exc:  # every ordinary failure becomes an auditable FAILED result
         diagnostic = " ".join(str(exc).splitlines())
         if established:
-            return _failed_established_report(
+            return _public_report(_failed_established_report(
                 reason=diagnostic,
                 failures=[{
                     "engine": "server", "phase": "established-run",
@@ -1142,7 +1145,7 @@ def arbitrate(
                 log_dir=log_dir, now=now,
                 research_status=established.get("research_status", "not reached"),
                 artifacts=established,
-            )
+            ))
         # A failure still returns the full trailer. "Every field is always present"
         # must hold on the error path too, or a caller that parses `ARBITRATION:`
         # gets nothing and has to fall back to reading prose.
@@ -1198,7 +1201,7 @@ def arbitrate(
                     audit=str(audit) if audit else "FAILED could not write log",
                     rounds=0,
                 ))
-        return "\n".join(parts)
+        return _public_report("\n".join(parts))
 
 
 def _arbitrate(
@@ -1266,6 +1269,10 @@ def _arbitrate(
     if not isinstance(raw_options, list):
         raise ArbitrationError("options must be an array")
     options = arb.validate_options(raw_options, closed=closed)
+    if any(not o.id.isprintable() for o in options):
+        raise ArbitrationError("option ids must be printable on one line")
+    if "order_seed" in arguments and not str(arguments["order_seed"]).isprintable():
+        raise ArbitrationError("order_seed must be printable on one line")
     if not closed:
         for field in ("order_seed", "subject", "cleaner_model"):
             if field in arguments and not isinstance(arguments[field], str):
@@ -1319,7 +1326,13 @@ def _arbitrate(
         )
         for engine in deciders
     }
-    web_search = bool(resolve("web_search", arguments.get("web_search"), cfg, True))
+    effective_web = resolve("web_search", arguments.get("web_search"), cfg, True)
+    if not closed:
+        if explicit_effort not in (None, "low", "medium", "high"):
+            raise ArbitrationError("configured effort must be low, medium or high")
+        if type(effective_web) is not bool:
+            raise ArbitrationError("configured web_search must be boolean")
+    web_search = bool(effective_web)
     do_research = bool(arguments.get("research", True))
     if do_research and not web_search:
         raise ArbitrationError("research: true requires web_search: true")
@@ -3308,9 +3321,9 @@ def _render_report(
         cleaned = packet.statements.get(oid, "")
         origins = generation_record.get("origins", {}).get(oid, ["caller"])
         out.append(f"- **{oid}** ({', '.join(origins)})")
-        out.append(f"  - as given:  {original}")
+        out.append(f"  - as given:  {_line(original)}")
         if cleaned != original:
-            out.append(f"  - as shown:  {cleaned}")
+            out.append(f"  - as shown:  {_line(cleaned)}")
     out.append("")
 
     out.append(f"## Framing · cleaning: {packet.cleaning}")
