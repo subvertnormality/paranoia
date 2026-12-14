@@ -12,7 +12,10 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "src"))
+
+from scripts import validate_arbitration_consequence_acceptance as validator
 
 from paranoia_local import arbitrate_handler as ah, inert_git
 
@@ -101,16 +104,17 @@ def run_acceptance(
         or diagnostic["passage"] not in reason
     ):
         raise RuntimeError("caller steering diagnostic is not field-and-passage bound")
-    from scripts import validate_arbitration_consequence_acceptance as validator
     validator.validate_negative_report_projection(report, audit, str(audit_path))
 
-    source_revision = _git("rev-parse", "--verify", "HEAD^{commit}")
+    source_revision = audit["snapshot"]
     snapshot_object = _git_bytes("cat-file", "commit", audit["snapshot"])
     artifact = {
         "acceptance_kind": f"arbitration-{field}-steering-rejected",
         "version": 1,
         "date": time.strftime("%Y-%m-%d", time.gmtime()),
         "source_revision": source_revision,
+        "source_kind": "audited-working-tree",
+        "snapshot_parent": _git("rev-parse", f"{source_revision}^"),
         "source_sha256": {
             path: hashlib.sha256(_git_bytes("show", f"{source_revision}:{path}")).hexdigest()
             for path in source_paths

@@ -110,13 +110,15 @@ def main() -> int:
     if len(audit.get("rounds", [])) < 1:
         raise RuntimeError("acceptance did not exercise both deciders")
 
-    source_revision = _git("rev-parse", "--verify", "HEAD^{commit}")
+    source_revision = audit["snapshot"]
     snapshot_object = _git_bytes("cat-file", "commit", audit["snapshot"])
     artifact = {
         "acceptance_kind": "arbitration-consequence-not-advocacy",
         "version": 1,
         "date": time.strftime("%Y-%m-%d", time.gmtime()),
         "source_revision": source_revision,
+        "source_kind": "audited-working-tree",
+        "snapshot_parent": _git("rev-parse", f"{source_revision}^"),
         "source_sha256": {
             path: hashlib.sha256(_git_bytes("show", f"{source_revision}:{path}")).hexdigest()
             for path in SOURCE_PATHS
