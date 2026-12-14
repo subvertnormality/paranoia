@@ -199,6 +199,13 @@ def test_late_defect_and_advisory_take_different_paths(make_case, monkeypatch, m
     assert "extra-log" in {row["id"] for row in h.audit()["staged_settlement"]["findings"]}
     if mode == "branch":
         assert "Outcome acceptance: FAIL" in late
+    else:
+        record = json.loads(next(line for line in late.splitlines()
+                                 if line.startswith('{"review_triage":')))["review_triage"]
+        row, = record["blockers"]
+        row.update(basis="independent", check="Truthy text is accepted.",
+                   consequence="Consumers receive the wrong value.")
+        opts["review_triage"] = record
     h.repair()
     defect = False
     h.review(**opts)
@@ -552,6 +559,46 @@ def test_triage_checkpoint(make_case, monkeypatch, proposals, logging):
     h.repair()
     assert "STRUCTURAL-PHASE: final" in h.review(round=21, propose_patch=False)
     assert "NOT-BLOCKED" in verdict(h.review(round=22, propose_patch=False))
+
+
+def test_plan_checkpoint_on_one_off_debt(make_case, monkeypatch):
+    h = make_case("plan")
+    original = h.provider._decision
+
+    def decide(task, role, defective):
+        obj = json.loads(original(task, role, defective))
+        for finding in obj["governing_findings"]:
+            finding["classification"] = {"kind": "one_off", "reason": "Single export."}
+        if defective:
+            for row in obj["debt_outcomes"]:
+                row.update(status="open", reason="Original consumer still reads one.")
+        return json.dumps(obj)
+
+    monkeypatch.setattr(h.provider, "_decision", decide)
+    assert "CHECKPOINT DUE" not in h.review(propose_patch=False)
+    settled = h.review(round=7, propose_patch=False)
+    assert "CHECKPOINT DUE" in settled and "original request" in settled
+    record = json.loads(next(line for line in settled.splitlines()
+                             if line.startswith('{"review_triage":')))["review_triage"]
+    path = h.state_root / "lineages" / (h.lineage + ".json")
+    before, calls = path.read_bytes(), len(h.provider.calls)
+    row, = record["blockers"]
+    row.update(basis="requested", check="UNTRUSTED-CHECK consumer still reads one.",
+               consequence="Operator expected two.")
+    for bad in (None, dict(record, checkpoint="old"), dict(record, blockers=[]),
+                dict(record, blockers=[dict(row, basis="C1")])):
+        paused = h.review(round=9, review_triage=bad, propose_patch=False)
+        assert "REVIEW-PAUSED: 2" in paused and "total=0" in paused
+        assert path.read_bytes() == before and len(h.provider.calls) == calls
+    result = h.review(round=9, review_triage=record, propose_patch=False)
+    assert "STRUCTURAL-DEBT: 1 blocking open" in result
+    assert h.audit()["review_triage"] == record
+    prompt = h.prompts[-1][0]
+    assert "original counterexample" in prompt and "UNTRUSTED-CHECK" not in prompt
+    h.repair()
+    final = h.review(round=10, propose_patch=False)
+    assert "STRUCTURAL-PHASE: final" in final and "CHECKPOINT DUE" not in final
+    assert "NOT-BLOCKED" in verdict(h.review(round=11, propose_patch=False))
 
 
 def test_quote_only_reassessment(make_case, monkeypatch):

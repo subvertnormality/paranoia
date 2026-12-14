@@ -145,6 +145,11 @@ hex digest as `plan_digest` to detect drift before reservation.
 
 ## `critique_plan`
 
+For a [specification](specification-delivery.md) or [mockup](workflows.md#work-from-a-mockup),
+use text criteria. At a PLAN checkpoint provide `review_triage` as in the
+[example](workflows.md#correction-checkpoints), using `requested`,
+`independent` or `disputed` for the basis.
+
 Reviews a plan against the repository it describes. External claim verification
 runs before structural review by default.
 
@@ -691,8 +696,8 @@ The four `run_arbitration_*_acceptance.py` launchers print a fresh temporary out
 
 ## Long CODE reviews
 
-On a tracked plan-bearing branch, each positive multiple of four settled
-rounds with open blocking findings requires [coordinator triage](../README.md#correction-checkpoints).
+Open blocking findings after every two tracked PLAN settlements or four
+plan-bound branch settlements require [coordinator triage](../README.md#correction-checkpoints).
 The check uses persisted debt before stakes or snapshot changes. A pause has
 no reviewer session and no proposal disposition. Retry the pending label on
 the same lineage with the printed token. The tool records admitted triage in

@@ -3044,8 +3044,7 @@ def _staged_structural_review(
         reopened_class_ids=all_reopened,
         correction_gates=correction_gates,
     )
-    if mode == cc.BRANCH_MODE:
-        trailer = review_triage.notice(lineage) + trailer
+    trailer = review_triage.notice(lineage, plan=mode == cc.PLAN_MODE) + trailer
     attempts.sort(key=lambda item: item.sequence or 0)
     return review, trailer, [a.json() for a in attempts]
 
@@ -4003,6 +4002,7 @@ def critique_plan(
     stakes, no_stakes = _resolve_stakes(resolve("stakes", arguments.get("stakes"), cfg, None))
     calibration = _calibration(stakes, arguments.get("round"))
 
+    triage = None
     closure = _PlanClassClosure(
         lineage_id, round_no=arguments.get("round") or 1,
         state_root=cc.default_state_root(), stamp=now(),
@@ -4048,7 +4048,17 @@ def critique_plan(
             raise
 
         try:
+            if closure.prepared_lineage is not None and closure.preflight_validation_error is None:
+                triage = review_triage.checkpoint(
+                    closure.lineage_id, closure.prepared_lineage, None, "",
+                    arguments.get("review_triage"),
+                )
             _prepare_proposal_disposition(closure, arguments)
+        except review_triage.Pause as exc:
+            closure.abandon()
+            closure.release()
+            return (f"{exc}\n{rc.attempt_trailer([])}\n"
+                    "CONVERGENCE: BLOCKED — coordinator triage required before review.")
         except BaseException:
             closure.abandon()
             closure.release()
@@ -4372,6 +4382,7 @@ def critique_plan(
                         )
                         proposal_trailer_finalized = True
                     review_log_path = _log(log_dir, "critique_plan", engine, review, now, {
+                        "review_triage": triage,
                         "grounded": bool(repo), "model": model,
                         "round": arguments.get("round"), "already_raised": already,
                         "plan_digest": hashlib.sha256(
@@ -4493,6 +4504,7 @@ def critique_plan(
     claim_audit_path = review_log_path if review_logged else None
     if not review_logged:
         claim_audit_path = _log(log_dir, "critique_plan", engine, review, now, {
+        "review_triage": triage,
         "grounded": bool(repo), "model": model,
         # None of this was recorded before, so a plan seam was not reconstructible at
         # all — neither what was suppressed nor which plan was reviewed.
@@ -4535,6 +4547,8 @@ def critique_plan(
         "proposal_disposition": getattr(closure, "proposal_disposition", None),
     })
     body_text = _footer(review, engine) + _stakes_notice(no_stakes)
+    if triage and claim_audit_path is None:
+        body_text += "\n\nTRIAGE-AUDIT: unavailable. Keep the submitted record locally."
     if closure and closure.retry_register:
         body_text += ("\n\n---\n_The register below was supplied on retry and is what this "
                       f"round applied:_\n\n{closure.retry_register.strip()}")

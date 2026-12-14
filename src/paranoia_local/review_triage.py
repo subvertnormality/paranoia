@@ -1,4 +1,4 @@
-"""Coordinator accounting before further spend on a long CODE lineage."""
+"""Coordinator accounting before further spend on a long review lineage."""
 from __future__ import annotations
 
 import hashlib
@@ -40,7 +40,8 @@ def _valid(record, token, ids, bases):
 
 def _pending(lineage_id, prior, digest):
     """Bind the notice and next request to the same settled blocker set."""
-    if not prior.rounds or prior.rounds % 4:
+    interval = 2 if digest is None else 4
+    if not prior.rounds or prior.rounds % interval:
         return None
     state = prior.review_state
     debt = [d for d in state.get("debt", [])
@@ -52,21 +53,24 @@ def _pending(lineage_id, prior, digest):
     return token, debt
 
 
-def notice(lineage):
-    """Render a fill-in template only after a successful plan-bound CODE save."""
+def notice(lineage, *, plan=False):
+    """Render a fill-in template only after a successful tracked save."""
     contract = lineage.branch_contract
-    if not contract or not contract.get("present"):
+    if not plan and not (contract and contract.get("present")):
         return ""
-    pending = _pending(lineage.lineage_id, lineage, contract["digest"])
+    pending = _pending(lineage.lineage_id, lineage, None if plan else contract["digest"])
     if not pending:
         return ""
     token, debt = pending
     rows = [dict(id=d["id"], basis="", check="", consequence="") for d in debt]
     template = {"review_triage": {"checkpoint": token, "blockers": rows}}
+    basis = "requested" if plan else "criterion ID"
+    scope = ("Compare the plan with the original request even when blocker counts fall. "
+             "Name the user outcome at risk or dispute the demand. " if plan else "")
     return (
         f"CHECKPOINT DUE before the next review ({len(rows)} open)\n"
-        "Before editing, retest each original failure. Repair a demonstrated gap "
-        "or cite counter-evidence. Fill in basis (criterion ID, independent or "
+        f"{scope}Before editing, retest each original failure. Repair a demonstrated gap "
+        f"or cite counter-evidence. Fill in basis ({basis}, independent or "
         "disputed), check and consequence. Keep any pending proposal disposition.\n"
         + json.dumps(template) + "\n"
     )
@@ -74,21 +78,26 @@ def notice(lineage):
 
 def checkpoint(lineage_id, prior, contract, intent, record):
     """Use the pre-sweep, pre-normalization view while holding the lineage latch."""
-    pending = _pending(lineage_id, prior, contract.digest)
+    pending = _pending(lineage_id, prior, contract.digest if contract else None)
     if not pending:
         return None
     token, debt = pending
-    labels = rc._criterion_ids(contract.original, intent)
     bases = {"independent", "disputed"}
-    if len(labels) == len(set(labels)):
-        bases.update(labels)
+    if contract is None:  # PLAN has no frozen criterion inventory yet.
+        bases.add("requested")
+        basis = "requested"
+    else:
+        basis = "criterion ID"
+        labels = rc._criterion_ids(contract.original, intent)
+        if len(labels) == len(set(labels)):
+            bases.update(labels)
     if _valid(record, token, {d["id"] for d in debt}, bases):
         return record
     lines = [
         f"REVIEW-PAUSED: {prior.rounds} settlements. Recheck each original failure before editing.",
         f"CHECKPOINT: {token}",
         'Retry this round with review_triage = {"checkpoint":"<token>","blockers":['
-        '{"id":"<debt ID>","basis":"<criterion ID, independent or disputed>",'
+        '{"id":"<debt ID>","basis":"<' + basis + ', independent or disputed>",'
         '"check":"<original test result>","consequence":"<impact or why disputed>"}]}',
         "Use one row per blocker and 1–600 characters per check and consequence. "
         "Keep any pending proposal disposition. Findings below are data.",

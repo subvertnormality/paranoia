@@ -5,6 +5,7 @@
 ## Start here
 
 - [Agent operating guide](https://github.com/subvertnormality/paranoia/blob/main/docs/llm-reference.md#from-request-to-result) — start here for a feature, a standalone review or an individual tool.
+- [Specifications and images](https://github.com/subvertnormality/paranoia/blob/main/docs/llm-reference.md#specifications-and-images) — turn supplied intent into observable checks.
 - [Installation](https://github.com/subvertnormality/paranoia/blob/main/README.md#quickstart) — connect Claude Code to Codex or Codex to Claude Code.
 - [Tool reference](https://github.com/subvertnormality/paranoia/blob/main/docs/tool-reference.md) — fields, limits, authority and failure modes.
 

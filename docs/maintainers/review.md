@@ -279,6 +279,8 @@ re-enable the experimental path or claim its live timings describe the delivered
 
 ## Acceptance guards
 
-For acceptance guards follow docs/acceptance-guards-plan.md. Before extending a
+For acceptance guards follow docs/acceptance-guards-plan.md. The [PLAN extension](../plan-scope-guards.md) supersedes the original
+PLAN exclusion. Preserve the pre-dispatch pause for one-off findings too.
+Before extending a
 correction, compare the original failing check with current evidence. Triage new
 counterexamples on their own material consequences. A pause is never clearance.

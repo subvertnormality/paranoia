@@ -16,6 +16,7 @@ PAGES = {
         "README.md", "CONTRIBUTING.md", "AGENTS.md", "CLAUDE.md", "llms.txt",
         "docs/README.md", "docs/llm-reference.md", "docs/tool-reference.md",
         "docs/how-it-works.md", "docs/workflows.md", "docs/acceptance.md",
+        "docs/specification-delivery.md", "docs/plan-scope-guards.md",
         "docs/reader-audit.md", "docs/reader-docs-plan.md", "docs/intent-guide-plan.md",
     )
 } | set((ROOT / "docs/maintainers").glob("*.md"))
@@ -114,7 +115,8 @@ def test_pending_final_can_coexist_with_a_refuted_claim():
 def test_workflow_prompts_are_visible_before_protocol_examples():
     workflows = (ROOT / "docs/workflows.md").read_text()
     for task in (
-        "Implement a feature", "Review a plan", "Review a branch or working tree",
+        "Implement a feature", "Implement a specification", "Work from a mockup",
+        "Review a plan", "Review a branch or working tree",
         "One-shot reviews", "Ask a focused question", "Arbitrate a decision",
         "Challenge a finding", "Correction checkpoints",
     ):
@@ -142,6 +144,26 @@ def test_caller_handoff_preserves_both_checks():
         head_id="0123456789abcdef0123456789abcdef01234567",
     )
     assert exact and [r["status"] for r in projected] == ["PASS", "PASS"]
+
+
+def test_mockup_needs_independent_keyboard_evidence():
+    for tool in TOOLS:
+        if tool.name.startswith("critique_"):
+            assert "review_triage" in tool.inputSchema["properties"]
+    guide = (ROOT / "docs/workflows.md").read_text().split("## Work from a mockup")[1]
+    layout, keyboard = re.findall(r"^- \*\*(C[12])\.\*\* (.+(?:\n  .+)*)", guide, re.M)[:2]
+    plan = "\n".join(f"{key}: {text}" for key, text in (layout, keyboard))
+    rows = [
+        dict(criterion="C1", status="PASS", observed="Both buttons started at 24 px and were 342 px wide."),
+        dict(criterion="C2", status="PASS", observed="Tab focused Save changes and Enter showed Saved."),
+    ]
+    sha = "a" * 40
+    evidence = f"Candidate: {sha}\nC1: {rows[0]['observed']}"
+    for result, expected in (("Tab reached Cancel.", "UNVERIFIED"), (rows[1]["observed"], "PASS")):
+        actual, _ = review_census._supported_rows(
+            rows, plan, evidence + "\nC2: " + result, head_id=sha,
+        )
+        assert [r["status"] for r in actual] == ["PASS", expected]
 
 
 def test_workflow_fixed_shortlist_preserves_requested_options():
