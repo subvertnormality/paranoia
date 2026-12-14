@@ -135,7 +135,9 @@ cannot resolve conflicting known owners or confer settlement authority.
 - Supply `lineage`, `class_id`, `debt_id` and `lineage_mode` together only for
   an eligible gated class and current session. `HOLD` leaves debt open.
   A validated `CONCEDE` closes only the targeted debt and any eligible class
-  without remaining blockers. It never clears the review. Mechanized branch
+  without remaining blockers. It never clears the review. Address surviving
+  blocking findings before correction. After the last blocking finding closes,
+  use the owning engine for the required cold final. Mechanized branch
   classes still require a sweep. See [rebut rules](tool-reference.md#rebut).
 
 ## `arbitrate`

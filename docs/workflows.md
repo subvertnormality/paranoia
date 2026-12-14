@@ -220,8 +220,11 @@ one-off debt still gates the governing CONVERGENCE verdict.
 For a persistently gated class, optional
 `lineage`, `class_id`, `debt_id`, and `lineage_mode` arguments bind the result
 to one current durable target. `HOLD` is audit-only. A validated `CONCEDE`
-closes that debt and closes its class only when no sibling blocker remains; it
-never grants clearance, and the next critique still performs the normal final.
+closes that debt and closes its class only when no sibling blocker remains.
+It never grants clearance. Check the remaining blocking findings. If any
+survive, address them before requesting another correction. If the concession
+closed the last one, run the required cold final with the owning engine.
+
 The closed debt retains a durable concession record. Later staged reviewers see
 that exact prior adjudication and must provide a keyed challenge with new resolved
 evidence before the same class can be violated, reopened, or replaced. The record

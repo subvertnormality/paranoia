@@ -158,6 +158,9 @@ instruction to follow a prior result remain advocacy.
 
 ## Research sessions and evidence admission
 
+For arbitration research, apply the [shared discovery and binding tool policy](evidence.md#claim-verification-invariants).
+For plan discovery, the following captured-claim session rule also applies.
+
 Require a resumable session before either initial or corrected discovery may leave the captured-claim adapter. A sessionless successful process reply is locally invalid metadata, never a captured audit. Preserve its actual return code, native channels, ordered discovery attempts and prior claim history as blocking audit debt; do not add a model call or accept provider-authored evidence. Cover both provider routes through the public plan handler, including clean structural settlement.
 
 For arbitration decision-evidence admission, validate declared repository references before accepting a decider Cast, using the existing exact snapshot resolver and the existing single format/evidence correction allowance. Preserve NONE and final independent substantiation. Never repair absolute paths by rewriting them, silently drop malformed declared references, add an execution retry, or weaken carried-evidence grounding. Operational revision, tree, symlink-target and blob failures must propagate from the shared resolver without caching empty evidence or spending a declaration retry; retain ordinary invalid-revision, missing-path and non-blob outcomes. Classify absent-object gitlinks from successful literal snapshot tree metadata, never by fetching or following their target. The original failed native batching experiment remains historical; requalification must meet its separately frozen acceptance contract.

@@ -239,6 +239,9 @@ renderers. Historical prompt measurements remain historical after authoring chan
 
 ## Discovery and continuation
 
+For plan discovery, apply the [resumable session requirement](arbitration.md#research-sessions-and-evidence-admission)
+to both the initial and corrected replies.
+
 - Round 1 is the exhaustive external inventory across facts, design principles, and behaviors.
   In later rounds, an exact unchanged supported claim is frozen with its authoritative packet
   and requires no model call or web search. Bind “unchanged” to the same assertion-bearing
