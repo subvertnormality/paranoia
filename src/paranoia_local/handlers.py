@@ -3417,6 +3417,10 @@ def critique_branch(
                 )
                 assert isinstance(reservation, tuple)
                 contract, contract_latch_owned = reservation
+                if not contract_latch_owned and type(engine) in (eng.CodexEngine, eng.ClaudeEngine):
+                    # A failed reservation cannot establish contract absence.
+                    # Never retry just the closure half of admission.
+                    raise cc.StateUnavailable("branch contract reservation failed")
             except ValueError as exc:
                 message = str(exc)
                 if not message.startswith(

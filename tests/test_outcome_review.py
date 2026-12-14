@@ -493,6 +493,21 @@ def test_triage_checkpoint(make_case, monkeypatch, proposals, logging):
     path = h.state_root / "lineages" / (h.lineage + ".json")
     before = path.read_bytes()
     calls = len(h.provider.calls)
+    from paranoia_local import class_closure as cc
+    with monkeypatch.context() as patch:
+        acquire = cc.open_latch
+        attempts = []
+
+        def fail_once(*args, **kwargs):
+            if not attempts:
+                attempts.append(True)
+                raise cc.StateUnavailable("temporary")
+            return acquire(*args, **kwargs)
+
+        patch.setattr(cc, "open_latch", fail_once)
+        failure = h.review(round=20, propose_patch=False)
+        assert "STATE-UNAVAILABLE" in failure and "total=0" in failure
+        assert path.read_bytes() == before and len(h.provider.calls) == calls
     report = h.review(round=20, stakes="changed", propose_patch=True)
     assert "REVIEW-PAUSED: 4" in report and "CONVERGENCE: BLOCKED" in report, report
     token = report.split("CHECKPOINT: ")[1].splitlines()[0]
@@ -586,3 +601,9 @@ def test_insufficient_observations_do_not_recommend_identical_retry(evidence):
     rows, _ = supported(assessment()["criteria"], "C1: check app.", evidence)
     assert rows[0]["status"] == "UNVERIFIED"
     assert "identical inputs" not in rows[0]["gap"]
+
+
+def test_oversized_quote_needs_shorter_observation():
+    rows, _ = supported(assessment()["criteria"], "C1: check app.", "C1: a " + "b"*1999)
+    assert "Shorten C1" in rows[0]["gap"]
+    assert rows[0]["status"] == "UNVERIFIED"

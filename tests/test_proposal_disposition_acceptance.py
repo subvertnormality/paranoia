@@ -62,7 +62,7 @@ def _before_outcome_review(root):
         historical[path] = subprocess.check_output(["git", "show", f"{base}:{path}"], cwd=root)
         binding.update(hashlib.sha256(historical[path]).digest())
         binding.update(hashlib.sha256((root / path).read_bytes()).digest())
-    assert binding.hexdigest() == "d99ddf712f87c75a49d12d6a7c2ba8ab5df15607eadb6b06ff1c25d80309f4bd"
+    assert binding.hexdigest() == "9825a33a89bd88966e229b8b48a7d5c0e4883cc90d1ffac1cb98b673974440cb"
     return historical
 
 
