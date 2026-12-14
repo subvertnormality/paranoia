@@ -1662,6 +1662,15 @@ def test_production_lifecycle_is_state_independent_with_nonempty_debt_and_class(
     )
 
 
+def _plan_repair_triage(report):
+    record = json.loads(next(line for line in report.splitlines()
+                             if line.startswith('{"review_triage":')))["review_triage"]
+    for row in record["blockers"]:
+        row.update(basis="requested", check="The plan still specifies three instead of two.",
+                   consequence="The consumer would apply the wrong limit.")
+    return record
+
+
 def test_plan_production_lifecycle_is_state_independent_with_wrong_and_correct_repairs(
     tmp_path, monkeypatch,
 ):
@@ -1797,6 +1806,7 @@ def test_plan_production_lifecycle_is_state_independent_with_wrong_and_correct_r
             outputs[enabled] = handlers.critique_plan({
                 **common, "plan_text": current["text"], "round": round_no,
                 "propose_patch": enabled,
+                **({"review_triage": _plan_repair_triage(wrong[enabled])} if round_no == 3 else {}),
             }, engine=engines.CodexEngine(),
                 log_dir=tmp_path / f"plan-logs-{enabled}-{round_no}",
                 now=lambda: f"P{round_no}")
@@ -2033,6 +2043,8 @@ def test_verified_plan_public_lifecycle_reverifies_wrong_weakening_and_correct_r
                 "round": round_no, "lineage": lineage, "stakes": "trusted local tool",
                 "claim_verification": True, "web_search": True,
                 "propose_patch": enabled,
+                **({"review_triage": _plan_repair_triage(wrong_outputs[enabled])}
+                   if round_no == 3 else {}),
             }, engine=engines.CodexEngine(),
                 log_dir=tmp_path / f"verified-logs-{enabled}-{round_no}",
                 now=lambda: f"V{round_no}")

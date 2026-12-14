@@ -1646,6 +1646,10 @@ def test_persistent_correction_gate_acceptance_is_source_and_route_bound() -> No
     assert artifact["acceptance_kind"] == (
         "persistent-correction-gate-public-plan-handler"
     )
+    from paranoia_local import review_triage
+    fixture = acceptance._fixture_lineage(rc.digest("fixture"))
+    record = acceptance._fixture_triage(fixture)
+    assert review_triage.checkpoint(fixture.lineage_id, fixture, None, "", record) == record
     revision = artifact["source_revision"]
     changed = set()
     allowed_later = artifact["allowed_later_source_diffs"]
@@ -5615,8 +5619,13 @@ def test_plan_handler_replaces_artifact_demand_with_phase_bound_class(
     assert successor and intermediate.classes[successor].status == cc.OPEN
     assert intermediate.review_state["debt"][0]["class_ids"] == [successor]
 
+    triage = json.loads(next(line for line in first.splitlines()
+                             if line.startswith('{"review_triage":')))["review_triage"]
+    row, = triage["blockers"]
+    row.update(basis="requested", check="Check that runtime acceptance is bound in the plan.",
+               consequence="The implementation obligation could be omitted.")
     second = handlers.critique_plan(
-        {**arguments, "round":3}, engine=handlers.eng.CodexEngine(),
+        {**arguments, "round":3, "review_triage":triage}, engine=handlers.eng.CodexEngine(),
         log_dir=tmp_path / "logs", now=lambda:"PB2",
     )
     assert f"CLOSE {successor}" in second

@@ -5,6 +5,7 @@
 | What do you need? | Start here |
 |---|---|
 | Take a feature through review and verification | [Human walkthrough](../README.md#implement-a-feature) · [Agent procedure](llm-reference.md#from-request-to-result) |
+| Start from a spec or screenshot | [Migration](specification-delivery.md) · [UI example](workflows.md#work-from-a-mockup) |
 | Install it and confirm that your host can see it | [Quickstart](../README.md#quickstart) |
 | Ask a question, review a change or compare designs | [Workflows](workflows.md) |
 | Get a stalled review moving again | [Troubleshooting](workflows.md#troubleshooting) |

@@ -49,6 +49,25 @@ If the host only reports the first round, point it to the
 [workflow](docs/llm-reference.md#from-request-to-result). For a narrower task,
 [choose a standalone request](#choose-a-tool).
 
+### Bring a spec, mockup or larger feature
+
+> Use Paranoia to implement the customer migration in `specs/import.md`.
+
+> Use Paranoia to implement this mockup. People must still be able to save
+> with the keyboard.
+
+A short request works. **If you know what success looks like, say so.**
+Tell your agent who needs the change, what must keep working and any
+acceptance criteria you already have. That gives the reviewer a way to
+challenge a plausible implementation that misses your intent. Your agent
+can propose the remaining checks. You don't need to write a test plan.
+
+Follow the [example prompts](docs/workflows.md#implement-a-specification)
+and [worked migration](docs/specification-delivery.md) to see why passing
+component tests can still leave the wrong customer reading a record.
+An agent that can see a mockup can [translate it into checks](docs/workflows.md#work-from-a-mockup).
+Paranoia reviews the plan and evidence the agent supplies.
+
 ## Before you start
 
 Local installation still uses remote models. Repository content and prompts
@@ -181,7 +200,8 @@ the finding open. Even a validated `CONCEDE` still needs normal review.
 
 ### Correction checkpoints
 
-After each four settled rounds on a plan-bound code review, open blocking
+After every two settled rounds of tracked plan review or four of plan-bound
+code review, open blocking
 findings trigger `CHECKPOINT DUE`. Missing triage pauses the next call. Check the original failure
 and its impact. Follow the [triage example](docs/workflows.md#correction-checkpoints)
 to resume without losing the pending round or proposal receipt.

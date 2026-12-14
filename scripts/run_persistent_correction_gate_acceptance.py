@@ -1054,6 +1054,19 @@ def validate_artifact(
         raise ValueError("public provider-failure route is not exact and source-bound")
 
 
+def _fixture_triage(lineage):
+    from paranoia_local import review_triage
+
+    notice = review_triage.notice(lineage, plan=True)
+    record = json.loads(notice.splitlines()[-1])["review_triage"]
+    row, = record["blockers"]
+    if row["id"] != "D1":
+        raise ValueError("unexpected correction fixture debt")
+    row.update(basis="requested", check="The original plan lacks public-handler acceptance.",
+               consequence="The correction gate could fail through the public tool.")
+    return record
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--codex", default=os.environ.get("PARANOIA_ACCEPTANCE_CODEX", "codex"))
@@ -1069,7 +1082,8 @@ def main() -> int:
         ROOT, orientation.snapshot_tree(ROOT, parent), parent,
     )
     structural_snapshot = rc.digest(f"{PLAN}\0{snapshot_commit}")
-    cc.save_lineage(state_root, _fixture_lineage(structural_snapshot))
+    fixture = _fixture_lineage(structural_snapshot)
+    cc.save_lineage(state_root, fixture)
     state_path = cc.lineage_dir(state_root) / f"{LINEAGE}.json"
     before = _state(state_path)
     os.environ[cc.STATE_ROOT_ENV] = str(state_root)
@@ -1082,8 +1096,11 @@ def main() -> int:
         "web_search":False, "stakes":STAKES,
     }
     result, captured_prompts = _critique_plan_with_prompt_capture(
-        engine, {**common, "plan_text":PLAN, "round":7}, log_root / "round7",
+        engine, {**common, "plan_text":PLAN, "round":7, "review_triage":_fixture_triage(fixture)},
+        log_root / "round7",
     )
+    if not captured_prompts:
+        raise RuntimeError("round seven did not reach the correction reviewer")
     after = _state(state_path)
     audits = list((log_root / "round7").glob("*.json"))
     if len(audits) != 1:

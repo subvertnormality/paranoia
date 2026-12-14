@@ -44,6 +44,57 @@ Use the same approach when a review stalls. Ask which result is still wrong,
 what would expose it and whether one change resolves several findings.
 A long review is a reason to reassess the approach. It doesn't prove quality.
 
+## Implement a specification
+
+> Use Paranoia to migrate customer records to the new directory. Keep old
+> exports readable, skip archived records and make interrupted imports safe
+> to retry. Customers must see only their own data.
+
+Or point to the authoritative document.
+
+> Use Paranoia to implement `specs/import.md` revision 3 with amendment A.
+
+Expect your agent to check what governs, turn the promises into tests,
+challenge the plan and verify the assembled change. See the
+[worked migration](specification-delivery.md) and [agent procedure](llm-reference.md#from-request-to-result).
+For planning alone, make the boundary explicit.
+
+> Use Paranoia to draft and review a plan for `specs/import.md`. Stop before implementation.
+
+## Work from a mockup
+
+> Use Paranoia to implement the attached Edit profile mockup. Match the
+> mobile layout at 390 px. Keyboard users must be able to save with Enter.
+
+An agent with image access should describe what it sees and separate it
+from what you told it. If it can't see the attachment, supply a readable
+reference or describe the layout. Confirm only ambiguities that affect
+success, such as whether exact spacing is contractual. A screenshot
+doesn't specify desktop behavior, focus order or what a save persists.
+
+For this demo, suppose you also agree that Save comes first in the tab
+order and allow one pixel of alignment tolerance. The host can now write
+two separate checks.
+
+```text
+C1: At a 390 CSS pixel viewport, Save changes sits above Cancel.
+Their left and right edges align within one pixel and neither clips.
+C2: From a fresh page Tab reaches Save changes first. Enter shows Saved.
+```
+
+If persistence is required, add a check that reloads the saved field.
+A host can measure both rectangles and record the focused control and
+result. In a local Chromium exercise, both buttons started at 24 px and
+were 342 px wide. A version that skipped Save in the tab order produced
+the identical screenshot. Tab reached Cancel and Enter never showed Saved.
+Both grid and flex layouts passed when keyboard access worked.
+
+The host does the browser work. Send the approved criteria and observations
+as text through the [normal handoff](acceptance.md#carry-the-evidence-into-code).
+The review calls have no image attachment field. Don't assume a reviewer
+saw the chat image. Keep visual fidelity unverified if the required
+comparison is unavailable.
+
 ## Ask a focused question
 
 > Ask Paranoia whether the payment retry loop can charge twice. Keep web search off.
@@ -167,7 +218,8 @@ Choose inputs for the decision you need.
 
 You can bind an approved implementation plan to the branch review with
 `plan_text` or an absolute `plan_path`. Use the [LF-only branch format](tool-reference.md#branch-contract-format),
-including for plans approved from CRLF files. Round 1 freezes that
+including for plans approved from CRLF files. Retain the approved text
+and pass its `plan_digest` when using a path. Round 1 freezes that
 contract for the lineage; later rounds verify the implementation against the same
 text. Keep the same state root. After switching environments restore that
 root, supply the same plan at the higher label and verify `PLAN-DIGEST`.
@@ -245,11 +297,16 @@ template **before editing**. It already contains the next checkpoint token
 and every blocking ID. Fill the blank fields and include it on the next
 higher round. If you missed the notice, the next call pauses as described below.
 
-For a tracked branch with a frozen plan, a positive multiple of four settled
-rounds with open blocking findings triggers a check before the next call.
-The count includes clean settlements. Skipping label numbers won't skip a
-checkpoint. This rule doesn't apply to PLAN, contract-free branches or a
-debt-free final. It doesn't cap all calls.
+Count settled rounds, including clean ones. With open blocking findings the
+check is due every **two** rounds for tracked PLAN and every **four** for
+a tracked branch with a frozen plan. Skipping labels changes nothing.
+Contract-free branches and debt-free finals are unaffected.
+
+Compare the work to the original request even if the blocker count falls.
+If a reader guide proposes a future study, flag a sentence that falsely
+claims the study succeeded. Asking for a study runner adds a new deliverable.
+Dispute that demand before editing. If the decision requires more scope,
+stop and ask the owner. A checkpoint cannot judge the truth of your answer.
 
 If you receive `REVIEW-PAUSED`, use the printed `CHECKPOINT` token and debt IDs.
 For example, after four settlements you may still be waiting to start round 5.
@@ -279,7 +336,8 @@ For example, after four settlements you may still be waiting to start round 5.
 }
 ```
 
-For `basis`, use the exact criterion ID, `independent` for another material
+For `basis`, use `requested` for a PLAN obligation or the exact criterion ID
+for CODE, `independent` for another material
 risk or `disputed` to explain why the alleged harm does not apply. Give 1–600
 characters each for `check` and `consequence`. Do not reuse another token.
 If the triage audit is unavailable, keep a local copy of your submission.

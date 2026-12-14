@@ -8,6 +8,10 @@ of the change runs it. The reviewer examines the evidence.
 - Implementing one change? [Design a decisive check](#build-acceptance-criteria-and-evals-as-the-executor).
 - Already tested the commit? [Submit the observed results](#carry-the-evidence-into-code).
 
+For an existing [specification](specification-delivery.md) or
+[mockup](workflows.md#work-from-a-mockup), start with the user's intent
+and criteria. Ask what could go wrong while those criteria still pass.
+
 ## Design acceptance across cards as the coordinator
 
 **Could every card pass while the operator still gets the wrong result?**
@@ -154,6 +158,8 @@ saying the request was checked cannot establish the final balance.
 
 After PLAN converges, pass the exact agreed plan to `critique_branch` as
 `plan_text` or an absolute `plan_path` on round 1 of the branch lineage.
+Retain the approved bytes at PLAN clearance. Send those bytes as text or
+supply their `plan_digest` with the path so an edited file fails admission.
 Use [LF-only contract text](tool-reference.md#branch-contract-format). For a CRLF file,
 pass the normalized text reviewed in PLAN and verify its digest.
 During PLAN, start each binding criterion on a separate line with a unique

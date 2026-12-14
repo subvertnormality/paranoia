@@ -60,6 +60,33 @@ The caller should defer the committed example and only request a separate
 local review with `include_uncommitted: true` if authorised. Check the
 standalone branch example still tracks when repository defaults disable it.
 
+## Check a larger task
+
+Follow both [specification prompts](workflows.md#implement-a-specification)
+from the README and guide index. Verify the agent route from llms.txt
+reaches the same implementation and stopping decisions. Try a planning-only
+request too. Reject a path that treats component success as delivery,
+lets the spec authorise publication or quietly drops an amendment.
+For the [mockup](workflows.md#work-from-a-mockup), try an identical
+rendering with broken keyboard access and a different valid layout.
+
+### Proposed fresh-agent comparison (unrun)
+
+Give fresh agents the same unrelated task, such as importing calendar
+events across time zones. Freeze a hidden answer key and independent
+consumer tests first. Compare previous and revised guides with the same
+host, model, tools, permissions, budget and stopping rules. Separately
+vary a vague request versus one giving intended behavior and acceptance
+criteria. Use fresh contexts and repeat each combination in random order.
+
+Score missed requirements, wrong results accepted, valid alternatives
+rejected, unsupported completion claims and unauthorised actions against
+test results and action logs. Include a missing external check. Retain
+failed and incomplete runs. Report elapsed time and recorded attempts
+separately from correctness. Leave comparisons inconclusive when records
+are missing or conditions differ. One worked example cannot establish
+a general improvement.
+
 ## Verify a revision
 
 1. Run `python -m pytest -q tests/test_reader_docs.py` in the

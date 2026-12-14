@@ -149,7 +149,8 @@ _PLAN_ROUTE = (
     "C1: style criteria, independent checks, a failure case and a passing control. "
     "Use critique_plan through CONVERGENCE: NOT-BLOCKED before coding. Challenge weak checks "
     "and needless constraints. Resolve claim blockers before a required final. "
-    "Plan review alone stops before implementation. "
+    "Plan review alone stops before implementation. On CHECKPOINT DUE compare each blocker "
+    "with the original request before editing. On REVIEW-PAUSED retry the pending label with review_triage. "
 )
 _CODE_ROUTE = (
     "Standalone critique_branch needs no plan. Match the target to the tested change. For local-only "
@@ -340,6 +341,9 @@ TOOLS: list[Tool] = [
         inputSchema={
             "type": "object",
             "properties": {
+                "review_triage": {
+                    "description": "At PLAN checkpoints after every two settlements with blocking debt, send the printed token and one row per blocking id. Use basis requested, independent or disputed, original check and consequence or dispute (1–600 characters each). Accounting only.",
+                },
                 "plan_text": {"type": "string", "description": "The plan as markdown. Provide this OR plan_path, never both."},
                 "plan_path": {"type": "string", "description": "Absolute path to a markdown plan file. Provide this OR plan_text, never both."},
                 "context": {"type": "string", "description": "Background the reviewer needs to judge the plan fairly."},

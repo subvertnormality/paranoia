@@ -835,12 +835,13 @@ def test_verified_plan_claim_roles_keep_call_model_while_correction_is_routed(
     monkeypatch.setattr(engine_cls, "resume", resume)
     scripted.plan["text"] = bad
 
-    def review(round_no):
+    def review(round_no, **extra):
         calls.clear()
         return handlers.critique_plan({
             "repo_path": str(repo), "plan_text": current["text"], "round": round_no,
             "lineage": f"verified-routing-{engine_name}", "stakes": "trusted local tool",
             "claim_verification": True, "web_search": True, "propose_patch": False,
+            **extra,
         }, engine=engine_cls(), log_dir=tmp_path / f"logs-{round_no}")
 
     def models(kind):
@@ -867,7 +868,13 @@ def test_verified_plan_claim_roles_keep_call_model_while_correction_is_routed(
 
     # Structure repaired; claim discovery now fails validation twice (audit failure).
     current["text"], current["discovery_broken"] = good, True
-    second = review(3)
+    assert "REVIEW-PAUSED" in review(3) and not calls
+    record = json.loads(next(line for line in edited.splitlines()
+                             if line.startswith('{"review_triage":')))["review_triage"]
+    for row in record["blockers"]:
+        row.update(basis="requested", check="Three differs from the official value of two.",
+                   consequence="The documented limit would be wrong.")
+    second = review(3, review_triage=record)
     assert models("claim") == {(strongest, strongest_effort)}
     assert models("structural") == {(correction, "high")}
     assert "CLAIM-CLOSURE: AUDIT-FAILED" in second

@@ -41,7 +41,11 @@ cost or failure mode. Preserve trust boundaries. Accept a different proven repai
 until resolved and reopen only on concrete failure, changed premise or invalidated evidence.
 Keep optional advice out of mandatory work and tickets. Stop when sufficient. A clean review is success."""
 
-_PLAN_SUCCESS = """Challenge the evals before architecture. For each material criterion ask
+_PLAN_SUCCESS = """Compare the plan to the original requested deliverable. A reviewer's
+suggested remedy creates no new obligation. Do not demand implementation of a proposed
+study when only its design was requested or split a check merely for finer reporting.
+Show which user decision or independent material risk the missing evidence changes.
+Challenge the evals before architecture. For each material criterion ask
 what the consumer observes, under what conditions, the independent expected result, justified
 tolerance and decisive failure. Try a wrong implementation that passes (including shared
 omissions) and a correct simpler one the eval rejects. Improve the weakest check with that case.
@@ -95,6 +99,11 @@ def decision_guidance(mode: str, phase: str, *, plan_contract: bool = False) -> 
     if phase == "correction":
         parts.append("Target repairs, interactions and regressions. Explain the remaining gap "
                      "or new failure introduced by the repair for each new demand.")
+        if mode == "plan":
+            parts.append("Test the original counterexample against the revised plan first. "
+                         "Close repaired debt even when the remedy differs. A stronger test of a "
+                         "suggested control needs its own material consequence under the original "
+                         "request. Keep optional refinements advisory.")
         if mode == "branch":
             parts.append("Test the original counterexample against current evidence first. "
                          "Close repaired debt. Judge a distinct failure separately on its own "
