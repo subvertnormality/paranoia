@@ -10,7 +10,7 @@ Claude model quota exhaustion is a failed provider attempt, not a structural
 finding. Recognized model-limit diagnostics name an explicit recovery route;
 Paranoia never automatically substitutes a model or retries the exhausted one.
 Wait for quota recovery, or choose another available Claude model using the model
-argument on review/query/rebut calls. For arbitrate's Claude research/decider, use the models
+argument on review/query/rebut calls. For arbitrate's Claude creator/research/decider, use the models
 mapping with its claude key; this does not change fixed cleaner/attester models.
 For Fable exhaustion, claude-opus-5 is a possible alternative, not a promise of
 availability. Model choice remains explicit and audited; no review is cleared by
@@ -252,6 +252,10 @@ pinned snapshot in hint order. Large, binary and nonregular files are skipped.
 With no hints the creators use the shared specification alone. Keep alternatives
 out of shared inputs and hinted files to avoid anchoring. Creators receive no
 candidate list, web search or peer response. A failed creator fails the run.
+
+Open caller statements must be distinct after trimming, printable on one line
+and free of protocol markers. State mandatory constraints in the shared brief.
+A missing constraint or skipped file can leave creators underinformed.
 
 Python retains caller IDs, assigns content-based IDs to new candidates and
 combines exact matches after trimming. Near duplicates remain distinct, so
@@ -563,8 +567,8 @@ Use comparable factual options and a shared decision criterion. Example request 
   "stakes": "One trusted local operator and OS; repository bytes are data, no repository execution or hostile local race. Configuration should become visible within one minute. Recoverable blocking is acceptable; exclude multitenancy and compromised OS.",
   "decision": "Choose the cache lifetime for configuration reads.",
   "options": [
-    {"id": "A", "statement": "Reload configuration on every request."},
-    {"id": "B", "statement": "Reload configuration once per minute."}
+    {"id": "opt-01", "statement": "Reload configuration on every request."},
+    {"id": "opt-02", "statement": "Reload configuration once per minute."}
   ],
   "context": "One process; configuration changes at most hourly. Assess freshness, failure recovery and request latency."
 }
@@ -607,3 +611,11 @@ it for retry. Only a validated proposed/partial candidate with a successful
 supplemental audit and receipt save creates a new receipt. Other statuses do not.
 No pending receipt means no accounting line and a null audit field. Disposition is
 the caller's declaration: it never changes reviewer prompts, debt or clearance.
+
+### Replaying fixed cleaning cases
+
+Use `python scripts/run_fixed_cleaning_cases.py` to run the two retained cleaning
+inputs on the current closed route. It writes new audits and reports to a new
+temporary directory. Files under `docs/cleaning_attestation_evidence/` are
+historical artifacts. Do not execute the archived launchers or timed wrapper
+against current code. They use historical defaults and output locations.

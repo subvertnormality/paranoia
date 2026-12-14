@@ -459,7 +459,7 @@ TOOLS: list[Tool] = [
                         },
                         "required": ["id", "statement"], "additionalProperties": False,
                     },
-                    "description": "Up to four optional candidates, each with a caller-stable id. Array order is irrelevant — canonical order is derived by sorting ids.",
+                    "description": "Up to four optional candidates. Open mode requires distinct trimmed statements on one printable line without protocol markers and 1–100 character ASCII IDs using letters, digits, dots, underscores or hyphens. Array order is irrelevant — canonical order is derived by sorting ids.",
                 },
                 "stakes": {**_STAKES_REQUIRED, "maxLength": 20000},
                 "context": {"type": "string", "maxLength": 20000, "description": "Background shared by every option: common facts and common specification only. Option-specific mechanisms and consequences stay in their option statements. Preserved byte-for-byte rather than cleaned; the cross-vendor attester rejects context advocacy only with an exact server-validated field passage.",},
@@ -515,6 +515,14 @@ TOOLS: list[Tool] = [
             "required": ["repo_path", "decision", "stakes"],
             "if": {"required": ["closed_options"], "properties": {"closed_options": {"const": True}}},
             "then": {"required": ["options"], "properties": {"options": {"minItems": 2}}},
+            "else": {"properties": {
+                "options": {"items": {"properties": {
+                    "id": {"pattern": "^[A-Za-z0-9_.-]{1,100}$"},
+                }}},
+                "models": {"additionalProperties": False, "properties": {
+                    "codex": {"pattern": r"\S"}, "claude": {"pattern": r"\S"},
+                }},
+            }},
         },
     ),
     Tool(

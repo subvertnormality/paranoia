@@ -64,7 +64,16 @@ def test_retained_batch_qualification_binds_source_artifacts_and_every_slot():
     assert (ROOT / "docs/snapshot_batch_corrected_report_replay_2026-09-07.json").read_bytes() == (
         ROOT / "docs/snapshot_batch_corrected_live_results_2026-09-07.json").read_bytes()
     for path, digest in manifest["harness"].items():
-        assert hashlib.sha256((ROOT / "scripts" / Path(path).name).read_bytes()).hexdigest() == digest
+        runner = ROOT / "scripts" / Path(path).name
+        source = runner.read_bytes()
+        if runner.name == "benchmark_review_modes.py":
+            # The old campaign used the then-default fixed ballot. Account only
+            # for the explicit flag at that exact call, retaining the frozen hash.
+            anchor = b'        call(mode, {"repo_path": str(repo), "decision": "Select an implementation for total(n).",\n'
+            current = anchor + b'                    "closed_options": True,\n'
+            assert source.count(current) == 1
+            source = source.replace(current, anchor, 1)
+        assert hashlib.sha256(source).hexdigest() == digest
     old = read("snapshot_batch_requalification_2026-09-06.json")
     assert old["release_gate_passed"] is False and len(old["post_review_limitations"]) == 3
     assert not receipt["historical_campaign"]["qualifies_delivery"]

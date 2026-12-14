@@ -288,7 +288,13 @@ def _write_bounded_audit(
     if audit is not None:
         return audit, None
     bounded = _bounded_audit_value(dict(record))
+    info = record.get("generation", {})
+    if info.get("attempts"):
+        # Keep full bounded creator replies and diagnostics if space permits.
+        bounded["generation"] = info
     serialized = json.dumps(bounded, sort_keys=True, separators=(",", ":"), default=str)
+    if len(serialized) <= MAX_AUDIT_FALLBACK_CHARS:
+        return None, serialized
     for string_limit, item_limit, depth_limit in ((512, 12, 6), (128, 4, 3)):
         if len(serialized) <= MAX_AUDIT_FALLBACK_CHARS:
             break
@@ -305,14 +311,13 @@ def _write_bounded_audit(
                 value, string_limit=64, item_limit=2, depth_limit=2,
             ) for key, value in list(record.items())[:MAX_AUDIT_COLLECTION_ITEMS]
         }, sort_keys=True, separators=(",", ":"), default=str)
-    info = record.get("generation", {})
     if info.get("attempts"):
         # Retain the complete ballot and attempt identities even when research
         # diagnostics exhaust the ordinary positional fallback.
         core = {k: v for k, v in info.items() if k not in {"files", "attempts"}}
         core["attempts"] = {
             name: _bounded_audit_value({
-                k: v for k, v in row.items() if k not in {"reply", "engine_failure", "error"}
+                k: v for k, v in row.items() if k not in {"reply", "engine_failure"}
             })
             for name, row in info["attempts"].items()
         }
@@ -320,6 +325,7 @@ def _write_bounded_audit(
             "snapshot", "outcome", "selected", "provisional_selected", "label_maps",
             "refs_before", "refs_after", "refs_moved",
         )}
+        core["files"] = [_bounded_audit_value(row, string_limit=256) for row in info.get("files", [])]
         brief["generation"] = core
         expanded = json.dumps({**json.loads(serialized), **brief})
         serialized = expanded if len(expanded) <= MAX_AUDIT_FALLBACK_CHARS else json.dumps(brief)
@@ -981,6 +987,11 @@ def render_decider_body(
     return "\n\n".join(parts)
 
 
+def _line(text: str) -> str:
+    """Keep data and diagnostics inside their own report line."""
+    return " ".join(text.splitlines())
+
+
 def render_trailer(
     outcome: arb.Outcome,
     *,
@@ -1002,17 +1013,17 @@ def render_trailer(
             f"ARBITRATION: {outcome.outcome}",
             f"SELECTED: {outcome.selected or 'none'}",
             f"PROVISIONAL-SELECTED: {outcome.provisional_selected or 'none'}",
-            f"ADVISORY: {advisory}",
+            f"ADVISORY: {_line(advisory)}",
             "AUTHORITY-POLICY: advisory — a Parallax CLASSIFICATION:B would escalate; "
             "this tool does not",
-            f"CLEANING: {cleaning}",
-            f"SNAPSHOT: {snapshot}",
-            f"ORDER-SEED: {seed}",
+            f"CLEANING: {_line(cleaning)}",
+            f"SNAPSHOT: {_line(snapshot)}",
+            f"ORDER-SEED: {_line(seed)}",
             f"REFS-MOVED: {'unavailable' if refs_moved is None else ('yes' if refs_moved else 'no')}",
-            f"AUDIT: {audit}",
+            f"AUDIT: {_line(audit)}",
             f"ROUNDS: {rounds}",
-            f"RESEARCH: {research}",
-            f"RESEARCH-DIGEST: {research_digest}",
+            f"RESEARCH: {_line(research)}",
+            f"RESEARCH-DIGEST: {_line(research_digest)}",
         ]
     )
 
@@ -1045,7 +1056,7 @@ def render_record_block(
         f"OUTCOME: {outcome.outcome}",
         f"SELECTED: {outcome.selected or 'none'}",
         f"PROVISIONAL-SELECTED: {outcome.provisional_selected or 'none'}",
-        f"ADVISORY: {advisory}",
+        f"ADVISORY: {_line(advisory)}",
         f"ROUNDS RUN: {rounds}",
     ]
     for i, votes in enumerate(per_round, 1):
@@ -1256,6 +1267,17 @@ def _arbitrate(
         raise ArbitrationError("options must be an array")
     options = arb.validate_options(raw_options, closed=closed)
     if not closed:
+        for field in ("order_seed", "subject", "cleaner_model"):
+            if field in arguments and not isinstance(arguments[field], str):
+                raise ArbitrationError(f"{field} must be text")
+        if arguments.get("effort", "high") not in ("low", "medium", "high"):
+            raise ArbitrationError("effort must be low, medium or high")
+        overrides = arguments.get("models", {})
+        if not isinstance(overrides, dict) or any(
+            key not in ("codex", "claude") or not isinstance(value, str) or not value.strip()
+            for key, value in overrides.items()
+        ):
+            raise ArbitrationError("models must specify nonempty vendor model names")
         for flag in ("clean", "research", "web_search", "retain_snapshot"):
             if type(arguments.get(flag, False)) is not bool:
                 raise ArbitrationError(f"{flag} must be boolean")
@@ -1270,8 +1292,8 @@ def _arbitrate(
             raise ArbitrationError("context must be text")
         if len({o.statement for o in options}) != len(options):
             raise ArbitrationError("duplicate caller statement")
-        for o in options:
-            if not re.fullmatch(r"[A-Za-z0-9_.-]{1,100}", o.id):
+        for raw, o in zip(raw_options, options):
+            if not re.fullmatch(r"[A-Za-z0-9_.-]{1,100}", raw["id"]):
                 raise ArbitrationError("open option ids require 1–100 letters, digits, dots, underscores or hyphens")
             generation.check_statement(o.statement)
         if not isinstance(arguments.get("files", []), list) or any(
@@ -1669,14 +1691,14 @@ def _arbitrate(
     final_votes = list(per_round[-1].values())
     advisory = arb.advisory_line(final_votes)
     record = render_record_block(
-        outcome, subject=subject, rounds=rounds, per_round=per_round, advisory=advisory
+        outcome, subject=_line(subject), rounds=rounds, per_round=per_round, advisory=advisory
     )
     if not closed:
-        chosen = outcome.selected or outcome.provisional_selected
-        if chosen:
+        referenced = {v.selected for votes in per_round for v in votes.values()}
+        for oid in sorted(referenced):
             record += "\nOPTION: " + json.dumps({
-                "id": chosen, "statement": packet.statements[chosen],
-                "origins": generation_record["origins"][chosen],
+                "id": oid, "statement": packet.statements[oid],
+                "origins": generation_record["origins"][oid],
             }, ensure_ascii=False)
     audit_record = {
         "repo": str(repo),
@@ -1949,7 +1971,7 @@ def _failed_established_report(
     parts = [
         "# Arbitration: FAILED",
         "",
-        reason,
+        _line(reason),
         "",
     ]
     info = artifacts.get("generation", {})
@@ -2039,7 +2061,7 @@ def _failed_decision_report(
     parts = [
         "# Arbitration: FAILED",
         "",
-        failure_reason,
+        _line(failure_reason),
         "",
     ]
     info = artifacts.get("generation", {})

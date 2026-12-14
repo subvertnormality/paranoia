@@ -275,6 +275,7 @@ Rules:
 
 - `context` contains only common facts/specification.
 - Use opaque open-mode IDs of 1–100 ASCII letters, digits, dots, underscores or hyphens.
+- Open statements must be distinct after trimming, printable on one line and free of protocol markers.
 - Each statement contains that option's distinct mechanism, scope,
   qualifications, tradeoffs, and consequences.
 - Statements are self-contained and do not refer to sibling IDs.

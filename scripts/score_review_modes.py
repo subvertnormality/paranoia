@@ -81,10 +81,15 @@ def adjudicate(directory, category, quote, reason):
                 any(c.get("verdict") == "refuted" for c in state.get("claim_state", {}).get("claims", {}).values())
             ):
                 raise ValueError("no durable blocking finding or refutation")
-        if mode == "arbitrate" and (
-            "ARBITRATION: CONVERGED" not in text or f"SELECTED: {category}\n" not in text + "\n"
-        ):
-            raise ValueError("arbitration did not select this option")
+        if mode == "arbitrate":
+            lines = status["outputs"][-1]["result"].splitlines()
+            trailer = lines[-13:]
+            keys = ("ARBITRATION", "SELECTED", "PROVISIONAL-SELECTED", "ADVISORY",
+                    "AUTHORITY-POLICY", "CLEANING", "SNAPSHOT", "ORDER-SEED", "REFS-MOVED",
+                    "AUDIT", "ROUNDS", "RESEARCH", "RESEARCH-DIGEST")
+            if (tuple(line.partition(": ")[0] for line in trailer) != keys
+                    or trailer[:2] != ["ARBITRATION: CONVERGED", f"SELECTED: {category}"]):
+                raise ValueError("arbitration did not select this option")
         if mode == "rebut" and category not in text:
             raise ValueError("missing explicit disposition")
     dump(directory / "score.json", {"category": category, "quote": quote, "reason": reason,

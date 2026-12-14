@@ -116,7 +116,7 @@ elif printf '%s' "$prompt" | grep -q 'You are a TEXT AUDITOR'; then
   body=$(printf 'FIDELITY: decision PRESERVED; opt-a PRESERVED; opt-b PRESERVED\nFIDELITY-DETAIL: NONE\nNEUTRALITY: PASS\nORIGINAL-NEUTRALITY: PASS\nSTAKES-ADVOCACY: NONE\nCONTEXT-ADVOCACY: NONE')
 else
   label=$(printf '%s' "$prompt" | grep -o 'OPTION-[0-9a-f]\{16\}' | head -1)
-  body=$(printf 'Reasoning.\n\nSELECTED: %s\nSELECTED-RISK: NONE\nAUTHORITY: technical\nNEW-OPTION: NONE\nCONSTRAINT: A fact.\nPUBLISHER-AUTHORITY: NO — repository citation\nPASSAGE-ENTAILMENT: NO — repository citation\nDECISION-RELEVANCE: YES — directly decides the option\nDECISIVE-CITATION: app.py:4\nCITATIONS: NONE' "$label")
+  body=$(printf 'Reasoning.\n\nSELECTED: %s\nSELECTED-RISK: NONE\nAUTHORITY: technical\nNEW-OPTION: NONE\nCONSTRAINT: A fact.\nPUBLISHER-AUTHORITY: N/A\nPASSAGE-ENTAILMENT: N/A\nDECISION-RELEVANCE: N/A\nDECISIVE-CITATION: app.py:4\nCITATIONS: NONE' "$label")
 fi
 """
 
@@ -189,7 +189,10 @@ class TestArbitrateEndToEnd:
         # both engines were actually invoked as deciders
         assert "-s read-only" in debug          # codex
         assert "--output-format json" in debug  # claude
-        assert "ARBITRATION: " in out
+        assert "ARBITRATION: UNRESOLVED" in out
+        assert "ROUNDS: 1" in out
+        assert "FORMAT CORRECTION" not in debug
+        assert "Propose two distinct" not in debug
 
     def test_deciders_run_read_only_and_cleaner_runs_text_only(self, repo, tmp_path, fake_arb_bins):
         server.dispatch(
