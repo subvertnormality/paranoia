@@ -22,8 +22,7 @@ Keep commit, push and merge within the permissions already given.
 
 Never invent a contract for an existing branch. For authorised implementation
 use `critique_plan` before coding and `critique_branch` after testing.
-If authorised to fix, repair
-confirmed issues through convergence. Otherwise report findings and any
+If authorised to fix, repair confirmed issues through convergence. Otherwise report findings and any
 proposed patch without applying it. Respect provider, cost and network
 limits. For no browsing set `web_search: false` explicitly and disable
 arbitration research too. If verified PLAN needs external access you lack,
@@ -51,7 +50,7 @@ report the gap. Only use structural-only PLAN when authorised.
 4. **Build and prove it.** Reproduce the failure where feasible. Implement
    the smallest coherent fix. Test through the consumer and inspect side
    effects. If authorised, commit and verify that exact revision. Otherwise
-   report local results and the missing commit. For delivery start a separate tracked
+   report local results and the missing commit. Start a separate tracked
    [CODE](#critique_branch) history with the complete agreed plan in round 1.
    Supply the full candidate hash, procedure and one current observation per
    ID for committed work. A changed requirement needs agreement and a new
@@ -104,7 +103,7 @@ arbitration. A successful listing confirms discovery only.
 - Ask which repository to use if ambiguous. Use absolute paths. Replace
   example paths and IDs. Each JSON block below contains **arguments** for
   the named tool. Examples with a session, commit or previous state require
-  real values from that context.
+  real values from that context. Pick distinct lineages for different reviews.
 - Keep sensitive content out of prompts and logs. The server runs locally.
   CLI calls can send repository data to providers and use subscription quota.
   `web_search` defaults to true. File hints don't confine reviewer access.
@@ -144,10 +143,10 @@ the [owner of the combined check](acceptance.md#design-acceptance-across-cards-a
 ```json
 {
   "repo_path": "/absolute/repo",
-  "plan_path": "/absolute/repo/docs/debit-plan.md",
+  "plan_text": "C1: With 100 cents, a debit of 101 must be declined with balance 100 and no ledger entry.\nC2: From a fresh 100 cents, a debit of 100 must succeed with balance zero and exactly one ledger entry.\nExercise the debit API and read the ledger independently.",
   "lineage": "payments-42-plan",
   "round": 1,
-  "context": "Declined debits must leave the ledger unchanged.",
+  "context": "Prevent overdrafts while allowing the full balance. What incorrect implementation could pass these checks?",
   "stakes": "Internal API with authenticated callers. Duplicate debits are unacceptable."
 }
 ```
@@ -166,6 +165,10 @@ Use [strict UTF-8 with LF only](tool-reference.md#branch-contract-format).
 For CRLF files send the normalized PLAN text and verify its digest.
 A changed contract needs a new lineage. Never reset one to clear debt.
 
+This example assumes the plan above cleared unchanged. If PLAN required
+revisions, carry the entire final text. For standalone review without a
+contract omit `plan_text` and report findings without claiming outcome PASS.
+
 ```json
 {
   "repo_path": "/absolute/repo",
@@ -173,9 +176,9 @@ A changed contract needs a new lineage. Never reset one to clear debt.
   "head_ref": "HEAD",
   "round": 1,
   "lineage": "payments-42-code",
-  "plan_text": "C1: Decline an overdraft without posting a debit.",
+  "plan_text": "C1: With 100 cents, a debit of 101 must be declined with balance 100 and no ledger entry.\nC2: From a fresh 100 cents, a debit of 100 must succeed with balance zero and exactly one ledger entry.\nExercise the debit API and read the ledger independently.",
   "stakes": "Internal API with authenticated callers. Duplicate debits are unacceptable.",
-  "diff_intent": "Candidate: 0123456789abcdef0123456789abcdef01234567\nRan pytest tests/test_debit.py on a fresh account and inspected the ledger.\nC1: A debit of 101 against 100 was declined with no new ledger entry."
+  "diff_intent": "Candidate: 0123456789abcdef0123456789abcdef01234567\nRan pytest tests/test_debit.py using two fresh accounts and read both ledgers.\nC1: The 101-cent payment was declined with 100 cents left and no ledger entry.\nC2: The 100-cent payment succeeded with zero left and one debit entry."
 }
 ```
 

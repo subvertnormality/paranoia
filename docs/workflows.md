@@ -124,8 +124,10 @@ It doesn't ask for a new design review. Expect gaps where observations are missi
 
 > Review my uncommitted changes using Paranoia. Report findings only.
 
-For committed work, make sure the base and head resolve locally. This example
-reviews commits on the current feature branch and leaves local edits out.
+For committed work, make sure the base and head resolve locally. The example
+below starts a **standalone committed review**. For the plan-bound version
+use the [paired PLAN and CODE examples](llm-reference.md#critique_plan).
+Choose the route before starting a new code history.
 
 ```json
 {
@@ -133,7 +135,7 @@ reviews commits on the current feature branch and leaves local edits out.
   "arguments": {
     "repo_path": "/absolute/path/to/project",
     "base_ref": "main",
-    "lineage": "payments-42-code",
+    "lineage": "payments-42-standalone",
     "round": 1,
     "diff_intent": "Decline overdrafts without changing the ledger.",
     "stakes": "Internal API with authenticated clients. Losing a debit is serious.",

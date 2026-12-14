@@ -120,3 +120,25 @@ def test_workflow_prompts_are_visible_before_protocol_examples():
     ):
         section = workflows.split(f"## {task}\n", 1)[1].split("\n## ", 1)[0]
         assert re.search(r"^> .*Paranoia", section.split("```", 1)[0], re.M), task
+
+
+def test_caller_handoff_preserves_both_checks():
+    examples = blocks(ROOT / "docs/llm-reference.md", "json")
+    plan, code = map(json.loads, examples[1:3])
+    assert plan["lineage"] != code["lineage"]
+    assert plan["round"] == code["round"] == 1
+    assert code["plan_text"] == plan["plan_text"]
+    # Independently authored reviewer observations must survive real outcome binding.
+    rows = [
+        dict(criterion="C1", status="PASS", observed=(
+            "The 101-cent payment was declined with 100 cents left and no ledger entry."
+        )),
+        dict(criterion="C2", status="PASS", observed=(
+            "The 100-cent payment succeeded with zero left and one debit entry."
+        )),
+    ]
+    projected, exact = review_census._supported_rows(
+        rows, plan["plan_text"], code["diff_intent"],
+        head_id="0123456789abcdef0123456789abcdef01234567",
+    )
+    assert exact and [r["status"] for r in projected] == ["PASS", "PASS"]
