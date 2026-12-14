@@ -354,6 +354,12 @@ def _write_bounded_audit(
                 return value
             priority = compact(priority)
 
+        # A transient snapshot may disappear. Restore literal coordinates
+        # after compacting the larger transcripts whenever the cap permits.
+        exact = {**priority, "carried_evidence_omissions": record.get("carried_evidence_omissions", [])}
+        if len(encode(exact)) <= MAX_AUDIT_FALLBACK_CHARS:
+            priority = exact
+
     ancillary = {k: v for k, v in record.items() if k not in priority}
     for size, items, depth in ((2000, 24, 8), (512, 12, 6), (128, 4, 3), (64, 2, 2)):
         bounded = _bounded_audit_value(ancillary, string_limit=size, item_limit=items,

@@ -4977,3 +4977,32 @@ def test_open_research_repair_window_and_peer_survive_log_failure(repo, tmp_path
     assert correction["invoked"] and bool(correction["error"]) != repair
     if phase == "binding" or repair:
         assert lane["captures"][0]["text"] == binding["passage"]
+
+
+def test_open_failed_round_preserves_long_exclusion(repo, tmp_path, monkeypatch):
+    name = "/".join(["x"*180]*8 + ["units.txt"])
+    (repo / name).parent.mkdir(parents=True)
+    (repo / name).write_bytes(b"\xff")
+    (repo / "other.py").write_text("value = 1\n")
+
+    def unavailable(*args, record, **kwargs):
+        record["generation"]["pressure"] = "🟠"*100000
+        return None
+
+    monkeypatch.setattr(ah.logs, "write_log", unavailable)
+    agent = Agent(
+        lambda name, rnd: "opt-decimal" if name == "claude" else "opt-float",
+        extra={
+            ("codex", 1): {"decisive": "app.py:4", "citations": name + ":1"},
+            ("claude", 1): {"decisive": "other.py:1"},
+            ("claude", 2): {"authority": "invalid"},
+        },
+    )
+    report = run(repo, open_agent(agent, []), tmp_path, clean=False, closed_options=False)
+    raw = report.split("## Audit fallback\n\n```json\n")[1].split("\n```")[0]
+    assert len(raw) <= ah.MAX_AUDIT_FALLBACK_CHARS
+    record = json.loads(raw)
+    assert record["outcome"] == "FAILED" and record["failed_round"]["number"] == 2
+    assert record["carried_evidence_omissions"] == [{
+        "path": name, "commit": record["snapshot"], "lo": 1, "hi": 1, "reason": "region-encoding",
+    }]
