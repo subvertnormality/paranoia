@@ -290,21 +290,48 @@ def _write_bounded_audit(
     def encode(data):
         return json.dumps(data, sort_keys=True, separators=(",", ":"), default=str)
 
-    priority = {}
-    info = record.get("generation", {})
-    if info.get("attempts"):
-        # Reserve the whole creator ledger before reducing ancillary data.
-        priority = {k: record.get(k) for k in (
-            "snapshot", "outcome", "selected", "provisional_selected", "label_maps",
-            "refs_before", "refs_after", "refs_moved", "generation",
-        )}
-        if len(encode(priority)) > MAX_AUDIT_FALLBACK_CHARS:
-            priority["generation"] = {
-                **info,
-                "files": [_bounded_audit_value(row, string_limit=256) for row in info.get("files", [])],
-                "attempts": {name: _bounded_audit_value(row, string_limit=1200)
-                             for name, row in info["attempts"].items()},
+    # The terminal result and every voting attempt survive independently of
+    # optional research volume and of the insertion order of the audit keys.
+    priority = {key: record[key] for key in (
+        "outcome", "selected", "provisional_selected", "snapshot", "label_maps",
+        "refs_before", "refs_after", "refs_moved", "ref_provenance_error",
+        "generation", "rounds", "failed_round", "phase_attempts", "reason",
+    ) if key in record}
+    for key in ("rounds", "failed_round", "phase_attempts", "reason", "ref_provenance_error"):
+        if key in priority:
+            priority[key] = _bounded_audit_value(priority[key])
+
+    if len(encode(priority)) > MAX_AUDIT_FALLBACK_CHARS:
+        def compact_votes(votes):
+            return {name: {
+                **{key: vote[key] for key in ("status", "selected", "label") if key in vote},
+                "attempts": [{k: attempt.get(k) for k in (
+                    "status", "admitted", "invoked", "prompt_sha256", "execution", "rejection"
+                )} for attempt in vote.get("attempts", [])],
+            } for name, vote in votes.items()}
+
+        priority["rounds"] = [compact_votes(votes) for votes in record.get("rounds", [])]
+        if failed := record.get("failed_round"):
+            priority["failed_round"] = {
+                "number": failed["number"], "deciders": compact_votes(failed["deciders"]),
             }
+        priority["phase_attempts"] = [
+            {k: row.get(k) for k in ("role", "status", "admitted", "invoked", "prompt_sha256")}
+            for row in record.get("phase_attempts", [])
+        ]
+        priority = _bounded_audit_value(priority, string_limit=1200, item_limit=32, depth_limit=12)
+        if len(encode(priority)) > MAX_AUDIT_FALLBACK_CHARS:
+            # Legacy closed calls can supply unbounded IDs. Bound even map
+            # keys in this last projection without losing the vote identities.
+            def compact(value):
+                if isinstance(value, dict):
+                    return {compact(key): compact(item) for key, item in value.items()}
+                if isinstance(value, list):
+                    return [compact(item) for item in value]
+                if isinstance(value, str) and len(value) > 256:
+                    return "sha256:" + hashlib.sha256(value.encode("utf-8", "surrogatepass")).hexdigest()
+                return value
+            priority = compact(priority)
 
     ancillary = {k: v for k, v in record.items() if k not in priority}
     for size, items, depth in ((2000, 24, 8), (512, 12, 6), (128, 4, 3), (64, 2, 2)):
@@ -719,11 +746,7 @@ def parse_attestation(
     context_advocacy: dict[str, str] | None = None
     context_seen = False
     lines = [raw.strip() for raw in (text or "").splitlines()]
-    expected_prefixes = (
-        "FIDELITY:", "FIDELITY-DETAIL:", "NEUTRALITY:",
-        "ORIGINAL-NEUTRALITY:",
-        "STAKES-ADVOCACY:", "CONTEXT-ADVOCACY:",
-    )
+    expected_prefixes = tuple(field + ":" for field in generation.ATTESTATION_FIELDS)
     if len(lines) != 6 or any(not line for line in lines):
         raise ArbitrationError("attestation must contain exactly six non-empty verdict lines")
     for line, expected_prefix in zip(lines, expected_prefixes):
@@ -1373,9 +1396,10 @@ def _arbitrate(
     snapshot = _snapshot(repo)
     originals = {o.id: o.statement for o in canonical}
     callers = dict(originals)
+    raw_callers = callers if closed else _raw_options_record(raw_options)
     generation_record = {
         "closed_options": closed, "mode_supplied": "closed_options" in arguments,
-        "options_supplied": "options" in arguments, "caller_options": callers,
+        "options_supplied": "options" in arguments, "caller_options": raw_callers,
     }
     established.update({
         "generation": generation_record,
@@ -1468,8 +1492,7 @@ def _arbitrate(
         established=established,
     )
     established["packet"] = packet
-    if not closed:
-        generation_record["effective"] = dict(packet.statements)
+    generation_record["effective"] = dict(packet.statements)
     if not do_research:
         established["research_status"] = "repository-only"
 
@@ -1597,7 +1620,7 @@ def _arbitrate(
             label_attempts=attempts, log_dir=log_dir,
             now=now, artifacts=established, raw_input={
                 "decision": decision, "stakes": stakes, "context": context,
-                "options": callers, "files": hints,
+                "options": raw_callers, "files": hints,
             },
         )
     round1 = [c.vote for c in casts1]
@@ -1656,7 +1679,7 @@ def _arbitrate(
                     presentations=presentations, label_attempts=attempts,
                     log_dir=log_dir, now=now, artifacts=established, raw_input={
                         "decision": decision, "stakes": stakes, "context": context,
-                        "options": callers, "files": hints,
+                        "options": raw_callers, "files": hints,
                     },
                 )
             round2 = [c.vote for c in casts2]
@@ -1726,7 +1749,7 @@ def _arbitrate(
         "research": _research_record(packet, research_runs),
         "raw_input": {
             "decision": decision, "stakes": stakes, "context": context,
-            "options": callers, "files": hints,
+            "options": raw_callers, "files": hints,
         },
         "cleaned": _cleaned_packet_record(packet),
         "outcome": outcome.outcome,

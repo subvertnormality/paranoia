@@ -273,7 +273,8 @@ def test_open_model_overrides_are_cli_values():
     schema = next(t.inputSchema for t in server.TOOLS if t.name == "arbitrate")
     validator = jsonschema.Draft202012Validator(schema)
     args = dict(repo_path="/tmp/repo", decision="Choose.", stakes="unstated")
-    for model in ["--help", "-p", " -x", "a\0b", "", "x"*1025, None]:
+    assert not validator.is_valid({**args, "options": [{"id": "x\n", "statement": "One."}]})
+    for model in ["bad\u200bmodel", "--help", "-p", " -x", "a\0b", "", "x"*1025, None]:
         for fields in ({"cleaner_model": model}, {"models": {"codex": model}},
                        {"models": {"claude": model}}):
             assert not validator.is_valid({**args, **fields})

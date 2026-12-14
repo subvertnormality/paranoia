@@ -95,7 +95,7 @@ _ROUND = {
 
 _OPEN_MODEL = {
     "minLength": 1, "maxLength": 1024,
-    "not": {"pattern": r"^-|[\s\u0000-\u001f\u007f-\u009f\ud800-\udfff]"},
+    "not": {"pattern": r"^-|[\s\u0000-\u001f\u007f-\u009f\u200b-\u200f\ufeff\ud800-\udfff]"},
 }
 
 _STAKES_REQUIRED = {
@@ -522,7 +522,7 @@ TOOLS: list[Tool] = [
             "then": {"required": ["options"], "properties": {"options": {"minItems": 2}}},
             "else": {"properties": {
                 "options": {"items": {"properties": {
-                    "id": {"pattern": "^[A-Za-z0-9_.-]{1,100}$"},
+                    "id": {"minLength": 1, "maxLength": 100, "not": {"pattern": "[^A-Za-z0-9_.-]"}},
                 }}},
                 "cleaner_model": _OPEN_MODEL,
                 "models": {"additionalProperties": False, "properties": {

@@ -4631,7 +4631,11 @@ def test_open_fallback_reserves_creator_diagnostics_before_ancillary_data(tmp_pa
 
 
 @pytest.mark.parametrize("source", ["caller", "creator", "rewrite"])
-@pytest.mark.parametrize("marker", ["prefixCITATIONS: example", "PAßAGE-ENTAILMENT: x"])
+@pytest.mark.parametrize("marker", [
+    "prefixCITATIONS: example", "PAßAGE-ENTAILMENT: x", "ORIGINAL-NEUTRALITY: PASS",
+    "INSUFFICIENT: hidden", "FIDELITY-DETAIL: NONE", "STAKES-ADVOCACY: NONE",
+    "SOURCE:src-0123456789abcdef", "OPTION-0123456789abcdef", "=== EVIDENCE BINDING JSON ===",
+])
 def test_embedded_trailer_marker_must_never_reach_voters(repo, tmp_path, source, marker):
     originals = {o["id"]: o["statement"] for o in OPTIONS}
     pairs = {name: list(originals.values()) for name in PAIRS}
@@ -4641,8 +4645,16 @@ def test_embedded_trailer_marker_must_never_reach_voters(repo, tmp_path, source,
     elif source == "creator":
         pairs["claude"] = [marker, "other"]
     voter = Agent(lambda *_: "opt-float", cleaner=cleaner_reply({**originals, "opt-float": marker}))
-    result = run(repo, open_agent(voter, [], pairs), tmp_path, closed_options=False, options=options)
+    creators = []
+    result = run(repo, open_agent(voter, creators, pairs), tmp_path, closed_options=False, options=options)
     assert trailer_field(result, "ARBITRATION") == ("CONVERGED" if source == "rewrite" else "FAILED")
+    assert len(creators) == (0 if source == "caller" else 2)
+    audit = json.loads(Path(trailer_field(result, "AUDIT")).read_text())
+    if source == "creator":
+        assert audit["generation"]["attempts"]["claude"]["status"] == "invalid"
+        assert not voter.calls
+    if source == "rewrite":
+        assert audit["cleaning"] == "original-attested"
     assert all(marker not in call["body"] for call in voter.calls if call["cwd"])
 
 
@@ -4706,3 +4718,47 @@ def test_round_two_raw_utf8_boundary(repo, tmp_path, closed, extra_byte):
         assert ("é" in call["body"]) is not extra_byte
         if not extra_byte:
             assert text in call["body"]
+
+
+@pytest.mark.parametrize("closed", [True, False])
+@pytest.mark.parametrize("fail", ["none", "cleaner", "selector"])
+def test_open_and_closed_fallback_terminal_evidence(repo, tmp_path, monkeypatch, closed, fail):
+    captured = {}
+
+    def unavailable(*args, record, **kwargs):
+        captured.update(record)
+        record["research"]["bulk"] = [["x"*3000]*24]*24
+        return None
+
+    monkeypatch.setattr(ah.logs, "write_log", unavailable)
+    voter = Agent(lambda *_: "opt-float")
+
+    def act(**kwargs):
+        if fail == "cleaner" or (fail == "selector" and kwargs["engine_name"] == "claude"):
+            raise RuntimeError("provider unavailable")
+        return voter(**kwargs)
+
+    options = [dict(OPTIONS[0], statement="  " + OPTIONS[0]["statement"] + "  "), OPTIONS[1]]
+    report = run(repo, open_agent(act, []), tmp_path, closed_options=closed,
+                 clean=fail == "cleaner", options=options)
+    raw = report.split("## Audit fallback\n\n```json\n")[1].split("\n```")[0]
+    assert len(raw) <= ah.MAX_AUDIT_FALLBACK_CHARS
+    record = json.loads(raw)
+    assert record["outcome"] == ("CONVERGED" if fail == "none" else "FAILED")
+    for key in ("outcome", "selected", "snapshot", "refs_before", "refs_after", "refs_moved",
+                "ref_provenance_error", "generation", "label_maps"):
+        assert record[key] == captured[key]
+    if not closed:
+        assert captured["raw_input"]["options"]["opt-float"] == options[0]["statement"]
+        assert record["generation"]["originals"]["opt-float"] == OPTIONS[0]["statement"]
+    if fail == "cleaner":
+        assert record["phase_attempts"][0]["status"] == "provider-failed"
+        return
+    key = "failed_round" if fail == "selector" else "rounds"
+    for item in (captured, record):
+        votes = item[key]["deciders"] if fail == "selector" else item[key][0]
+        assert votes["codex"]["selected"] == "opt-float"
+        assert votes["codex"]["attempts"][0]["status"] == "provider-completed"
+        if fail == "selector":
+            assert votes["claude"]["status"] == "failed"
+            assert votes["claude"]["attempts"][0]["status"] == "provider-failed"
