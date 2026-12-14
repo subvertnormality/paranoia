@@ -208,6 +208,10 @@ verdict even when structural review alone is clear.
 
 ### Resume a pause
 
+On `CHECKPOINT DUE`, triage before editing. Fill the printed `review_triage`
+template for the next higher round. `REVIEW-PAUSED` instead means that round
+has already been requested and you should reuse its label.
+
 After each four settled rounds of a plan-bound branch lineage with open
 blocking findings, copy the printed checkpoint token and debt IDs. Follow
 the [argument example](workflows.md#correction-checkpoints). Set

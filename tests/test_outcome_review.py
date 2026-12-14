@@ -489,7 +489,12 @@ def test_triage_checkpoint(make_case, monkeypatch, proposals, logging):
     monkeypatch.setattr(h.provider, "_decision", decide)
     h.review(plan_text="C1: app.value must equal two.", propose_patch=False)
     for label in (4, 7, 11):
-        assert "REVIEW-PAUSED" not in h.review(round=label, propose_patch=False)
+        settled = h.review(round=label, propose_patch=False)
+        assert "REVIEW-PAUSED" not in settled
+        assert ("CHECKPOINT DUE" in settled) == (label == 11)
+    template = json.loads(next(line for line in settled.splitlines()
+                               if line.startswith('{"review_triage":')))["review_triage"]
+    assert "CHECKPOINT DUE" in h.audit()["rendered_trailer"]
     path = h.state_root / "lineages" / (h.lineage + ".json")
     before = path.read_bytes()
     calls = len(h.provider.calls)
@@ -512,6 +517,9 @@ def test_triage_checkpoint(make_case, monkeypatch, proposals, logging):
     assert "REVIEW-PAUSED: 4" in report and "CONVERGENCE: BLOCKED" in report, report
     token = report.split("CHECKPOINT: ")[1].splitlines()[0]
     debt, = h.state()["debt"]
+    assert template == dict(checkpoint=token, blockers=[
+        dict(id=debt["id"], basis="", check="", consequence=""),
+    ])
     assert json.dumps(debt["summary"]) in report
     row = dict(id=debt["id"], basis="disputed", check="UNTRUSTED-CHECK quoted original result",
                consequence="Caller disputes impact on consumers.")
@@ -519,7 +527,7 @@ def test_triage_checkpoint(make_case, monkeypatch, proposals, logging):
     from paranoia_local import server
     from jsonschema import Draft202012Validator
     schema = next(tool.inputSchema for tool in server.TOOLS if tool.name == "critique_branch")
-    for bad in (None, json.dumps(record), dict(record, checkpoint="old"), dict(record, blockers=[]),
+    for bad in (None, template, json.dumps(record), dict(record, checkpoint="old"), dict(record, blockers=[]),
                 dict(record, blockers=[row, row]), dict(record, extra=True),
                 *(dict(record, blockers=[dict(row, **changes)]) for changes in (
                     dict(basis="C2"), dict(id="bad"), dict(check=" "), dict(consequence="a"*601),
@@ -531,7 +539,8 @@ def test_triage_checkpoint(make_case, monkeypatch, proposals, logging):
     h.provider.invalid_once_for_role = "correction"
     if not logging:
         monkeypatch.setattr("paranoia_local.handlers._log", lambda *a, **kw: None)
-    result = h.review(round=20, review_triage=record, propose_patch=proposals)
+    template["blockers"][0].update(row)
+    result = h.review(round=20, review_triage=template, propose_patch=proposals)
     assert "STRUCTURAL-DEBT: 1 blocking open" in result, result
     if logging:
         assert h.audit()["review_triage"] == record

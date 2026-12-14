@@ -156,6 +156,7 @@ of the resulting code and tests.
 
 When a tracked plan-bound branch has blocking findings after a positive
 multiple of four settled rounds, follow the [triage protocol](docs/workflows.md#correction-checkpoints).
+Use the CHECKPOINT DUE template before editing after a blocked settlement.
 Account for each original failure and its material effect or dispute. Retry
 the same pending label with any proposal disposition. A pause never clears
 debt. Keep this separate from class persistence, whose durable controls

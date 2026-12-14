@@ -38,8 +38,8 @@ def _valid(record, token, ids, bases):
     return not remaining
 
 
-def checkpoint(lineage_id, prior, contract, intent, record):
-    """Use the pre-sweep, pre-normalization view while holding the lineage latch."""
+def _pending(lineage_id, prior, digest):
+    """Bind the notice and next request to the same settled blocker set."""
     if not prior.rounds or prior.rounds % 4:
         return None
     state = prior.review_state
@@ -47,12 +47,41 @@ def checkpoint(lineage_id, prior, contract, intent, record):
             if d["status"] == "open" and d["severity"] in rc.BLOCKING]
     if not debt:
         return None
+    binding = [lineage_id, digest, prior.rounds, state.get("last_round"), debt]
+    token = hashlib.sha256(json.dumps(binding, sort_keys=True).encode()).hexdigest()
+    return token, debt
+
+
+def notice(lineage):
+    """Render a fill-in template only after a successful plan-bound CODE save."""
+    contract = lineage.branch_contract
+    if not contract or not contract.get("present"):
+        return ""
+    pending = _pending(lineage.lineage_id, lineage, contract["digest"])
+    if not pending:
+        return ""
+    token, debt = pending
+    rows = [dict(id=d["id"], basis="", check="", consequence="") for d in debt]
+    template = {"review_triage": {"checkpoint": token, "blockers": rows}}
+    return (
+        f"CHECKPOINT DUE before the next review ({len(rows)} open)\n"
+        "Before editing, retest each original failure. Repair a demonstrated gap "
+        "or cite counter-evidence. Fill in basis (criterion ID, independent or "
+        "disputed), check and consequence. Keep any pending proposal disposition.\n"
+        + json.dumps(template) + "\n"
+    )
+
+
+def checkpoint(lineage_id, prior, contract, intent, record):
+    """Use the pre-sweep, pre-normalization view while holding the lineage latch."""
+    pending = _pending(lineage_id, prior, contract.digest)
+    if not pending:
+        return None
+    token, debt = pending
     labels = rc._criterion_ids(contract.original, intent)
     bases = {"independent", "disputed"}
     if len(labels) == len(set(labels)):
         bases.update(labels)
-    binding = [lineage_id, contract.digest, prior.rounds, state.get("last_round"), debt]
-    token = hashlib.sha256(json.dumps(binding, sort_keys=True).encode()).hexdigest()
     if _valid(record, token, {d["id"] for d in debt}, bases):
         return record
     lines = [
