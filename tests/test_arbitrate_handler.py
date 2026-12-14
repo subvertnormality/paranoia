@@ -4885,3 +4885,75 @@ def test_open_research_decoder_limit_keeps_attempts_and_capture(repo, tmp_path, 
     ]
     assert all("invalid JSON" in a["error"] for a in failure["attempts"][1:])
     assert record["research"]["runs"][0]["engine"] == "codex"
+
+
+@pytest.mark.parametrize("failure", ["none", "cleaner", "selector"])
+def test_closed_option_literal_markdown_on_every_terminal_path(repo, tmp_path, failure):
+    options = [{"id": "opt-first", "statement": "Emit **literal**."},
+               {"id": "opt-second", "statement": "Emit literal."}]
+    voter = Agent(lambda *_: "opt-second", statements={"opt-second": options[1]["statement"]})
+    def select(**kwargs):
+        if failure != "none":
+            raise RuntimeError("test failure")
+        return voter(**kwargs)
+    report = run(repo, select, tmp_path, options=options, clean=failure == "cleaner")
+    assert trailer_field(report, "ARBITRATION") == ("CONVERGED" if failure == "none" else "FAILED")
+    block = report.split("```text\n")[1].split("\n```")[0]
+    assert all(option["statement"] in block for option in options)
+
+
+@pytest.mark.parametrize("bad", ["kind", "proposition", "location"])
+@pytest.mark.parametrize("repair", [False, True])
+def test_open_research_repair_window_and_peer_survive_log_failure(repo, tmp_path, monkeypatch, bad, repair):
+    claim = dict(kind="behavior", proposition="The API retries twice.", candidate=dict(
+        url="https://docs.example.com/api", title="API docs", publisher="Example",
+        source_kind="primary", authority_basis="Example defines the API", relation="supports_claim",
+    ))
+    binding = dict(claim_index=0, usable=True, location="Overview", passage="The API retries twice.")
+
+    def reply(marker, field, items):
+        text = marker + "\n" + json.dumps({field: items})
+        return eng.Review(text, "provider-session", text)
+
+    def discovery(*rows):
+        return reply(ar.DISCOVERY_MARKER, "claims", rows)
+
+    def bind(*rows):
+        return reply(ar.BINDING_MARKER, "bindings", rows)
+
+    if bad == "location":
+        invalid = bind(dict(binding, location="bad\ud800"))
+        responses = [discovery(claim), invalid, bind(binding) if repair else invalid]
+        phase = "binding"
+    else:
+        invalid = discovery({**claim, bad: [] if bad == "kind" else "bad\ud800"})
+        responses = [invalid, discovery(claim) if repair else invalid]
+        if repair:
+            responses.append(bind(binding))
+        phase = "discovery"
+    engines = [ScriptedResearchEngine("codex", [discovery(), bind()]),
+               ScriptedResearchEngine("claude", responses)]
+    monkeypatch.setattr(ah.external_sources, "capture_all", lambda candidates, **kwargs: [
+        es.Capture(candidate, candidate.url, 200, "text/html", "a"*64, "b"*64, binding["passage"])
+        for candidate in candidates
+    ])
+    monkeypatch.setattr(ah.logs, "write_log", lambda *a, **kw: None)
+    voter = Agent(lambda *_: "opt-float")
+    report = ah.arbitrate({**BASE, "repo_path": str(repo), "closed_options": False,
+                           "clean": False, "research": True}, engines=engines,
+                          run_agent=open_agent(voter, []), log_dir=tmp_path)
+    report.encode("utf-8")
+    raw = report.split("## Audit fallback\n\n```json\n")[1].split("\n```")[0]
+    record = json.loads(raw)
+    assert record["outcome"] == ("CONVERGED" if repair else "FAILED"), report[:300]
+    assert bool(voter.calls) == repair
+    assert any(row["engine"] == "codex" for row in record["research"]["runs"])
+    lane, = (row for row in record["research"]["runs" if repair else "failures"]
+             if row["engine"] == "claude")
+    attempts = {a["phase"]: a for a in lane["attempts"]}
+    assert attempts[phase]["invoked"] and attempts[phase]["error"]
+    assert attempts[phase]["raw_excerpt"] == invalid.raw
+    correction = attempts[phase + "-validation-retry"]
+    assert correction["invoked"] and bool(correction["error"]) != repair
+    if phase == "binding" or repair:
+        assert lane["captures"][0]["text"] == binding["passage"]

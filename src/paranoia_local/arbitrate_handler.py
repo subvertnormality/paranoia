@@ -1035,6 +1035,14 @@ def _option_line(value: str) -> str:
     return json.dumps(value).replace("`", r"\u0060")
 
 
+def _failure_inventory(info: Mapping[str, Any], artifacts: Mapping[str, Any]) -> list[str]:
+    inventory = json.dumps({
+        "originals": info["originals"], "origins": info["origins"],
+        "effective": info.get("effective") if artifacts.get("label_maps") else None,
+    })
+    return ["```text", "Candidate inventory: " + inventory, "```", ""]
+
+
 def _public_report(text: str) -> str:
     """Keep data from adding machine fields ahead of the terminal block."""
     text = text.encode("utf-8", "backslashreplace").decode()
@@ -2053,10 +2061,7 @@ def _failed_established_report(
     ]
     info = artifacts.get("generation", {})
     if info.get("originals"):
-        parts.append("Candidate inventory: " + json.dumps({
-            "originals": info["originals"], "origins": info["origins"],
-            "effective": info.get("effective") if artifacts.get("label_maps") else None,
-        }))
+        parts.extend(_failure_inventory(info, artifacts))
     if omission_note := _carried_omission_note(artifacts):
         parts.extend([omission_note, ""])
     parts.extend(_research_diagnostic_lines(completed, failures))
@@ -2144,10 +2149,7 @@ def _failed_decision_report(
     ]
     info = artifacts.get("generation", {})
     if info.get("originals"):
-        parts.append("Candidate inventory: " + json.dumps({
-            "originals": info["originals"], "origins": info["origins"],
-            "effective": info.get("effective") if artifacts.get("label_maps") else None,
-        }))
+        parts.extend(_failure_inventory(info, artifacts))
     if omission_note := _carried_omission_note(artifacts):
         parts.extend([omission_note, ""])
     parts.extend(_research_diagnostic_lines(research_runs))
@@ -3386,15 +3388,15 @@ def _render_report(
             "",
         ])
 
-    out.append("## Options")
+    out.extend(["## Options", "```text"])
     for oid, original in originals.items():
         cleaned = packet.statements.get(oid, "")
         origins = generation_record.get("origins", {}).get(oid, ["caller"])
-        out.append(f"- **{oid}** ({', '.join(origins)})")
+        out.append(f"- {_option_line(oid)} ({', '.join(origins)})")
         out.append(f"  - as given:  {_option_line(original)}")
         if cleaned != original:
             out.append(f"  - as shown:  {_option_line(cleaned)}")
-    out.append("")
+    out.extend(["```", ""])
 
     out.append(f"## Framing · cleaning: {packet.cleaning}")
     out.append("```")
