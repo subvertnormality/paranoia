@@ -1747,6 +1747,89 @@ def test_round_two_carries_bytes_and_no_model_prose(repo: Path, tmp_path: Path):
     assert round2[0].split("=== OPTIONS")[0] == round2[1].split("=== OPTIONS")[0]
 
 
+@pytest.mark.parametrize("clause", ["fitting", "omitted", "withheld"])
+def test_round_two_bounds_a_large_single_line(repo: Path, tmp_path: Path, clause: str):
+    oversized = '{"payload":"' + "z" * 20_836_178 + '"}'
+    (repo / "large.json").write_text(oversized)
+    (repo / "other.py").write_text("threshold = 5\n")
+    commit_all(repo, "large single line and a short independent source")
+    picks = {("codex", 1): "opt-float", ("claude", 1): "opt-decimal"}
+    agent = Agent(
+        lambda engine, rnd: picks.get((engine, rnd), "opt-float"),
+        extra={
+            ("codex", 1): {"decisive": "app.py:4"},
+            ("claude", 1): {
+                "decisive": "large.json:1",
+                "citations": "NONE" if clause == "withheld" else "other.py:1",
+            },
+            ("codex", 2): {"decisive": "app.py:4"},
+            ("claude", 2): {
+                "decisive": "large.json:1" if clause == "omitted" else "app.py:4",
+            },
+        },
+    )
+    report = run(repo, agent, tmp_path, clean=False)
+    expected = "CONVERGED" if clause == "fitting" else "UNRESOLVED"
+    assert trailer_field(report, "ARBITRATION") == expected
+    assert trailer_field(report, "ROUNDS") == ("1" if clause == "withheld" else "2")
+    record = json.loads(Path(trailer_field(report, "AUDIT")).read_text())
+    assert len(record["carried_evidence_omissions"]) == 1
+    omission = record["carried_evidence_omissions"][0]
+    assert (omission["commit"], omission["path"], omission["lo"], omission["hi"]) == (
+        record["snapshot"], "large.json", 1, 1,
+    )
+    assert omission["reason"] == "region-size"
+    assert "1 repository region(s) omitted" in report
+    if clause == "withheld":
+        assert not record["carried_evidence"]
+        assert len(agent.calls) == 2
+    else:
+        carried = [call["body"].split("=== CODE REGIONS RELEVANT", 1)[1] for call in agent.calls[2:]]
+        assert len(carried) == 2 and carried[0] == carried[1]
+        assert "large.json" not in carried[0] and "threshold = 5" in carried[0]
+        assert {entry["path"] for entry in record["carried_evidence"]} == {"app.py", "other.py"}
+    if clause == "omitted":
+        assert "outside gained carried evidence" in report
+
+
+def test_round_two_fits_shared_prompt_and_format_correction(repo, tmp_path, monkeypatch):
+    paths = ("one.py", "two.py", "three.py", "four.py")
+    for path in paths:
+        (repo / path).write_text(path[0] * 5_000 + "\n")
+    commit_all(repo, "four independent evidence regions")
+    picks = {("codex", 1): "opt-float", ("claude", 1): "opt-decimal"}
+
+    class CorrectingAgent(Agent):
+        def __call__(self, **kwargs):
+            reply = super().__call__(**kwargs)
+            body = kwargs["body"]
+            if "CODE REGIONS RELEVANT" in body and "FORMAT CORRECTION" not in body:
+                label = self._label_for(body, "opt-float")
+                self.calls[-1]["rejected_reply"] = True
+                return reply.replace(f"SELECTED: {label}", "SELECTED: " + "x" * 1_000)
+            return reply
+
+    agent = CorrectingAgent(
+        lambda engine, rnd: picks.get((engine, rnd), "opt-float"),
+        extra={
+            ("codex", 1): {"decisive": "one.py:1", "citations": "two.py:1"},
+            ("claude", 1): {"decisive": "three.py:1", "citations": "four.py:1"},
+            ("codex", 2): {"decisive": "one.py:1"},
+            ("claude", 2): {"decisive": "one.py:1"},
+        },
+    )
+    limit = 23_500
+    monkeypatch.setattr(arb, "MAX_DECIDER_PROMPT_CHARS", limit)
+    report = run(repo, agent, tmp_path, clean=False)
+    assert trailer_field(report, "ROUNDS") == "2"
+    record = json.loads(Path(trailer_field(report, "AUDIT")).read_text())
+    assert len(record["carried_evidence"]) == 3
+    assert [item["reason"] for item in record["carried_evidence_omissions"]] == ["prompt-budget"]
+    assert sum(call.get("rejected_reply", False) for call in agent.calls) == 2
+    assert sum("FORMAT CORRECTION" in call["body"] for call in agent.calls) == 2
+    assert all(len(prompts.compose(call["instructions"], call["body"])) <= limit for call in agent.calls)
+
+
 def test_later_carried_region_failure_keeps_earlier_bytes(
     repo: Path, tmp_path: Path, monkeypatch,
 ):
@@ -1763,13 +1846,13 @@ def test_later_carried_region_failure_keeps_earlier_bytes(
     real_read = ah.evidence.read_region
     reads = 0
 
-    def read_region(repo_, region):
+    def read_region(repo_, region, **kwargs):
         nonlocal reads
         reads += 1
         # Inject only at the named transport boundary, independent of admission reads.
         if reads == 2:
             raise RuntimeError("second carried region failed")
-        return real_read(repo_, region)
+        return real_read(repo_, region, **kwargs)
 
     real_union = ah._read_union
     def read_union(*args, **kwargs):

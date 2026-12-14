@@ -53,6 +53,15 @@ SNAPSHOT_REF_PREFIX = "refs/paranoia/arbitrate"
 MAX_REJECTED_RESEARCH_CHARS = 12_000
 MAX_PHASE_REPLY_CHARS = 32_000
 MAX_AUDIT_FALLBACK_CHARS = 1_000_000
+MAX_CARRIED_REGION_BYTES = 16_000
+DECIDER_CORRECTION_DIAGNOSTIC_CHARS = 1_000
+DECIDER_CORRECTION_SUFFIX = (
+    "\n\n=== FORMAT CORRECTION ===\n"
+    "Your previous reply was rejected: {diagnostic}\n"
+    "Fix exactly that. Return one complete replacement reply. Do not "
+    "quote, preview, or discuss any trailer field name in the prose before "
+    "the final trailer block."
+)
 MAX_AUDIT_COLLECTION_ITEMS = 24
 
 
@@ -1480,13 +1489,13 @@ def _arbitrate(
 
     def resolve_region(citation: Citation) -> Region | None:
         got = evidence.resolve_citation(
-            repo, citation, snapshot=snapshot, links=resolver, context=arb.CONTEXT_LINES
+            repo, citation, snapshot=snapshot, links=resolver, context=arb.CONTEXT_LINES,
+            include_body=False,
         )
         return got[0] if got else None
 
     per_round: list[dict[str, Vote]] = [{v.engine: v for v in round1}]
     transcripts: list[list[Cast]] = [casts1]
-    carried_regions: list[tuple[Region, str]] = []
     source_map = {
         item.packet_id: (item.proposition, item.governing)
         for item in packet.research_packets
@@ -1507,13 +1516,15 @@ def _arbitrate(
         }
         union = arb.region_union(own)
         if arb.round_two_permitted(union, own):
-            progress("round 2: reconciling on carried evidence")
-            established["carried_evidence"] = []
-            carried_bodies = _read_union(repo, union, established=established)
-            # Substantiate against what was ACTUALLY carried, not the pre-transport
-            # union: a region whose bytes failed to read was never sent, so it
-            # cannot be the evidence a vote was reconciled by.
+            carried_bodies = _read_union(
+                repo, union, packet=packet, presentations=presentations, established=established,
+            )
             sent = [region for region, _ in carried_bodies]
+        else:
+            carried_bodies = []
+            sent = []
+        if arb.round_two_permitted(sent, own):
+            progress("round 2: reconciling on carried evidence")
             carried = {v.engine: carried_bodies for v in round1}
             try:
                 casts2 = _fan_out(
@@ -1558,13 +1569,15 @@ def _arbitrate(
             )
             outcome = arb.compute_outcome(round2, substantiated=sub2, diagnostics=substantiation_diagnostics)
             rounds = 2
-            carried_regions = carried_bodies
             carried_note = f"{len(sent)} region(s) carried to both deciders"
         else:
+            established.pop("carried_evidence", None)
             carried_note = (
-                "round 2 withheld: no novel snapshot-resolved evidence for both deciders, "
+                "round 2 withheld: no novel carryable evidence for both deciders, "
                 "so a second round would be a fresh sample rather than a reconciliation"
             )
+        if omission_note := _carried_omission_note(established):
+            carried_note += f". {omission_note}"
 
     refs_after, refs_moved, refs_error = _final_ref_observation(repo, refs_before)
     established["final_ref_observation"] = (refs_after, refs_moved, refs_error)
@@ -1749,7 +1762,13 @@ def _established_audit_fields(artifacts: Mapping[str, Any]) -> dict[str, Any]:
             }
             for region, body in artifacts.get("carried_evidence", ())
         ],
+        "carried_evidence_omissions": list(artifacts.get("carried_evidence_omissions", ())),
     }
+
+
+def _carried_omission_note(artifacts: Mapping[str, Any]) -> str:
+    count = len(artifacts.get("carried_evidence_omissions", ()))
+    return f"{count} repository region(s) omitted; see the audit." if count else ""
 
 
 def _final_ref_observation(repo: Path, refs_before: str) -> tuple[str | None, bool | None, str | None]:
@@ -1847,6 +1866,8 @@ def _failed_established_report(
         reason,
         "",
     ]
+    if omission_note := _carried_omission_note(artifacts):
+        parts.extend([omission_note, ""])
     parts.extend(_research_diagnostic_lines(completed, failures))
     if fallback is not None:
         parts.extend(["## Audit fallback", "", "```json", fallback, "```", ""])
@@ -1930,6 +1951,8 @@ def _failed_decision_report(
         failure_reason,
         "",
     ]
+    if omission_note := _carried_omission_note(artifacts):
+        parts.extend([omission_note, ""])
     parts.extend(_research_diagnostic_lines(research_runs))
     if fallback is not None:
         parts.extend(["## Audit fallback", "", "```json", fallback, "```", ""])
@@ -1984,22 +2007,41 @@ def _read_union(
     repo: Path,
     union: Sequence[Region],
     *,
-    established: dict[str, Any] | None = None,
+    packet: Packet,
+    presentations: Sequence[Presentation],
+    established: dict[str, Any],
 ) -> list[tuple[Region, str]]:
-    """Read each merged region as EXACTLY `lo..hi`.
-
-    Re-deriving the window from the anchor would under-carry a merged region — two
-    anchors merge to a span wider than either expansion — while substantiation is
-    checked against the merged bounds. A round-2 citation inside the merged span
-    but outside what was actually sent would then count as carried evidence.
-    """
-    out: list[tuple[Region, str]] = []
+    """Pack complete merged regions in shared digest order with room for a retry."""
+    reserve = (
+        len(DECIDER_CORRECTION_SUFFIX.format(diagnostic=""))
+        + DECIDER_CORRECTION_DIAGNOSTIC_CHARS
+    )
+    limit = arb.MAX_DECIDER_PROMPT_CHARS - reserve
+    out: list[tuple[Region, str]] = established.setdefault("carried_evidence", [])
     for region in union:
-        body = evidence.read_region(repo, region)
-        if body:
-            out.append((region, body))
-            if established is not None:
-                established.setdefault("carried_evidence", []).append((region, body))
+        try:
+            body = evidence.read_region(repo, region, max_bytes=MAX_CARRIED_REGION_BYTES)
+        except evidence.RegionTooLarge:
+            reason = "region-size"
+        else:
+            if body is None:
+                reason = "region-unavailable"
+            else:
+                candidate = [*out, (region, body)]
+                if all(
+                    len(prompts.compose(
+                        prompts.ARBITRATE_INSTRUCTIONS,
+                        render_decider_body(packet, presentation, candidate),
+                    )) <= limit
+                    for presentation in presentations
+                ):
+                    out.append((region, body))
+                    continue
+                reason = "prompt-budget"
+        established.setdefault("carried_evidence_omissions", []).append({
+            "commit": region.commit, "path": region.path, "lo": region.lo, "hi": region.hi,
+            "reason": reason,
+        })
     return out
 
 
@@ -2958,13 +3000,8 @@ def _fan_out(
                         raise DeciderAttemptFailure(
                             f"reply remained invalid after one correction: {exc}", attempts,
                         ) from exc
-                    attempt_body = (
-                        body
-                        + "\n\n=== FORMAT CORRECTION ===\n"
-                        + f"Your previous reply was rejected: {str(exc)[:1000]}\n"
-                        + "Fix exactly that. Return one complete replacement reply. Do not "
-                        "quote, preview, or discuss any trailer field name in the prose before "
-                        "the final trailer block."
+                    attempt_body = body + DECIDER_CORRECTION_SUFFIX.format(
+                        diagnostic=str(exc)[:DECIDER_CORRECTION_DIAGNOSTIC_CHARS],
                     )
                     next_prompt = prompts.compose(prompts.ARBITRATE_INSTRUCTIONS, attempt_body)
                     attempts.append(DeciderAttempt(

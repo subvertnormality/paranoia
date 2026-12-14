@@ -109,6 +109,12 @@ Structural-only historical class fixtures still check original capture/research
 blobs, but do not qualify later behavior in those unrelated modules. Keep existing
 allowance entries exact, add none, and retain current capture evidence separately.
 
+Issue #164 requires bounded arbitration reconciliation. Carry only complete merged
+regions that fit the raw-region allowance and both composed decider prompts with
+the existing format-correction reserve. Measure novelty and changed-selection
+grounding against the packed set. Keep oversized snapshot citations resolvable
+for first-round substantiation and record transport omissions in the audit.
+
 Issue #142 follows docs/arbitration-diagnostics-142-plan.md. Preserve the intentional
 gained-carried-evidence gate for changed arbitration selections and the two-round
 ceiling. Report unanimous unsubstantiated agreement explicitly. Derive research

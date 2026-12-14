@@ -320,6 +320,14 @@ distinct from an unresolved repository citation: movers must ground their decisi
 reason in the carried evidence, while already-substantiated holders need only a
 resolving citation. Supporting citations do not discharge that requirement.
 
+Reconciliation carries complete merged repository regions of at most 16,000
+raw bytes per region, measured across the lines joined with LF. It fits the
+shared evidence into both composed decider prompts with room for one format
+correction each. Both deciders must gain a region from this bounded set before
+round two runs. A size exclusion leaves the original snapshot citation
+available for first-round substantiation. The audit records excluded regions
+and reasons under `carried_evidence_omissions`.
+
 Research completion is separate from evidence availability. `RESEARCH` reports
 `no-claims 0 packets` for empty discovery, `unbound N captures; 0 packets` for
 usable captures with no accepted binding, and `unavailable 0 packets` when all
