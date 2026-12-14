@@ -1646,6 +1646,10 @@ def test_persistent_correction_gate_acceptance_is_source_and_route_bound() -> No
     assert artifact["acceptance_kind"] == (
         "persistent-correction-gate-public-plan-handler"
     )
+    from paranoia_local import review_triage
+    fixture = acceptance._fixture_lineage(rc.digest("fixture"))
+    record = acceptance._fixture_triage(fixture)
+    assert review_triage.checkpoint(fixture.lineage_id, fixture, None, "", record) == record
     revision = artifact["source_revision"]
     changed = set()
     allowed_later = artifact["allowed_later_source_diffs"]

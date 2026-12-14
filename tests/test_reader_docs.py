@@ -151,8 +151,7 @@ def test_mockup_needs_independent_keyboard_evidence():
         if tool.name.startswith("critique_"):
             assert "review_triage" in tool.inputSchema["properties"]
     guide = (ROOT / "docs/workflows.md").read_text().split("## Work from a mockup")[1]
-    layout, keyboard = re.findall(r"^- \*\*(C[12])\.\*\* (.+(?:\n  .+)*)", guide, re.M)[:2]
-    plan = "\n".join(f"{key}: {text}" for key, text in (layout, keyboard))
+    plan = guide.split("```text\n", 1)[1].split("```", 1)[0]
     rows = [
         dict(criterion="C1", status="PASS", observed="Both buttons started at 24 px and were 342 px wide."),
         dict(criterion="C2", status="PASS", observed="Tab focused Save changes and Enter showed Saved."),
@@ -164,6 +163,21 @@ def test_mockup_needs_independent_keyboard_evidence():
             rows, plan, evidence + "\nC2: " + result, head_id=sha,
         )
         assert [r["status"] for r in actual] == ["PASS", expected]
+
+
+def test_migration_criteria_bind_as_published():
+    plan, = blocks(ROOT / "docs/specification-delivery.md", "text")
+    sha = "b" * 40
+    rows = [
+        dict(criterion="C1", status="PASS", observed="The old export loaded and stayed byte-identical."),
+        dict(criterion="C2", status="PASS", observed="North saw Ada and South saw Ben, with no Cam or foreign access."),
+        dict(criterion="C3", status="PASS", observed="Both imports left two records and two audit entries."),
+    ]
+    evidence = "\n".join(f"{r['criterion']}: {r['observed']}" for r in rows)
+    actual, exact = review_census._supported_rows(
+        rows, plan, f"Candidate: {sha}\n{evidence}", head_id=sha,
+    )
+    assert exact and [r["status"] for r in actual] == ["PASS"] * 3
 
 
 def test_workflow_fixed_shortlist_preserves_requested_options():

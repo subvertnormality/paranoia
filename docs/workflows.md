@@ -76,12 +76,13 @@ For this demo, suppose you also agree that Save comes first in the tab
 order and allow one pixel of alignment tolerance. The host can now write
 two separate checks.
 
-- **C1.** At a 390 CSS pixel viewport, Save changes sits above Cancel.
-  Their left and right edges align within one pixel and neither clips.
-- **C2.** From a fresh page Tab reaches Save changes first. Enter shows
-  Saved. In a real profile editor also reload and check the changed field
-  if persistence is part of the request.
+```text
+C1: At a 390 CSS pixel viewport, Save changes sits above Cancel.
+Their left and right edges align within one pixel and neither clips.
+C2: From a fresh page Tab reaches Save changes first. Enter shows Saved.
+```
 
+If persistence is required, add a check that reloads the saved field.
 A host can measure both rectangles and record the focused control and
 result. In a local Chromium exercise, both buttons started at 24 px and
 were 342 px wide. A version that skipped Save in the tab order produced

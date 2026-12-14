@@ -123,6 +123,18 @@ def trial(source: Path):
                 handler = handlers.critique_plan if mode == cc.PLAN_MODE else handlers.critique_branch
                 started = time.perf_counter()
                 result = handler(args, engine=engines.CodexEngine(), log_dir=parent / "logs")
+                if mode == cc.PLAN_MODE and scenario == "checkpoint" and result.startswith("REVIEW-PAUSED:"):
+                    # Older baseline checkouts run the correction directly.
+                    assert not calls
+                    args["review_triage"] = {
+                        "checkpoint": result.split("CHECKPOINT: ")[1].splitlines()[0],
+                        "blockers": [{"id":"D1", "basis":"requested",
+                                      "check":"The fixture leaves class-a violated.",
+                                      "consequence":"The primary call path remains unsafe."}],
+                    }
+                    result = handler(args, engine=engines.CodexEngine(), log_dir=parent / "logs")
+                if scenario == "checkpoint" and "correction" not in calls:
+                    raise RuntimeError("checkpoint fixture never reached correction")
                 if scenario == "class-only":
                     args["round"] += 1
                     result = handler(args, engine=engines.CodexEngine(), log_dir=parent / "logs")

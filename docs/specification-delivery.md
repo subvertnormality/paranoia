@@ -32,14 +32,16 @@ Use this tiny old-format export. The two customers share a local ID.
 Derive expectations by hand from the source and amendment. A short plan
 can make each promise observable.
 
-- **C1.** Import the old export through the normal command. Verify the
-  source bytes remain unchanged and the old format still reads.
-- **C2.** Sign in as each customer. North sees only 7 Ada and South sees
-  only 7 Ben. Attempt a direct read of the other customer's record and
-  require denial. No Cam appears in either directory or destination data.
-- **C3.** Interrupt after the first write, restart and replay the input.
-  Require the same two records and no duplicate writes to the audit log.
-  Run an uninterrupted import as a control.
+```text
+C1: Import the old export through the normal command. Verify the
+source bytes remain unchanged and the old format still reads.
+C2: Sign in as each customer. North sees only 7 Ada and South sees
+only 7 Ben. Attempt a direct read of the other customer's record and
+require denial. No Cam appears in either directory or destination data.
+C3: Interrupt after the first write, restart and replay the input.
+Require the same two records and no duplicate writes to the audit log.
+Run an uninterrupted import as a control.
+```
 
 The parser could emit two active rows and the directory could display two
 rows, yet **North sees Ben**. Counts miss a crossed mapping. Challenge
