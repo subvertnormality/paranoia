@@ -1,30 +1,16 @@
 # Paranoia Local tool reference
 
-This page documents the public MCP interface. The runtime schemas in
-[`src/paranoia_local/server.py`](../src/paranoia_local/server.py) are authoritative
-if this page and an installed version differ.
+[Branch](#critique_branch) · [Plan](#critique_plan) · [Query](#query) ·
+[Rebut](#rebut) · [Arbitrate](#arbitrate) · [Review output](#review-output) ·
+[Configuration](#configuration-reference) · [Provider recovery](#provider-recovery)
+
+Use this page for exact arguments. For an end-to-end task, start with
+[workflows](workflows.md). For programmatic calls, see the [agent guide](llm-reference.md).
+The installed [schema](../src/paranoia_local/server.py) describes request
+shapes. Handlers also check field combinations, permissions, Git objects,
+available models and the current review state.
 
 ## Shared review arguments
-
-Claude model quota exhaustion is a failed provider attempt, not a structural
-finding. Recognized model-limit diagnostics name an explicit recovery route;
-Paranoia never automatically substitutes a model or retries the exhausted one.
-Wait for quota recovery, or choose another available Claude model using the model
-argument on review/query/rebut calls. For arbitrate's Claude creator/research/decider, use the models
-mapping with its claude key; this does not change fixed cleaner/attester models.
-For Fable exhaustion, claude-opus-5 is a possible alternative, not a promise of
-availability. Model choice remains explicit and audited; no review is cleared by
-quota failure or by changing the model.
-
-A recognized Claude safeguard refusal is also a failed provider attempt, never
-a finding, decision, or convergence result. Paranoia retains the original
-provider channels and names the recovery path without weakening the safeguard:
-after the bounded retry, stop replaying the unchanged request; preserve the
-audit; then either start a new run with a faithful, neutral restatement that
-removes accidental trigger wording or escalate the false positive to provider
-support. In `arbitrate`, a `models.claude` override affects Claude generation, research and
-decider calls only; it does not select the separate cleaner or attester role.
-Changing `cleaner_model` to evade a safeguard is unsupported.
 
 `critique_branch`, `critique_plan`, `query`, and `rebut` accept these overrides:
 
@@ -39,7 +25,7 @@ Changing `cleaner_model` to evade a safeguard is unsupported.
 
 Use Codex CLI 0.177.1 or later for the Astra 6.3 default and fixed arbitration
 attester, which runs at low effort. Ordinary calls with explicit older-model
-overrides retain the general evidence-profile minimum. Unsupported models fail visibly.
+overrides require at least the general evidence-profile minimum of 0.144.6. Unsupported models fail visibly.
 
 Structural model routing applies only to tracked staged `critique_branch` and
 `critique_plan` roles and is resolved after the authoritative durable phase:
@@ -81,15 +67,16 @@ default and returns cited findings plus a computed convergence trailer.
 | `base_ref` | string | `main` or config | Diff base |
 | `head_ref` | string | `HEAD` | Diff head |
 | `round` | integer ≥ 1 | Required unless `class_closure: false` | Increase after every settled tracked round |
-| `include_uncommitted` | boolean | `false` | Review working-tree changes against `HEAD` in the live repository |
-| `isolate` | boolean | `true` | Use a temporary worktree for committed review; ignored for dirty review |
+| `include_uncommitted` | boolean | `false` | Review working-tree changes against `HEAD` using a snapshot on the packet route |
+| `isolate` | boolean | `true` | Controls committed legacy review. Packet review uses a temporary worktree |
 | `converge` | boolean | `true` | Use the immutable-packet tracked review path |
 | `max_packet_chars` | integer | `400000` | Tracked packet budget; file evidence may be trimmed, but `already_raised` is retained |
 | `plan_text` | string | — | Optional frozen implementation contract; mutually exclusive with `plan_path` |
 | `plan_path` | string | — | Absolute path to the optional contract; mutually exclusive with `plan_text` |
 | `plan_digest` | string | — | Optional 16-hex frozen digest or full 64-hex SHA-256 assertion; requires a plan |
 | `project_summary` | string | — | Neutral project description |
-| `diff_intent` | string | — | Intended result and current observations, e.g. `C1: Loader returned all three IDs.` Use one sentence per frozen ID. PASS requires a committed review and exactly one separate `Candidate:` line with the full reviewed commit hash. Working-tree reviews retain structural authority. See [evidence handoff](../README.md#carry-the-evidence-into-code) for existing numbered plans, procedures and supporting evidence. |
+| `review_triage` | object | omitted | Required at a [correction checkpoint](workflows.md#correction-checkpoints). Send the printed token and one row per blocking ID. Retry the pending label. |
+| `diff_intent` | string | — | Intended result and current observations, e.g. `C1: Loader returned all three IDs.` Use one sentence per frozen ID. PASS requires a committed review and exactly one separate `Candidate:` line with the full reviewed commit hash. Working-tree reviews retain structural authority. See [evidence handoff](acceptance.md#carry-the-evidence-into-code) for existing numbered plans, procedures and supporting evidence. |
 | `focus` | string | — | Optional review focus |
 | `stakes` | string | Modest internal-tool assumptions | Deployment, trust boundary, scale, and consequences |
 | `already_raised` | string array | `[]` | Accepted one-line `file:line` findings from earlier rounds |
@@ -103,7 +90,7 @@ default and returns cited findings plus a computed convergence trailer.
 Rules:
 
 - Pair `converge: false` with `class_closure: false` for a one-shot branch review.
-- A dirty review cannot use a temporary worktree.
+- Packet review snapshots local edits against HEAD. Legacy dirty review uses the live tree.
 - A plan-bearing branch review requires tracked convergence and `round: 1` for
   the first contract reservation.
 - `plan_path` is resolved and read once. Its captured text and server-computed
@@ -135,6 +122,16 @@ Example:
   "stakes": "Internal API; authenticated callers; one region; 1,000 requests/minute."
 }
 ```
+
+### Branch contract format
+
+Use nonempty strict UTF-8 text of at most 1,000,000 characters with LF line
+separators only and no NUL. Preserve the final newline if present. When PLAN
+reads a file it normalizes CRLF and CR to LF. CODE reads the bytes strictly.
+For an approved CRLF file pass the exact normalized PLAN text as `plan_text`
+or point `plan_path` at an equivalent LF copy. Check the SHA-256 of the
+normalized UTF-8 bytes against the agreed text and supply the full lowercase
+hex digest as `plan_digest` to detect drift before reservation.
 
 ## `critique_plan`
 
@@ -215,10 +212,15 @@ known conflict exists. Routing does not replace durable bound-rebut authority.
 | `repo_path` | string | Required | Same repository used for the review |
 | `session_ref` | string | Required | Session reference from the review footer |
 | `rebuttal` | string | Required | Concrete counter-evidence |
-| `lineage` | string | — | Optional gated lineage; requires all other binding values |
+| `lineage` | string | — | Optional correction lineage; requires all other binding values |
 | `class_id` | string | — | Optional active blocking class |
 | `debt_id` | string | — | Optional exact open debt bound only to `class_id` |
 | `lineage_mode` | `plan` or `branch` | — | Optional lineage mode |
+
+During correction, a `PERSISTENCE` notice can offer bound rebut before any
+correction gate. Use the current session and one open debt bound solely to
+the active blocking class. All blocking classes need bound blocking debt.
+Resolve outstanding structural failures first.
 
 The unbound form returns prose `CONCEDE` or `HOLD` with fresh citations and does
 not mutate lineage state. The four class-binding arguments are all-or-none. A
@@ -282,7 +284,7 @@ Both modes retain the terminal reframe safeguard.
 | `models` | object | Provider defaults | Optional `{codex, claude}` model overrides |
 | `cleaner_model` | string | `claude-opus-5` | Cleaner override |
 | `order_seed` | string | Generated | Reproduce labels and ordering from an earlier run |
-| `retain_snapshot` | boolean | `false` | Create `refs/paranoia/arbitrate/<stamp>` to survive Git GC |
+| `retain_snapshot` | boolean | `false` | Create `refs/paranoia/arbitrate/<stamp>-<first 12 hex characters of commit ID>` to survive Git GC |
 | `research` | boolean | `true` | Discover and server-capture shared authoritative web evidence |
 | `effort` | `low`, `medium`, or `high` | Astra/Opus/Sol `high`, Fable and other models `medium` | Both creators’ and deciders’ effort |
 | `web_search` | boolean | `true` | Discovery authorization; required by `research: true` |
@@ -295,17 +297,19 @@ Input design is load-bearing:
 - Do not refer to another option by ID inside a statement. Deciders see different
   opaque labels and counterbalanced orders.
 - Keep file hints balanced; both deciders receive the same list.
-- Caller `context` and `stakes` remain byte-for-byte authoritative and are
-  checked for advocacy.
+- Paranoia preserves `context` verbatim, trims `stakes` and expands `unstated`
+  to the default. The cleaner cannot rewrite either effective value.
+  `clean: false` skips advocacy attestation.
 
 Processing sequence:
 
-1. Pin a Git snapshot, generate alternatives unless closed, and materialize inert evidence for each decider.
+1. Pin a Git snapshot and generate alternatives unless closed.
 2. Clean and cross-attest framing unless `clean: false`.
 3. With `research: true`, let both vendors discover URLs, then capture and bind
    the sources server-side.
-4. Give both deciders identical evidence with live web disabled and
-   counterbalanced presentation.
+4. Prepare separate inert voting workspaces. Give both deciders identical
+   evidence with live web disabled and counterbalanced presentation. Setup
+   can fail after paid calls. Check the attempt audit before retrying.
 5. Resolve citations and compute the result in Python.
 6. On divergence, run one fact-only reconciliation only when new evidence exists.
 
@@ -317,7 +321,8 @@ Processing sequence:
 | `UNRESOLVED` | Split decision or unsubstantiated agreement |
 | `FAILED` | Preflight, execution, cleaning, capture, parsing, or protocol failure |
 
-The trailer always includes `ARBITRATION`, `SELECTED`, `PROVISIONAL-SELECTED`, `ADVISORY`,
+An MCP or dispatch schema error can return a tool error before arbitration starts.
+If there is no verdict, fix the request before acting. An arbitration report includes `ARBITRATION`, `SELECTED`, `PROVISIONAL-SELECTED`, `ADVISORY`,
 `AUTHORITY-POLICY`, `CLEANING`, `SNAPSHOT`, `ORDER-SEED`, `REFS-MOVED`, `AUDIT`,
 `ROUNDS`, `RESEARCH`, and `RESEARCH-DIGEST`.
 
@@ -370,6 +375,38 @@ HTTP 200 alone does not establish usable evidence. Oversized binding inputs may
 use explicit quote windows as described below; remaining budget failures are
 excluded with a server-owned reason. Research counts never replace decisive-evidence
 substantiation or make a context-only packet governing.
+
+### Retained snapshots
+
+Arbitration snapshots the working tree, including local edits and non-ignored
+untracked files. Check for sensitive files before calling. By default there
+is no persistent ref. With `retain_snapshot: true` the snapshot remains
+reachable until you remove its ref. List refs in the reviewed repository
+with `git for-each-ref --format='%(refname)' refs/paranoia/arbitrate/`.
+When you have finished using the evidence, copy the exact full ref from
+that list and substitute it for `<ref>` in `git update-ref -d <ref>`.
+Removing the ref does not immediately erase Git objects or audit records.
+
+### Neutral ballot example
+
+Use comparable factual options and a shared decision criterion. Replace the repository path in these example arguments. This open ballot may gain alternatives.
+
+```json
+{
+  "repo_path": "/absolute/path/to/repository",
+  "stakes": "One trusted local operator and OS; repository bytes are data, no repository execution or hostile local race. Configuration should become visible within one minute. Recoverable blocking is acceptable; exclude multitenancy and compromised OS.",
+  "decision": "Choose the cache lifetime for configuration reads.",
+  "options": [
+    {"id": "opt-01", "statement": "Reload configuration on every request."},
+    {"id": "opt-02", "statement": "Reload configuration once per minute."}
+  ],
+  "context": "One process; configuration changes at most hourly. Assess freshness, failure recovery and request latency."
+}
+```
+
+State any measured costs with evidence. Avoid labels such as “safe solution” or “reckless workaround”.
+Cleaning makes the smallest faithful edits, preserves substantive asymmetry and
+leaves neutral wording unchanged; independent fidelity and advocacy checks remain.
 
 ### Captured filing evidence
 
@@ -461,20 +498,10 @@ ordinary Paranoia mode that writes a Git ref.
 
 ## Review output
 
-Consolidation consumes canonical lane manifests whose evidence is bare citation
-strings. It derives required output citation rationales from validated source
-summaries, remedies and evidence, on both initial and validation-retry calls.
-Missing rationale objects in that canonical input are not reviewed-artifact defects.
-Both consolidation attempts include the complete list of validated lane finding
-IDs. The governing findings must cover every ID, including advisory findings.
-An empty governing list is valid only when the source list is empty.
-The initial prompt adds the measured checklist length to the existing
-consolidation allowance, within the overall staged prompt limit.
-
 A completed review uses these headings in order: `What works`, `What doesn't
 work`, `Risks`, `Gaps`, and `Improvements`.
 
-A CODE cold final reports `Outcome acceptance` under `What works` for PASS or
+A plan-bound CODE cold final reports `Outcome acceptance` under `What works` for PASS or
 `Gaps` for FAIL and UNVERIFIED. PASS requires a qualified clear final, complete
 coverage, satisfied constraints and grounded PASS rows for the frozen IDs.
 The audit's `staged_settlement.outcome` retains the original reviewer assessment.
@@ -482,11 +509,14 @@ The displayed report can withhold credit for mismatched observations or IDs.
 Use the governing `CONVERGENCE` trailer for structural clearance and the
 criterion gaps for the project's remaining evaluation work.
 
-Code findings use `[BLOCKER]`, `[MAJOR]`, `[MINOR]`, or `[OUT-OF-SCOPE]`. Plan
-findings use `[FATAL]`, `[MAJOR]`, `[MINOR]`, or `[OUT-OF-SCOPE]`. Tracked
-recurrences include `[RECURRENCE <class-id>]`.
+Tracked reviews accept `FATAL`, `BLOCKER` and `MAJOR` as blocking severities
+in either mode. Plan reviews normally use `FATAL` as the highest label and
+code reviews use `BLOCKER`. `MINOR` and `OUT-OF-SCOPE` are advisory.
+Staged findings with class IDs show `[classes: ...]`. Check `CLASS-REGISTER`,
+`CLASS-CLOSURE`, `STRUCTURAL-DEBT` and the governing `CONVERGENCE` for
+recurring problems and unresolved blockers.
 
-A terminal staged failure begins `# STAGED REVIEW FAILED`, contains a bounded
+The staged failure body may follow a public error warning. It begins `# STAGED REVIEW FAILED`, contains a bounded
 diagnostic, and never implies that missing findings mean success.
 
 Tracked plan correction uses a broader closure-candidate search when the round
@@ -530,12 +560,34 @@ to one active class.
 | `REVIEW-ATTEMPTS` | All claim and structural attempts, including recovered validation retries |
 | `CLAIM-REGISTER` | Active and retired external claims, or retained non-adjudicated history after audit failure |
 | `CLAIM-CLOSURE` | Supported/refuted/unverified claims, or `AUDIT-FAILED` when no current adjudication completed |
-| `FINAL-REGRESSION` | A cold final is required (owning engine named), including after a clean census or for `clear` state without a current acceptance record |
+| `FINAL-REGRESSION` | A cold final is required. See [routing and omitted owners](#final-routing). |
 | `BETA-ACCEPTANCE` | On clear: `qualified` or `custom-override (not beta-qualified)`, with the final's engine, model, effort and policy |
 | `CONVERGENCE` | Governing tracked result |
 | `STATE-UNAVAILABLE` | Lineage state could not be trusted or persisted |
 
 `CONVERGENCE: NOT-BLOCKED` is not a correctness proof.
+
+### Final routing
+
+Check [claim closure and other blockers](workflows.md#tracked-reviews) first.
+Follow `engine=` when shown. A class-only final can show `STRUCTURAL-PHASE: final`
+with class closure still open and no explicit `FINAL-REGRESSION` line.
+Continue with the engine that scheduled the final. Check the saved
+`final_engine` if needed. A different engine cannot discharge an owned final.
+For a clear state lacking current acceptance, `required tier=strongest` can
+appear without a named owner. Keep the release settings for a qualified final.
+
+### Consolidation and validation
+
+Consolidation consumes canonical lane manifests whose evidence is bare citation
+strings. It derives required output citation rationales from validated source
+summaries, remedies and evidence, on both initial and validation-retry calls.
+Missing rationale objects in that canonical input are not reviewed-artifact defects.
+Both consolidation attempts include the complete list of validated lane finding
+IDs. The governing findings must cover every ID, including advisory findings.
+An empty governing list is valid only when the source list is empty.
+The initial prompt adds the measured checklist length to the existing
+consolidation allowance, within the overall staged prompt limit.
 
 ## Configuration reference
 
@@ -552,45 +604,24 @@ paranoia-local --engine {codex|claude} [--log-dir DIR]
 
 | Location | Purpose |
 |---|---|
-| `~/.paranoia/logs/` | One JSON audit record per call |
+| `~/.paranoia/logs/` | Best-effort audit records and local run diagnostics |
 | `~/.paranoia/lineages/` | Atomic tracked finding, class, phase, and claim state |
 | `PARANOIA_STATE_ROOT` | Optional lineage-state root override |
 
 Changing `--log-dir` does not move or reset lineage state.
-
-
-### Neutral ballot example
-
-Use comparable factual options and a shared decision criterion. Example request arguments (replace the repository path):
-
-```json
-{
-  "repo_path": "/absolute/path/to/repository",
-  "stakes": "One trusted local operator and OS; repository bytes are data, no repository execution or hostile local race. Configuration should become visible within one minute. Recoverable blocking is acceptable; exclude multitenancy and compromised OS.",
-  "decision": "Choose the cache lifetime for configuration reads.",
-  "options": [
-    {"id": "opt-01", "statement": "Reload configuration on every request."},
-    {"id": "opt-02", "statement": "Reload configuration once per minute."}
-  ],
-  "context": "One process; configuration changes at most hourly. Assess freshness, failure recovery and request latency."
-}
-```
-
-State any measured costs with evidence. Avoid labels such as “safe solution” or “reckless workaround”.
-Cleaning makes the smallest faithful edits, preserves substantive asymmetry and
-leaves neutral wording unchanged; independent fidelity and advocacy checks remain.
 
 ## Proposal disposition
 
 The executing agent SHOULD use the proposed diff as the repair starting point after
 inspection and validation. If it departs from the diff, give a concrete reason for
 each addressed target handled differently. Both tracked tools accept this optional
-closed object on the next round in the same lineage:
+argument fragment on the next round in the same lineage. Replace
+`example-proposal.json` with the exact `PROPOSAL-AUDIT-JSON` basename.
 
 ```json
 {
   "prior_proposal_disposition": {
-    "proposal_audit": "<exact PROPOSAL-AUDIT-JSON basename>",
+    "proposal_audit": "example-proposal.json",
     "status": "applied",
     "departed_targets": {}
   }
@@ -614,6 +645,30 @@ supplemental audit and receipt save creates a new receipt. Other statuses do not
 No pending receipt means no accounting line and a null audit field. Disposition is
 the caller's declaration: it never changes reviewer prompts, debt or clearance.
 
+## Provider recovery
+
+Claude model quota exhaustion is a failed provider attempt, not a structural
+finding. Recognized model-limit diagnostics name an explicit recovery route;
+Paranoia never automatically substitutes a model or retries the exhausted one.
+Wait for quota recovery, or choose another available Claude model using the model
+argument on review/query/rebut calls. For arbitrate's Claude creator/research/decider, use the models
+mapping with its claude key; this does not change fixed cleaner/attester models.
+For Fable exhaustion, claude-opus-5 is a possible alternative, not a promise of
+availability. Model choice remains explicit and audited; no review is cleared by
+quota failure or by changing the model.
+
+A recognized Claude safeguard refusal is also a failed provider attempt, never
+a finding, decision, or convergence result. Paranoia retains the original
+provider channels and names the recovery path without weakening the safeguard:
+after the bounded retry, stop replaying the unchanged request; preserve the
+audit; then either start a new run with a faithful, neutral restatement that
+removes accidental trigger wording or escalate the false positive to provider
+support. In `arbitrate`, a `models.claude` override affects Claude generation, research and
+decider calls only; it does not select the separate cleaner or attester role.
+Changing `cleaner_model` to evade a safeguard is unsupported.
+
+## Maintainer replays
+
 ### Replaying fixed cleaning cases
 
 Use `python scripts/run_fixed_cleaning_cases.py` to run the two retained cleaning
@@ -624,7 +679,7 @@ against current code. They use historical defaults and output locations.
 
 The four `run_arbitration_*_acceptance.py` launchers print a fresh temporary output location. Copy new receipts to durable storage before temporary cleanup. Historical evidence stays in `docs/`.
 
-### Long CODE reviews
+## Long CODE reviews
 
 On a tracked plan-bearing branch, each positive multiple of four settled
 rounds with open blocking findings requires [coordinator triage](../README.md#correction-checkpoints).

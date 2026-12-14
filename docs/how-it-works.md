@@ -4,6 +4,10 @@ This guide explains the behavior behind the public tools. Start with the
 [README](../README.md) for installation or the [tool reference](tool-reference.md)
 for exact inputs.
 
+[Lifecycle](#the-tracked-lifecycle) · [Classes](#findings-classes-and-closure) ·
+[Plan contracts](#plan-contracts-in-branch-review) · [Claims](#external-claim-verification) ·
+[Arbitration](#arbitration) · [Safety](#safety-model) · [State](#audit-logs-and-durable-state)
+
 ## Cross-agent review
 
 Paranoia Local is a local MCP server. The calling coding agent sends a review
@@ -45,9 +49,22 @@ correction/final cycles; it does not guarantee a fixed round count and cannot
 clear the lineage. The independent cold final remains mandatory. Branch
 correction is unchanged and remains targeted.
 
-A clear census proceeds to its cold final. Increase `round` after each successfully
-settled edit that repairs debt. After a clean census or clean correction (`FINAL-REGRESSION: required`), increment `round` and review the unchanged snapshot to run the cold final; edit only to repair debt. Failed or rejected rounds may reuse their label.
-Repeated or backward labels after settlement block without provider spend.
+Use a higher `round` after settlement. Keep the snapshot unchanged only when the
+final is the sole remaining step. A pending final describes structural work.
+For verified plans check claim closure and actionable packets first. Correct
+refuted assertions, resolve evidence gaps and preserve wording when only
+processing failed. A rejected request that never advanced durable state can
+reuse the pending label. After an ambiguous failure check the durable state.
+
+### Why a review pauses
+
+Repeated correction can pull attention away from the original failure.
+For a branch with a frozen plan, the server checks the persisted findings
+before the next review at every positive multiple of four settled rounds.
+If any blocking finding remains, [triage it](workflows.md#correction-checkpoints).
+This records the coordinator's assessment independently of the reviewer's
+decision. It consumes neither the pending label nor the proposal receipt.
+The separate class-level `CORRECTION-GATE` still applies.
 
 ### Phase routing and independent acceptance
 
@@ -200,7 +217,8 @@ implemented result.
 
 ### Persistence and rebuttal
 
-When a blocking class persists across enough round-label span or repeatedly
+A persistence notice can offer [bound rebut](tool-reference.md#rebut) during
+correction before a gate applies. When a blocking class persists across enough round-label span or repeatedly
 reopens, Paranoia stops accepting another ordinary correction. The class must
 close, be replaced with a more accurate invariant, or receive a class-bound
 `rebut` using the reported current session and exact debt ID. `HOLD` is
@@ -316,17 +334,20 @@ filters, hooks, text conversion, configured transports, executables, or symlink
 traversal. Ref movement during setup fails before model spend; later movement is
 reported but cannot alter the pinned evidence.
 
-Before cleaning, each vendor proposes two self-contained options from a shared
+In open mode, before cleaning, each vendor proposes two self-contained options from a shared
 brief in a fresh text-only call. Neither receives the candidate list. Exact
 matching statements share one ID. The same models vote in fresh sessions so
 they have no author session history. Set `closed_options: true` for a fixed
 ballot of two to four caller options and no generation calls.
 
 With `clean: true`, Claude Opus removes advocacy and presentation asymmetry, and
-Codex attests that substantive meaning was preserved. Caller `context` and
-`stakes` remain byte-for-byte authoritative and are checked separately. Deciders
+Codex attests that substantive meaning was preserved. The cleaner cannot change
+`context` or effective `stakes`. Context stays verbatim. Paranoia trims stakes
+and expands `unstated` to the default. Disabling cleaning skips advocacy
+attestation. Voting workspaces are prepared after any generation, cleaning
+and research calls. Check the audit for spend if setup fails. Deciders
 see opposite option order under opaque labels and are unaware of each other.
-If unchanged caller-owned context or stakes advocates for an option, the run
+With cleaning enabled, if caller context or effective stakes advocates for an option, the run
 fails with `CLEANING: caller-framing-rejected` and names the exact actionable
 passage. For cleaner-owned decision, option, and hint fields, an original-
 neutrality failure instead disables original fallback: a terminal fidelity,
@@ -345,7 +366,7 @@ entailment, and decision-relevance checks.
 Python compares the votes. One fact-only reconciliation can run on divergence
 when both sides gain complete regions within the shared prompt budget. It
 carries server-read bytes and citations, never the
-sibling model's prose. Results are `CONVERGED`, `BLOCKED`, `REFRAME_REQUIRED`,
+sibling model's prose. Excluded regions cannot justify a changed vote. Schema errors may precede any report. Results are `CONVERGED`, `BLOCKED`, `REFRAME_REQUIRED`,
 `UNRESOLVED`, or `FAILED`.
 
 The whole call has a 7,200-second circuit breaker. Generation, cleaning and attestation calls use
@@ -357,20 +378,25 @@ The whole call has a 7,200-second circuit breaker. Generation, cleaning and atte
 - Reviewer subprocesses are read-only; the calling coding agent owns edits and tests.
 - Codex starts without user-configured MCP servers or tools. Claude starts
   without user/repository settings that could expand its allowlist.
-- Committed branch reviews normally use a temporary worktree. Dirty review reads
-  the live tree. Verified plans and arbitration use inert materializations.
+- Packet reviews use a temporary worktree, including a snapshot of local edits
+  for dirty reviews. Legacy dirty review reads the live tree. Verified plans and arbitration use inert materializations.
 - A hard crash can leave temporary worktree registration or unreferenced Git
   objects until `git worktree prune` or `git gc`; the working tree and index are
   not changed.
-- Paranoia uses already authenticated local CLIs. It needs no API key and adds no
-  Paranoia telemetry.
-- Public HTTP(S) capture occurs only for enabled claim verification and
-  arbitration research.
+- Paranoia uses authenticated CLIs. Prompts and repository evidence can
+  reach the providers. Local run diagnostics can contain sensitive data.
+- Ordinary reviewers have web access by default, including Claude's `WebFetch`.
+  Set `web_search: false` per request to disable browsing. This still sends
+  evidence to the reviewer provider.
+- Separately, the server captures public HTTP(S) evidence for enabled plan
+  claim verification and arbitration research. For structural-only plans
+  disable `claim_verification`. For repository-only arbitration disable
+  `research`. Disable `web_search` as well to turn off reviewer browsing.
 
 ## Audit logs and durable state
 
-Every call writes a JSON audit record under `~/.paranoia/logs/` by default. It
-includes inputs, engine/model identity, round, sessions, timings, attempt ledgers,
+Logging is best effort. Look under `~/.paranoia/logs/` by default. Records
+can include inputs, engine/model identity, round, sessions, timings, attempt ledgers,
 bounded provider channels, review text, and the returned trailer.
 
 Tracked state lives under `~/.paranoia/lineages/` and atomically stores findings,
@@ -418,7 +444,7 @@ Persistent correction control stores `reset_round`, `reopen_count`, and
 architecture checkpoint atomically replaces current session authority without a
 formatting retry. Invalid output retains its one validation repair attempt.
 
-A failed staged structural review begins `# STAGED REVIEW FAILED` and states
+After any public error warning the staged failure body begins `# STAGED REVIEW FAILED` and states
 whether failure occurred before settlement or after unconfirmed persistence. It
 never renders a clean-review scaffold.
 
@@ -441,7 +467,7 @@ available; absent sessions or ambiguous saves cannot provide authority. Existing
 failure debt remains blocking. Repair the architecture coherently or use an
 evidence-bearing bound HOLD/CONCEDE; a checkpoint never grants clearance.
 
-Public dispatch writes a linked `run` audit alongside existing tool audits for
+Public dispatch attempts to write a linked `run` audit alongside existing tool audits for
 all five review modes. `total_elapsed_ms` measures local dispatch wall time, not
 the sum of overlapping attempts. Attempts record prompt/schema digests, engine
 settings, the actual timeout supplied, session, return code, local elapsed time
