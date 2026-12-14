@@ -1283,8 +1283,9 @@ def _arbitrate(
         if not isinstance(overrides, dict) or set(overrides) - {"codex", "claude"}:
             raise ArbitrationError("models requires vendor keys")
         for model in (*overrides.values(), arguments.get("cleaner_model", eng.CLEANER_MODEL)):
-            if (not isinstance(model, str) or not model.strip() or len(model) > 1024
-                    or "\0" in model):
+            if (not isinstance(model, str) or not 1 <= len(model) <= 1024
+                    or model.startswith("-") or not model.isprintable()
+                    or any(char.isspace() for char in model)):
                 raise ArbitrationError("invalid arbitration model name")
             model.encode("utf-8")
         for flag in ("clean", "research", "web_search", "retain_snapshot"):

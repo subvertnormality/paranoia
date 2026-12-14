@@ -266,3 +266,14 @@ def test_arbitration_mode_schema_matrix():
                 (closed == "omitted" or closed is False) and count <= 4
                 or closed is True and 2 <= count <= 4
             )
+
+
+def test_open_model_overrides_are_cli_values():
+    import jsonschema
+    schema = next(t.inputSchema for t in server.TOOLS if t.name == "arbitrate")
+    validator = jsonschema.Draft202012Validator(schema)
+    args = dict(repo_path="/tmp/repo", decision="Choose.", stakes="unstated")
+    for model in ["--help", "-p", " -x", "a\0b", "", "x"*1025, None]:
+        for fields in ({"cleaner_model": model}, {"models": {"codex": model}},
+                       {"models": {"claude": model}}):
+            assert not validator.is_valid({**args, **fields})

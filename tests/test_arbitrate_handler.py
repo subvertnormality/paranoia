@@ -4374,6 +4374,8 @@ def test_bad_creator_never_votes(repo, tmp_path, bad):
 
 
 @pytest.mark.parametrize("overrides", [
+    {"models": {"codex": "--help"}}, {"models": {"claude": "-p"}},
+    {"cleaner_model": "--version"}, {"cleaner_model": " -x"},
     {"models": {"codex": "bad\x00name"}}, {"cleaner_model": "bad\x00name"},
     {"models": {"claude": "bad\ud800"}}, {"cleaner_model": "m"*1025},
     {"models": {"claude": None}}, {"effort": "invalid"}, {"order_seed": 5}, {"subject": 1},
@@ -4675,3 +4677,32 @@ def test_closed_empty_seed_keeps_generated_default(repo, tmp_path):
     report = run(repo, Agent(lambda *_: "opt-float"), tmp_path, clean=False, order_seed="")
     assert trailer_field(report, "ARBITRATION") == "CONVERGED"
     assert len(trailer_field(report, "ORDER-SEED")) == 32
+
+
+@pytest.mark.parametrize("closed", [True, False])
+@pytest.mark.parametrize("extra_byte", [False, True])
+def test_round_two_raw_utf8_boundary(repo, tmp_path, closed, extra_byte):
+    text = "é" * 8000 + ("!" if extra_byte else "")
+    (repo / "units.txt").write_bytes(text.encode())
+    (repo / "other.py").write_text("value = 1\n")
+    agent = Agent(
+        lambda name, rnd: "opt-decimal" if name == "claude" and rnd == 1 else "opt-float",
+        extra={
+            ("codex", 1): {"decisive": "app.py:4", "citations": "units.txt:1"},
+            ("claude", 1): {"decisive": "other.py:1"},
+            ("claude", 2): {"decisive": "units.txt:1"},
+        },
+    )
+    report = run(repo, open_agent(agent, []), tmp_path, clean=False, closed_options=closed)
+    assert trailer_field(report, "ROUNDS") == "2"
+    assert trailer_field(report, "ARBITRATION") == ("UNRESOLVED" if extra_byte else "CONVERGED")
+    assert trailer_field(report, "SELECTED") == ("none" if extra_byte else "opt-float")
+    audit = json.loads(Path(trailer_field(report, "AUDIT")).read_text())
+    assert audit["carried_evidence_omissions"] == ([{
+        "path": "units.txt", "commit": audit["snapshot"], "lo": 1, "hi": 1, "reason": "region-size",
+    }] if extra_byte else [])
+    assert len(agent.calls) == 4
+    for call in agent.calls[2:]:
+        assert ("é" in call["body"]) is not extra_byte
+        if not extra_byte:
+            assert text in call["body"]

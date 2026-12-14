@@ -94,7 +94,8 @@ _ROUND = {
 }
 
 _OPEN_MODEL = {
-    "maxLength": 1024, "pattern": r"\S", "not": {"pattern": r"[\u0000\ud800-\udfff]"},
+    "minLength": 1, "maxLength": 1024,
+    "not": {"pattern": r"^-|[\s\u0000-\u001f\u007f-\u009f\ud800-\udfff]"},
 }
 
 _STAKES_REQUIRED = {
