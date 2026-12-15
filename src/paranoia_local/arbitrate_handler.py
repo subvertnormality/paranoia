@@ -1050,12 +1050,20 @@ def _option_line(value: str) -> str:
     return json.dumps(value).replace("`", r"\u0060")
 
 
+def _omitted_options(info: Mapping[str, Any]) -> list[str]:
+    return [
+        f"Omitted {name}/{item['slot']} ({item['characters']} characters, limit {item['limit']})."
+        for name, attempt in info.get("attempts", {}).items()
+        for item in attempt.get("omitted", [])
+    ]
+
+
 def _failure_inventory(info: Mapping[str, Any], artifacts: Mapping[str, Any]) -> list[str]:
     inventory = json.dumps({
         "originals": info["originals"], "origins": info["origins"],
         "effective": info.get("effective") if artifacts.get("label_maps") else None,
     })
-    return ["```text", "Candidate inventory: " + inventory, "```", ""]
+    return [*_omitted_options(info), "```text", "Candidate inventory: " + inventory, "```", ""]
 
 
 def _public_report(text: str) -> str:
@@ -2078,6 +2086,8 @@ def _failed_established_report(
     info = artifacts.get("generation", {})
     if info.get("originals"):
         parts.extend(_failure_inventory(info, artifacts))
+    else:
+        parts.extend(_omitted_options(info))
     if omission_note := _carried_omission_note(artifacts):
         parts.extend([omission_note, ""])
     parts.extend(_research_diagnostic_lines(completed, failures))
@@ -3406,6 +3416,7 @@ def _render_report(
             "",
         ])
 
+    out.extend(_omitted_options(generation_record))
     out.extend(["## Options", "```text"])
     for oid, original in originals.items():
         cleaned = packet.statements.get(oid, "")

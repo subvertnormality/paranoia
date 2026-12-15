@@ -402,7 +402,9 @@ Treat a provisional choice as unresolved. Neither prompt authorises edits.
 For an open question, give both vendors the same requirements. Each proposes
 two alternatives before fresh sessions vote. Omit
 options or supply up to four. Use `closed_options: true` with two to four
-options to skip generation. See [the design](open-arbitration-plan.md).
+options to skip generation. If a generated option exceeds 1,200 characters,
+check the [omission and ballot rules](tool-reference.md#arbitrate) before
+acting on the result.
 
 `arbitrate` runs both vendors independently over one pinned repository snapshot.
 This example implements the fixed shortlist above.

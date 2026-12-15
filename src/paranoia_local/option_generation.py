@@ -57,7 +57,7 @@ def check_statement(text: str) -> None:
         raise ArbitrationError("expected a single printable option without protocol markers")
 
 
-def parse_pair(reply: str) -> list[str]:
+def parse_pair(reply: str, *, attempt: dict | None = None) -> list[str | None]:
     if len(reply) > REPLY_CHARS:
         raise ArbitrationError("creator reply too large")
     values = json.loads(reply)
@@ -66,11 +66,23 @@ def parse_pair(reply: str) -> list[str]:
     ):
         raise ArbitrationError("creator must return a JSON pair of statements")
     pair = [value.strip() for value in values]
-    for value in pair:
-        check_statement(value)
     if pair[0] == pair[1]:
         raise ArbitrationError("creator repeated an option")
-    return pair
+    accepted: list[str | None] = []
+    for slot, value in enumerate(pair, 1):
+        if len(value) > arb.MAX_OPTION_CHARS:
+            # Preserve the creator's slot for origin tracking. Never shorten a proposal.
+            if attempt is not None:
+                attempt.setdefault("omitted", []).append(
+                    {"slot": slot, "characters": len(value), "limit": arb.MAX_OPTION_CHARS}
+                )
+            accepted.append(None)
+        else:
+            check_statement(value)
+            accepted.append(value)
+    if not any(accepted):
+        raise ArbitrationError("both generated options exceed the statement limit")
+    return accepted
 
 
 def brief(repo: Path, snapshot: str, hints: list[dict], ledger: dict) -> dict:
@@ -109,7 +121,7 @@ def brief(repo: Path, snapshot: str, hints: list[dict], ledger: dict) -> dict:
 
 
 def generate(*, repo, snapshot, decision, context, stakes, hints, deciders,
-             models, efforts, agent, ledger) -> dict[str, list[str]]:
+             models, efforts, agent, ledger) -> dict[str, list[str | None]]:
     by_name = {engine.name: engine for engine in deciders}
     if len(deciders) != 2 or set(by_name) != {"codex", "claude"}:
         raise ArbitrationError("generation requires Codex and Claude")
@@ -153,7 +165,7 @@ def _prepare_and_run(repo, snapshot, decision, context, stakes, hints, ledger, a
                           _attempt_lifecycle=row)
             row.update(status="invalid", reply=reply[:REPLY_CHARS],
                        reply_sha256=hashlib.sha256(reply.encode("utf-8", "surrogatepass")).hexdigest())
-            row.update(pair=parse_pair(reply), status="valid")
+            row.update(pair=parse_pair(reply, attempt=row), status="valid")
         except Exception as exc:
             row["error"] = f"{type(exc).__name__}: {exc}"[:2000]
             if hasattr(exc, "record"):
@@ -165,11 +177,13 @@ def _prepare_and_run(repo, snapshot, decision, context, stakes, hints, ledger, a
             future.result()
 
 
-def combine(callers: dict[str, str], pairs: dict[str, list[str]], ledger: dict) -> dict[str, str]:
+def combine(callers: dict[str, str], pairs: dict[str, list[str | None]], ledger: dict) -> dict[str, str]:
     ids = {text: oid for oid, text in callers.items()}
     origins = ledger["origins"] = {oid: ["caller"] for oid in callers}
     for vendor in sorted(pairs):
         for slot, text in enumerate(pairs[vendor], 1):
+            if text is None:
+                continue
             if text not in ids:
                 base = "opt-" + hashlib.sha256(text.encode()).hexdigest()[:16]
                 oid = base
@@ -182,4 +196,6 @@ def combine(callers: dict[str, str], pairs: dict[str, list[str]], ledger: dict) 
             origins[ids[text]].append(f"{vendor}/{slot}")
     combined = dict(sorted((oid, text) for text, oid in ids.items()))
     ledger["originals"] = combined
+    if len(combined) < 2:
+        raise ArbitrationError("generation left fewer than two distinct options")
     return combined

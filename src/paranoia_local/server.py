@@ -458,7 +458,8 @@ TOOLS: list[Tool] = [
         name="arbitrate",
         description=(
             "By default both vendors separately propose two options in two extra text-only "
-            "calls before fresh sessions judge the combined set. Set closed_options true "
+            "calls before fresh sessions judge the combined set. A generated statement over "
+            "1,200 characters is omitted if its sibling is usable. Set closed_options true "
             "for a fixed 2-4 option ballot. An Opus agent "
             "neutralizes the framing (cross-vendor attested), performs bounded two-vendor URL "
             "discovery plus server-controlled Trafilatura capture by default, then BOTH frontier engines choose "
