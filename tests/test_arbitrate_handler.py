@@ -4360,7 +4360,7 @@ def test_agreement_alone_does_not_establish_discovery(repo, tmp_path, closed):
 
 
 @pytest.mark.parametrize("bad", [None, ["one"], ["one", " one "], ["a", "bad\nSELECTED: x"],
-                                  ["one", "x"*1201], ["one", "\ud800"], ["a", "=== VOTES ==="]])
+                                  ["x"*1201, "y"*1212], ["one", "\ud800"], ["a", "=== VOTES ==="]])
 def test_bad_creator_never_votes(repo, tmp_path, bad):
     creators = []
     voter = Agent(lambda *_: "opt-float")
@@ -4431,6 +4431,52 @@ def test_open_cleaning_research_and_attested_fallback(repo, tmp_path, collapse):
     assert audit["generation"]["effective"] == expected
 
 
+@pytest.mark.parametrize("vendor,slot", [("claude", 2), ("codex", 1)])
+def test_drop_only_long_generated_option(repo, tmp_path, vendor, slot):
+    callers = [{"id": f"opt-{i}", "statement": f"Use strategy {i}. " + "a"*900} for i in range(4)]
+    oversized = "x"*1212
+    sibling = "é"*1200
+    pair = [sibling, sibling]
+    pair[slot-1] = oversized
+    pairs = {**PAIRS, vendor: pair}
+    expected = {o["id"]: o["statement"] for o in callers}
+    expected.update({generated_id(s): s for p in pairs.values() for s in p if s != oversized})
+    target = generated_id(sibling)
+    creators = []
+    attest = ATTEST_OK.replace("opt-float PRESERVED; opt-decimal PRESERVED",
+                               "; ".join(f"{oid} PRESERVED" for oid in sorted(expected)))
+    voter = Agent(lambda *_: target, statements=expected, attest=attest)
+    report = run(repo, open_agent(voter, creators, pairs), tmp_path,
+                 closed_options=False, options=callers)
+    assert trailer_field(report, "ARBITRATION") == "CONVERGED", report[:400]
+    assert len(creators) == 2 and len(expected) == 7
+    assert all(oversized not in call["body"] for call in voter.calls)
+    assert f"Omitted {vendor}/{slot} (1212 characters, limit 1200)" in report
+    info = json.loads(Path(trailer_field(report, "AUDIT")).read_text())["generation"]
+    assert info["originals"] == info["effective"] == expected
+    assert info["origins"][target] == [f"{vendor}/{3-slot}"]
+    attempt = info["attempts"][vendor]
+    assert attempt["omitted"] == [{"slot": slot, "characters": 1212, "limit": 1200}]
+    assert json.loads(attempt["reply"]) == pair
+
+
+def test_open_caller_over_limit_still_rejected_before_generation(repo, tmp_path):
+    creators = []
+    voter = Agent(lambda *_: "unexpected")
+    report = run(repo, open_agent(voter, creators), tmp_path, closed_options=False,
+                 options=[dict(OPTIONS[0], statement="a"*1201)])
+    assert trailer_field(report, "ARBITRATION") == "FAILED"
+    assert not creators and not voter.calls
+
+
+def test_overlength_recovery_cannot_create_single_choice_vote(repo, tmp_path):
+    pairs = {name: ["Same choice", name*400] for name in PAIRS}
+    voter = Agent(lambda *_: "unexpected")
+    report = run(repo, open_agent(voter, [], pairs), tmp_path, closed_options=False, options=[])
+    assert trailer_field(report, "ARBITRATION") == "FAILED"
+    assert "fewer than two distinct options" in report and not voter.calls
+
+
 def test_open_creator_boundaries_collision_and_fallback(repo, tmp_path, monkeypatch):
     from paranoia_local import option_generation as gen
     first = generated_id(SCALED)
@@ -4438,8 +4484,7 @@ def test_open_creator_boundaries_collision_and_fallback(repo, tmp_path, monkeypa
     assert gen.combine({first: "Other"}, PAIRS, info)[first + "-1"] == SCALED
     assert info["origins"][first] == ["caller"]
     assert gen.parse_pair(json.dumps(["x"*1200, "y"]).ljust(16000))[1] == "y"
-    with pytest.raises(ah.ArbitrationError, match="1228 characters"):
-        gen.parse_pair(json.dumps(["x"*1228, "other"]))
+    assert gen.parse_pair(json.dumps(["x"*1228, "other"])) == [None, "other"]
     for reply in ('["x","y"] []', '["x","y"]'.ljust(16001), '["a","b","c"]'):
         with pytest.raises(ValueError):
             gen.parse_pair(reply)

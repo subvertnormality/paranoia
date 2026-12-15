@@ -12,7 +12,7 @@ available models and the current review state.
 
 ## How a caller finds the workflow
 
-For the [1.0.0 release](../README.md#1-install-the-server), check the installed
+For the [1.0.1 release](../README.md#1-install-the-server), check the installed
 package version with `.venv/bin/python -m pip show paranoia-local`.
 Tiered review retains its separate beta designation.
 
@@ -272,7 +272,16 @@ stakes, context, hints and up to 16,000 bytes of complete UTF-8 files from the
 pinned snapshot in hint order. Large, binary and nonregular files are skipped.
 With no hints the creators use the shared specification alone. Keep alternatives
 out of shared inputs and hinted files to avoid anchoring. Creators receive no
-candidate list, web search or peer response. A failed creator fails the run.
+candidate list, web search or peer response.
+
+If one generated statement exceeds 1,200 characters after trimming,
+Paranoia drops it and keeps its valid sibling without truncation or a
+retry. The report names the vendor, original slot and length. The audit
+records these details in `generation.attempts` under that vendor's `omitted`
+list and keeps the original reply. Each vendor must still supply a usable
+option. Two oversized statements from one vendor, a malformed pair or
+fewer than two distinct combined choices stop the run before voting.
+Caller options over the limit still fail before generation.
 
 Open model names, including the cleaner override, require 1–1,024 printable
 characters, no whitespace and no leading hyphen. Open caller statements must be distinct after trimming, printable on one line

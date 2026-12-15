@@ -144,7 +144,7 @@ review context or eligible rebuttal. Reviewers don't see triage records.
 
 ## Installation
 
-For a pinned [1.0.0 installation](../README.md#1-install-the-server), use
+For a pinned [1.0.1 installation](../README.md#1-install-the-server), use
 the tag's guides. Check the connected server's tools before sending requests.
 
 Follow [setup](../README.md#quickstart) in the environment that runs the host.
@@ -294,6 +294,9 @@ receive a shared brief of at most 16,000 bytes of complete eligible hinted
 files. Put mandatory facts in text even when sending file hints. The two
 creators cannot inspect the repo or see caller choices. Each proposes two
 alternatives. Fresh selectors see a shuffled, anonymized ballot.
+Check the report for omitted generated options over 1,200 characters.
+Evaluate the actual ballot. If an essential alternative was omitted,
+provide it concisely within the caller limit before relying on a choice.
 
 ```json
 {

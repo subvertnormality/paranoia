@@ -3,6 +3,8 @@
 Ask a second coding agent to review your work. If you build with Claude Code,
 Codex can check the change. If you build with Codex, Claude Code can review it.
 For a design decision, both can propose alternatives and vote independently.
+The [arbitration report](docs/tool-reference.md#arbitrate) identifies
+generated alternatives omitted for exceeding 1,200 characters.
 
 **Paranoia Local** is a Model Context Protocol (MCP) server. Your coding agent
 (the **host**) launches it on your machine. It starts a signed-in **reviewer**
@@ -95,8 +97,8 @@ show whether your subscription has access to the [required models](docs/tool-ref
 
 ### 1. Install the server
 
-To install [Paranoia 1.0.0](https://github.com/subvertnormality/paranoia/releases/tag/v1.0.0),
-run `git switch --detach v1.0.0` after `cd paranoia` below. Otherwise the
+To install [Paranoia 1.0.1](https://github.com/subvertnormality/paranoia/releases/tag/v1.0.1),
+run `git switch --detach v1.0.1` after `cd paranoia` below. Otherwise the
 commands install the current default branch.
 
 Run these commands in Bash on Linux, macOS or WSL. Keep this folder in place.
