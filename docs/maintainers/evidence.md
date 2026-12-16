@@ -172,8 +172,13 @@ renderers. Historical prompt measurements remain historical after authoring chan
   Validate retained inventory before capture; attest replacement wording as its own exact
   proposition; and enforce aggregate capture/binding budgets so multiplicative per-claim maxima
   become visible debt rather than an hours-long run.
-  Reject a batch above the derived inventory allowance globally before that role settles a
-  prefix; aggregate ceilings must never become cross-round pagination.
+  Reject an inventory above the derived allowance before that role settles a
+  prefix. PLAN binding overflow may use discovery's existing correction once
+  to replace only the identified source slots, with the same claims, relations
+  and coverage. Keep the cumulative capture ceiling, pause the shared local
+  budget during the model call, and bind and attest the same recaptured bytes.
+  Report the largest packed contributors and copy counts. Aggregate ceilings
+  must never become cross-round pagination.
   Treat an omitted expected indexed binding row as unusable for that exact source and demote only
   the affected claim when it has no other qualifying evidence. Preserve omission as a distinct
   conservative outcome from an explicit `usable:false` row so durable provenance remains truthful.

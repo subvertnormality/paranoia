@@ -144,7 +144,7 @@ review context or eligible rebuttal. Reviewers don't see triage records.
 
 ## Installation
 
-For a pinned [1.1.1 installation](../README.md#1-install-the-server), use
+For a pinned [1.1.2 installation](../README.md#1-install-the-server), use
 the tag's guides. Check the connected server's tools before sending requests.
 
 Follow [setup](../README.md#quickstart) in the environment that runs the host.
@@ -225,6 +225,12 @@ Terra on Codex or Sonnet on Claude. `session` resumes discovery and `balanced` u
 selected reviewer. These options leave discovery and attestation unchanged.
 Check binding attempts, retries and the source context around each quote.
 Switching policy does not force previously frozen claims to be rediscovered.
+
+A binding batch overflow can use the existing discovery correction to
+seek smaller sources for the same claims. If it remains blocked, inspect
+the reported sources and copy counts. Keep the propositions intact and
+supply smaller official evidence or split independently reviewable work
+before continuing on the same lineage at a higher round.
 
 ## `critique_branch`
 

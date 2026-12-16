@@ -12,7 +12,7 @@ available models and the current review state.
 
 ## How a caller finds the workflow
 
-For the [1.1.1 release](../README.md#1-install-the-server), check the installed
+For the [1.1.2 release](../README.md#1-install-the-server), check the installed
 package version with `.venv/bin/python -m pip show paranoia-local`.
 Tiered review retains its separate beta designation.
 
@@ -83,6 +83,14 @@ without qualified acceptance and does not replace the fixed arbitration attester
 
 `engine` names the reviewer. `arbitrate` has no single `engine` or `model`
 argument because it always uses both vendors.
+
+When PLAN binding would exceed its batch ceiling, Paranoia reports the
+largest contributors as serialized capture text. A page can contribute
+more than once if it appears in several batches. If discovery’s correction
+is still available, Paranoia can use that slot once to replace identified
+sources for the same claims. Both capture passes share the source ceiling
+and local processing time. If the revised packet still exceeds the limit,
+the external audit stays blocked before binding.
 
 ## `critique_branch`
 
