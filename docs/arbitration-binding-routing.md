@@ -37,3 +37,12 @@ for Sonnet, excluding seed and voting. Codex supplied token counts only.
 One synthetic decision cannot establish equal decisions or a fixed savings
 rate in other workloads. The scripted tests separately hold passages fixed
 and compare both rounds when voters initially disagree.
+
+A second pair with the common evidence instructions and image access
+disabled again produced the expected five classifications and four votes.
+Both routes produced three packets. Fable cost $0.08311 and Sonnet $0.01929
+for binding. Replaying all four complete Codex binding streams through the
+final tool-activity check preserved the accepted text. Codex 0.177.1 can
+advertise coordination functions even with external tools disabled. The
+check rejects non-message activity reported in the CLI item stream. It
+cannot prevent or detect an operation the provider does not report.

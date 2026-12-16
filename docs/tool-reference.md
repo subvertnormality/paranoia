@@ -350,6 +350,17 @@ Both modes retain the terminal reframe safeguard.
 | `effort` | `low`, `medium`, or `high` | Astra/Opus/Sol `high`, Fable and other models `medium` | Both creators’ and deciders’ effort |
 | `web_search` | boolean | `true` | Discovery authorization; required by `research: true` |
 
+For each vendor, `economy` starts Terra or Sonnet at medium effort and
+`balanced` starts Sol or Opus at high effort. `fresh` starts the selected
+reviewer and `session` resumes discovery. Binding must use only the packet.
+Claude gets an empty tool list. Codex disables web, shell and local image
+access and rejects reported tool activity, even after a successful turn.
+The CLI may still expose internal coordination functions. A malformed
+answer gets one correction on the selected reviewer with the full packet
+in a new session unless using `session`. Execution failures stop the run.
+Inspect research attempts for the model, effort and session. A valid quote
+can still omit context and influence the vote. Voting models are unchanged.
+
 Input design is load-bearing:
 
 - Put only shared facts and specification in `context`.

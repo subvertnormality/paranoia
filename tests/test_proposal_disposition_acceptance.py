@@ -221,8 +221,21 @@ def test_native_proposal_disposition_acceptance(name, current):
                 binding_flags = (
                     b'        if self.role == ROLE_BINDING:\n'
                     b'            flags += ["--disable", "shell_tool", "--disable", "unified_exec"]\n'
+                    b'            flags += ["-c", "features.view_image=false"]\n'
                 )
                 assert source.count(binding_flags) == 1
+                for guard in (
+                    b'        binding_activity = False\n',
+                    b'                if self.role == ROLE_BINDING and item.get("type") not in (\n'
+                    b'                    "agent_message", "reasoning", "error",\n'
+                    b'                ):\n'
+                    b'                    binding_activity = True\n',
+                    b'        if binding_activity:\n'
+                    b'            error = True\n'
+                    b'            failure_detail = failure_detail or "Unexpected tool or non-message activity during binding"\n',
+                ):
+                    assert source.count(guard) == 1
+                    source = source.replace(guard, b"", 1)
                 source = _historical_codex_no_web_source(source.replace(binding_flags, b"", 1))
             elif path == "server.py":
                 source = source.replace(b"claude-fable-5-2", b"claude-fable-5-1")

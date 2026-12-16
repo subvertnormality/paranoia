@@ -14,7 +14,7 @@ from .test_arbitrate_handler import (
 
 QUOTE = "All writes are safe except bulk requests."
 DISCOVERY = ar.DISCOVERY_MARKER + "\n" + json.dumps({"claims": [{
-    "kind": "behavior", "proposition": QUOTE,
+    "kind": "behavior", "proposition": "Bulk writes are excluded from the safety guarantee.",
     "candidate": {"url": "https://docs.example.com/api", "title": "API",
                   "publisher": "Example", "source_kind": "primary",
                   "authority_basis": "Example defines its API", "relation": "supports_claim"},
@@ -71,15 +71,46 @@ def test_repair_routes(vendor, policy, tmp_path):
     correction = engine.calls[2][-1]
     assert result.attempts[1]["error"] in correction
     assert (QUOTE in correction) == (ref is None)
+    initial = engine.calls[1][-1]
+    assert "Keep material qualifications and exceptions" in initial
+    if ref is None:
+        packet = initial.split("===== TASK INPUT =====", 1)[1]
+        assert correction.split("===== TASK INPUT =====", 1)[1] == packet
+        assert QUOTE in json.loads(packet)["rows"][0]["capture"]["line_numbered_text"]
     binder = eng.get_engine(vendor).for_role(eng.ROLE_BINDING)
     args = (tmp_path, expected[0], expected[1], False)
     argv = binder.build_resume_argv(ref, *args) if ref else binder.build_argv(*args)
     if vendor == "codex":
         assert 'web_search="disabled"' in argv
+        assert argv[argv.index("features.view_image=false")-1] == "-c"
         for feature in ("shell_tool", "unified_exec"):
             assert argv[argv.index(feature)-1] == "--disable"
     else:
         assert argv[argv.index("--tools")+1] == ""
+
+
+@pytest.mark.parametrize("kind", ["command_execution", "collab_tool_call", "mcp_tool_call", "web_search"])
+def test_codex_binding_rejects_activity_even_after_success(kind):
+    raw = "\n".join(json.dumps(row) for row in [
+        {"type": "thread.started", "thread_id": "s"},
+        {"type": "item.started", "item": {"type": kind}},
+        {"type": "item.completed", "item": {"type": "agent_message", "text": BINDING}},
+        {"type": "turn.completed"},
+    ])
+    engine = eng.get_engine("codex")
+    assert not engine.for_role(eng.ROLE_DISCOVERY).parse_output(raw).error
+    result = engine.for_role(eng.ROLE_BINDING).parse_output(raw)
+    assert result.error and "activity" in result.failure_detail and result.raw == raw
+
+
+def test_binding_quota_recovery():
+    engine = Recorder("claude", (DISCOVERY, "original"))
+    engine.reviews.append(eng.Review("You've reached your Sonnet limit", None, "raw",
+                                     error=True, returncode=1))
+    with pytest.raises(ah.ResearchFailure, match="binding_policy='fresh'") as failed:
+        lane(engine, "economy")
+    assert failed.value.record["calls"] == 2
+    assert failed.value.record["attempts"][-1]["model"] == "sonnet"
 
 
 @pytest.mark.parametrize("policy,rows", [

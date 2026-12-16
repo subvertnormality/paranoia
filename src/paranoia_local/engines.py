@@ -478,6 +478,7 @@ class CodexEngine(Engine):
             flags += ["-c", f'sandbox_mode="{resumed_sandbox}"']
         if self.role == ROLE_BINDING:
             flags += ["--disable", "shell_tool", "--disable", "unified_exec"]
+            flags += ["-c", "features.view_image=false"]
         for feature in CODEX_EXTERNAL_FEATURES:
             flags += ["--disable", feature]
         return flags
@@ -569,6 +570,7 @@ class CodexEngine(Engine):
 
     def parse_output(self, stdout: str) -> Review:
         thread_id: str | None = None
+        binding_activity = False
         last_message: str | None = None
         usage: dict | None = None
         error = False
@@ -607,6 +609,10 @@ class CodexEngine(Engine):
                 failure_detail = None
             item = event.get("item")
             if isinstance(item, dict):
+                if self.role == ROLE_BINDING and item.get("type") not in (
+                    "agent_message", "reasoning", "error",
+                ):
+                    binding_activity = True
                 if item.get("type") == "agent_message":
                     text = item.get("text")
                     if isinstance(text, str):
@@ -616,6 +622,9 @@ class CodexEngine(Engine):
                     detail = item.get("message") or item.get("text")
                     if isinstance(detail, str):
                         failure_detail = detail
+        if binding_activity:
+            error = True
+            failure_detail = failure_detail or "Unexpected tool or non-message activity during binding"
         return Review(
             text=last_message or "", session_ref=thread_id, raw=stdout, error=error,
             usage=usage, failure_detail=failure_detail,
