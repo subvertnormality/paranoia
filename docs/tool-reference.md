@@ -83,6 +83,14 @@ argument because it always uses both vendors.
 
 ## `critique_branch`
 
+After a structurally clear, committed, plan-bound final, changing only
+`diff_intent` schedules another cold final. Supply the complete evidence at
+a higher round. The eligibility check binds repository, base, head, contract,
+stakes, summary, focus, prior findings, class context, packet budget and
+web setting. Acceptance always binds the full new packet. Older records
+without a scope digest require a census on changed evidence. Upgrade all
+hosts sharing review state before resuming a lineage.
+
 Reviews a committed Git range or the dirty working tree. The tracked path is the
 default and returns cited findings plus a computed convergence trailer.
 

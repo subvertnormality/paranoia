@@ -719,8 +719,22 @@ def test_quote_only_reassessment(make_case, monkeypatch):
     assert len(h.provider.calls) == 6
     assert snapshot == h.audit()["structural_snapshot"]
     assert len(json.loads(path.read_bytes())["exemptions"]) == 1
-    h.review(**dict(opts, diff_intent=opts["diff_intent"] + " New evidence."))
-    assert len(h.provider.calls) == 10
+    changed = dict(opts, diff_intent=opts["diff_intent"].replace("Verified twice.", "Verified again."))
+    report = h.review(**changed)
+    assert "UNVERIFIED" in report and "PASS quote differs" in report
+    assert len(h.provider.calls) == 7 and h.provider.calls[-1]["role"] == "final"
+    fresh = h.audit()["structural_snapshot"]
+    assert fresh != snapshot and h.state()["acceptance"]["snapshot_digest"] == fresh
+    legacy = h.state()
+    removed = legacy["acceptance"].pop("code_scope")
+    assert rc.normalize_state(legacy, stakes=legacy["stakes"], snapshot="new",
+                              code_scope=removed)["phase"] == "census"
+    claim["criteria"][0]["observed"] = "Consumer read two. Verified once."
+    updated = dict(opts, diff_intent=opts["diff_intent"].replace("twice.", "once."))
+    assert "Outcome acceptance: PASS" in h.review(**updated)
+    assert len(h.provider.calls) == 8 and h.provider.calls[-1]["role"] == "final"
+    h.review(**updated, focus="Inspect a different issue")
+    assert len(h.provider.calls) == 12 and h.provider.calls[-1]["role"] == "census"
 
 
 def test_checkpoint_replay_and_binding():

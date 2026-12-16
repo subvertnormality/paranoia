@@ -217,6 +217,17 @@ text. Keep the same state root. After switching environments restore that
 root, supply the same plan at the higher label and verify `PLAN-DIGEST`.
 Stop if state is unavailable. Changing the contract requires a new lineage.
 
+If only the evidence changed after a structurally clear, plan-bound final,
+try this prompt.
+
+> Recheck the same committed branch at the next round. Replace the stale
+> observation in diff_intent, keep all other observations and review settings,
+> and show me the new final verdict and acceptance result.
+
+From 1.1.0, that correction goes straight to a fresh cold final when the
+saved review scope matches. A new commit or changed focus after clearance
+requires another census.
+
 [Prepare a plan-bound review](acceptance.md#carry-the-evidence-into-code)
 before starting the code lineage. The example above starts without a contract.
 

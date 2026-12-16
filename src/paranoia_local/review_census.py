@@ -287,7 +287,8 @@ def attempt_trailer(attempts: Sequence[Attempt] | Sequence[dict[str, Any]]) -> s
     )
 
 
-def normalize_state(raw: Any, *, stakes: str, snapshot: str) -> dict[str, Any]:
+def normalize_state(raw: Any, *, stakes: str, snapshot: str,
+                    code_scope: str | None = None) -> dict[str, Any]:
     sd = digest(stakes)
     if not isinstance(raw, dict) or raw.get("version") != 1:
         return {
@@ -315,8 +316,19 @@ def normalize_state(raw: Any, *, stakes: str, snapshot: str) -> dict[str, Any]:
         # Re-enter broad review once rather than let any later engine clear it.
         set_phase(out, "census")
     if out["phase"] == "clear" and out.get("snapshot_digest") != snapshot:
-        set_phase(out, "census")
-        out.update(snapshot_digest=snapshot, debt=retained_history)
+        # The existing clear-state transition schedules a fresh cold final.
+        # Never carry acceptance from a different evidence packet into it.
+        if (code_scope is not None and accepted_clear(out)
+                and out["acceptance"].get("code_scope") == code_scope
+                and not any(key in out for key in ("staged_failure", "validation_debt", "format_debt"))
+                and not any(row["status"] == "open" and row["severity"] in sp.BLOCKING
+                            for row in validated_debt)):
+            _validate_acceptance(out["acceptance"])
+            out.pop("acceptance")
+            out["snapshot_digest"] = snapshot
+        else:
+            set_phase(out, "census")
+            out.update(snapshot_digest=snapshot, debt=retained_history)
     return out
 
 
@@ -357,8 +369,12 @@ def accepted_clear(state: Mapping[str, Any]) -> bool:
 
 
 def _validate_acceptance(value: Any) -> None:
-    if not isinstance(value, Mapping) or set(value) != ACCEPTANCE_KEYS:
+    if not isinstance(value, Mapping) or set(value) - {"code_scope"} != ACCEPTANCE_KEYS:
         raise CensusError("/acceptance: invalid persisted acceptance record")
+    if "code_scope" in value and (
+        not isinstance(value["code_scope"], str) or not re.fullmatch("[a-f0-9]{64}", value["code_scope"])
+    ):
+        raise CensusError("/acceptance/code_scope: expected a SHA-256 digest")
     if type(value["version"]) is not int or value["version"] != 1:
         raise CensusError("/acceptance/version: invalid persisted acceptance version")
     for key in ("release", "model", "effort", "policy", "snapshot_digest"):
@@ -1306,8 +1322,8 @@ def _supported_rows(
                 gap = (f"PASS quote differs from {key}. Check the full observation and evidence. "
                        "If only the quote differs after a clear final, use a higher round "
                        "with unchanged evidence, snapshot and review settings for cold reassessment. "
-                       "Omit already applied exempt additions. Changed evidence can "
-                       "require a fresh census.")
+                       "Omit already applied exempt additions. With matching committed "
+                       "scope, correcting diff_intent alone also goes to a fresh final.")
             else:
                 gap = None
             if gap:

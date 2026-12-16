@@ -2392,6 +2392,7 @@ def _staged_structural_review(
     branch_contract_section: str | None = None,
     operator_context: dict[str, str | None] | None = None,
     reviewed_head: str | None = None,
+    code_scope: str | None = None,
     routing: rp.StructuralRouting | None = None,
 ) -> tuple[Review, str, list[dict[str, Any]]]:
     """Run census/correction/final and atomically settle it into the open lineage.
@@ -2426,7 +2427,7 @@ def _staged_structural_review(
     try:
         persisted_state = lineage.review_state
         state = rc.normalize_state(
-            persisted_state, stakes=stakes, snapshot=snapshot,
+            persisted_state, stakes=stakes, snapshot=snapshot, code_scope=code_scope,
         )
         control_source = (
             lineage.review_state
@@ -2996,6 +2997,8 @@ def _staged_structural_review(
     rc.set_phase(state, successor.phase, final_engine=successor.final_engine)
     if phase == "final" and successor.phase == "clear":
         state["acceptance"] = routing.acceptance(snapshot=snapshot, phase_model=phase_model)
+        if code_scope is not None:
+            state["acceptance"]["code_scope"] = code_scope
     if phase == "final" and review.session_ref:
         # Transient author for a supplemental repair of this final's settled targets.
         closure.proposal_final_author = census.AuthorHandle(
@@ -3686,6 +3689,14 @@ def _converge_branch_review(
                     base_id=base_id, head_id=head_id, packet=packet,
                     contract=branch_contract,
                 )
+                # Bind every packet input except diff_intent. The full packet
+                # above remains authoritative for caching, verdicts and audit.
+                code_scope = None
+                if branch_contract is not None and not target.is_dirty:
+                    code_scope = rc.digest(json.dumps([
+                        "committed-code-v1", str(repo), base_id, head_id, branch_contract.digest,
+                        project_summary, focus, already, blocks, max_packet_chars, web_search,
+                    ], ensure_ascii=False, separators=(",", ":")))
                 try:
                     review, trailer, attempt_ledger = _staged_structural_review(
                         engine=engine, cwd=wt, model=model,
@@ -3693,6 +3704,7 @@ def _converge_branch_review(
                         body=f"=== REVIEW STAKES ===\n{stakes}\n\n{artifact}",
                         closure=closure, stakes=stakes,
                         snapshot=structural_snapshot,
+                        code_scope=code_scope,
                         round_no=review_round or 1, on_progress=on_progress,
                         web_search=web_search,
                         plan_lines=(

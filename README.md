@@ -4,7 +4,7 @@ Ask a second coding agent to review your work. If you build with Claude Code,
 Codex can check the change. If you build with Codex, Claude Code can review it.
 For a design decision, both can propose alternatives and vote independently.
 The [arbitration report](docs/tool-reference.md#arbitrate) identifies
-generated alternatives omitted for exceeding 1,200 characters.
+generated alternatives omitted for exceeding 1,200 characters or containing protocol markers.
 
 **Paranoia Local** is a Model Context Protocol (MCP) server. Your coding agent
 (the **host**) launches it on your machine. It starts a signed-in **reviewer**
@@ -99,6 +99,11 @@ Check the row for the host you use. Arbitration needs both CLIs.
 
 Start the reviewer CLI once and confirm sign-in. Version checks alone cannot
 show whether your subscription has access to the [required models](docs/tool-reference.md#shared-review-arguments).
+
+After a structurally clear final on a committed branch with a frozen plan,
+you can [correct the evidence](docs/acceptance.md#if-the-review-clears-but-the-outcome-does)
+without repeating the first review. Change only `diff_intent` and ask for
+the next round. A fresh final judges the updated evidence.
 
 ## Quickstart
 

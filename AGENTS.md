@@ -62,6 +62,9 @@ observations leave acceptance unverified. Keep the original reviewer assessment
 in the audit and preserve independent structural settlement.
 
 Reject duplicate frozen declarations before the first provider call. A cold
+final on a structurally clear, plan-bound commit may reassess changed
+`diff_intent` alone when the durable code scope still matches. Bind the new
+acceptance to the full packet. Never reuse a verdict on revised evidence. A
 CODE criterion FAIL blocks overall clearance even with no structural debt.
 Preserve all three lanes when limiting census workers and budget every wave.
 Share only verified inert regular bytes, never working files or launch roots.

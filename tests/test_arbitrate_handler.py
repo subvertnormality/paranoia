@@ -4363,7 +4363,7 @@ def test_agreement_alone_does_not_establish_discovery(repo, tmp_path, closed):
 
 
 @pytest.mark.parametrize("bad", [None, ["one"], ["one", " one "], ["a", "bad\nSELECTED: x"],
-                                  ["x"*1201, "y"*1212], ["one", "\ud800"], ["a", "=== VOTES ==="]])
+                                  ["x"*1201, "y"*1212], ["one", "\ud800"], ["REASON: x", "=== VOTES ==="]])
 def test_bad_creator_never_votes(repo, tmp_path, bad):
     creators = []
     voter = Agent(lambda *_: "opt-float")
@@ -4437,7 +4437,7 @@ def test_open_cleaning_research_and_attested_fallback(repo, tmp_path, collapse):
 @pytest.mark.parametrize("vendor,slot", [("claude", 2), ("codex", 1)])
 @pytest.mark.parametrize("oversized", [
     "x"*1212, "Use sub-reason: no_ftd_row.", "=== EVIDENCE BINDING JSON ===",
-    "OPTION-0123456789abcdef", "```code```", "--- carried header",
+    "OPTION-0123456789abcdef", "```code```", "--- carried header", "=== VOTES ===",
 ])
 def test_drop_only_long_generated_option(repo, tmp_path, vendor, slot, oversized):
     callers = [{"id": f"opt-{i}", "statement": f"Use strategy {i}. " + "a"*900} for i in range(4)]
