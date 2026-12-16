@@ -101,7 +101,7 @@ Start the reviewer CLI once and confirm sign-in. Version checks alone cannot
 show whether your subscription has access to the [required models](docs/tool-reference.md#shared-review-arguments).
 
 After a structurally clear final on a committed branch with a frozen plan,
-you can [correct the evidence](docs/acceptance.md#if-the-review-clears-but-the-outcome-does)
+you can [correct the evidence](docs/acceptance.md#if-the-review-clears-but-the-outcome-does-not)
 without repeating the first review. Change only `diff_intent` and ask for
 the next round. A fresh final judges the updated evidence.
 
