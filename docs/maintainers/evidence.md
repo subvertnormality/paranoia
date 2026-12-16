@@ -136,7 +136,7 @@ renderers. Historical prompt measurements remain historical after authoring chan
   bounded error; retain it when an expanded packet cannot be bound or attested.
   Bound the complete evidence phase by the derived maximum graph (currently 42 model calls,
   discovery + ten binding + ten attestation with one correction per initial call) as a pathology guard,
-  not a quality target. Whole-plan discovery and its correction each receive 900 seconds; binding
+  not a quality target. Whole-plan discovery and its correction each receive 3,600 seconds; binding
   and cold-attestation calls retain 300 seconds. Admit an initial call only when both its call-count
   and full role-specific latency reserve fit the remaining monotonic deadline. Before the first
   model call, reserve the complete maximum model/retry graph plus explicit non-model

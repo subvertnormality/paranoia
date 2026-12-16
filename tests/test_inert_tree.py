@@ -122,3 +122,74 @@ def test_missing_promised_object_fails_without_fetch_or_filter(repo, tmp_path):
         with inert_tree.evidence_workspace(repo, snapshot):
             pytest.fail("missing object admitted a workspace")
     assert not marker.exists()
+
+
+def test_overlapping_processes_share_only_identical_regular_files(repo, tmp_path, monkeypatch):
+    import json
+    import sys
+
+    monkeypatch.setattr(inert_tree.tempfile, "tempdir", str(tmp_path))
+    data = bytes(range(256)) * 4096
+    (repo / "common").write_bytes(data)
+    (repo / "removed").write_bytes(b"original")
+    (repo / "app.py").write_bytes(b"first")
+    commit_all(repo, "first snapshot")
+    first = orientation.resolve_head(repo)
+    (repo / "removed").unlink()
+    (repo / "added").write_bytes(b"new")
+    (repo / "app.py").write_bytes(b"second")
+    commit_all(repo, "second snapshot")
+    second = orientation.resolve_head(repo)
+    script = """
+import sys
+from pathlib import Path
+from paranoia_local.inert_tree import evidence_workspace
+try:
+    with evidence_workspace(Path(sys.argv[1]), sys.argv[2]) as workspace:
+        print(workspace.tree.manifest, flush=True)
+        input()
+        raise RuntimeError('interrupted')
+except RuntimeError as exc:
+    assert str(exc) == 'interrupted'
+"""
+    with inert_tree.evidence_workspace(repo, first) as workspace:
+        a = workspace.tree.repository
+        with subprocess.Popen(
+            [sys.executable, "-c", script, str(repo), second],
+            env=dict(os.environ, TMPDIR=str(tmp_path)), text=True,
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        ) as child:
+            try:
+                manifest = Path(child.stdout.readline().strip())
+                b = manifest.parent / "repository"
+                assert b != a
+                assert json.loads(manifest.read_text())["snapshot"] == second
+                assert json.loads(workspace.tree.manifest.read_text())["snapshot"] == first
+                assert (a / "common").samefile(b / "common")
+                assert not (a / "common").samefile(repo / "common")
+                assert (a / "common").read_bytes() == data
+                assert (a / "app.py").read_bytes() == b"first"
+                assert (b / "app.py").read_bytes() == b"second"
+                assert (a / "removed").read_bytes() == b"original"
+                assert (b / "added").read_bytes() == b"new"
+                assert not (b / "removed").exists() and not (a / "added").exists()
+            finally:
+                child.communicate("\n", timeout=30)
+        assert child.returncode == 0 and not b.exists()
+        assert (a / "common").read_bytes() == data
+    assert not a.exists() and not list(tmp_path.glob("paranoia-blobs-*/*"))
+
+
+def test_blob_copy_fallback(tmp_path, monkeypatch):
+    shared = tmp_path / "stale"
+    shared.write_bytes(b"bad")
+    shared.chmod(0o444)
+    inert_tree._write_blob(tmp_path / "first", b"new", shared)
+    assert (tmp_path / "first").read_bytes() == b"new"
+
+    def unsupported(*args, **kwargs):
+        raise OSError("unsupported")
+
+    monkeypatch.setattr(os, "link", unsupported)
+    inert_tree._write_blob(tmp_path / "second", b"new", shared)
+    assert (tmp_path / "second").read_bytes() == b"new"

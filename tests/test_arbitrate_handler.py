@@ -55,18 +55,21 @@ class ScriptedResearchEngine(FakeEngine):
     def __init__(self, name: str, reviews: list[eng.Review | Exception]):
         super().__init__(name)
         self.reviews = list(reviews)
+        self.timeouts = []
 
     def for_role(self, role: str):
         self.role = role
         return self
 
     def run(self, *args, **kwargs):
+        self.timeouts.append(kwargs["timeout"])
         item = self.reviews.pop(0)
         if isinstance(item, Exception):
             raise item
         return item
 
     def resume(self, *args, **kwargs):
+        self.timeouts.append(kwargs["timeout"])
         item = self.reviews.pop(0)
         if isinstance(item, Exception):
             raise item
@@ -707,7 +710,7 @@ def test_correction_execution_failure_preserves_the_rejected_reply(
 def test_whole_run_deadline_refuses_a_phase_that_cannot_fit(
     repo: Path, tmp_path: Path, monkeypatch,
 ):
-    ticks = iter([0.0, 6800.0])
+    ticks = iter([0.0, ah.WHOLE_TIMEOUT_SEC - 400.0])
     monkeypatch.setattr(ah.time, "monotonic", lambda: next(ticks))
     agent = Agent(lambda engine, rnd: "opt-decimal")
     report = run(repo, agent, tmp_path)
@@ -1018,7 +1021,7 @@ def test_research_deadline_admits_discovery_cap_before_invocation(monkeypatch):
     with pytest.raises(ah.ResearchFailure) as caught:
         ah._research_one(
             engine=engine, model="m", packet=packet, options=("A", "B"),
-            forbidden=("a", "b"), effort="medium", deadline=339.0,
+            forbidden=("a", "b"), effort="medium", deadline=999.0,
         )
 
     assert caught.value.record["phase"] == "discovery"
@@ -1043,7 +1046,7 @@ def test_research_deadline_admits_discovery_retry_cap_before_resume(monkeypatch)
     with pytest.raises(ah.ResearchFailure) as caught:
         ah._research_one(
             engine=engine, model="m", packet=packet, options=("A", "B"),
-            forbidden=("a", "b"), effort="medium", deadline=339.0,
+            forbidden=("a", "b"), effort="medium", deadline=999.0,
         )
 
     assert caught.value.record["phase"] == "discovery-validation-retry"
@@ -1077,7 +1080,7 @@ def test_research_deadline_admits_each_binding_cap_before_resume(monkeypatch, re
         reviews.append(invalid_binding)
     reviews.append(RuntimeError("must not resume"))
     engine = ScriptedResearchEngine("claude", reviews)
-    ticks = iter([0.0, 0.0, 100.0] if retry else [0.0, 100.0])
+    ticks = iter([0.0, 0.0, 500.0] if retry else [0.0, 500.0])
     monkeypatch.setattr(ah.time, "monotonic", lambda: next(ticks))
 
     def capture_all(candidates, **kwargs):
@@ -1093,7 +1096,7 @@ def test_research_deadline_admits_each_binding_cap_before_resume(monkeypatch, re
     with pytest.raises(ah.ResearchFailure) as caught:
         ah._research_one(
             engine=engine, model="m", packet=packet, options=("A", "B"),
-            forbidden=("a", "b"), effort="medium", deadline=459.0,
+            forbidden=("a", "b"), effort="medium", deadline=999.0,
         )
 
     expected = "binding-validation-retry" if retry else "binding"
@@ -4432,9 +4435,9 @@ def test_open_cleaning_research_and_attested_fallback(repo, tmp_path, collapse):
 
 
 @pytest.mark.parametrize("vendor,slot", [("claude", 2), ("codex", 1)])
-def test_drop_only_long_generated_option(repo, tmp_path, vendor, slot):
+@pytest.mark.parametrize("oversized", ["x"*1212, "Use sub-reason: no_ftd_row."])
+def test_drop_only_long_generated_option(repo, tmp_path, vendor, slot, oversized):
     callers = [{"id": f"opt-{i}", "statement": f"Use strategy {i}. " + "a"*900} for i in range(4)]
-    oversized = "x"*1212
     sibling = "é"*1200
     pair = [sibling, sibling]
     pair[slot-1] = oversized
@@ -4451,12 +4454,15 @@ def test_drop_only_long_generated_option(repo, tmp_path, vendor, slot):
     assert trailer_field(report, "ARBITRATION") == "CONVERGED", report[:400]
     assert len(creators) == 2 and len(expected) == 7
     assert all(oversized not in call["body"] for call in voter.calls)
-    assert f"Omitted {vendor}/{slot} (1212 characters, limit 1200)" in report
+    long = len(oversized) > 1200
+    reason = "1212 characters, limit 1200" if long else "protocol marker"
+    assert f"Omitted {vendor}/{slot} ({reason})" in report
     info = json.loads(Path(trailer_field(report, "AUDIT")).read_text())["generation"]
     assert info["originals"] == info["effective"] == expected
     assert info["origins"][target] == [f"{vendor}/{3-slot}"]
     attempt = info["attempts"][vendor]
-    assert attempt["omitted"] == [{"slot": slot, "characters": 1212, "limit": 1200}]
+    info = {"characters": 1212, "limit": 1200} if long else {"reason": "protocol-marker"}
+    assert attempt["omitted"] == [{"slot": slot, **info}]
     assert json.loads(attempt["reply"]) == pair
 
 
@@ -4523,7 +4529,7 @@ def test_failure_diagnostics_cannot_supply_verdict(repo, tmp_path, phase):
 def test_protocol_statements_stop_before_voting(repo, tmp_path, marker):
     agent = Agent(lambda *_: "opt-float")
     creators = []
-    report = run(repo, open_agent(agent, creators, {**PAIRS, "codex": [marker, "other"]}),
+    report = run(repo, open_agent(agent, creators, {**PAIRS, "codex": [marker, "REASON: other"]}),
                  tmp_path, closed_options=False, clean=False)
     assert trailer_field(report, "ARBITRATION") == "FAILED"
     assert not agent.calls
@@ -4697,7 +4703,7 @@ def test_embedded_trailer_marker_must_never_reach_voters(repo, tmp_path, source,
     if source == "caller":
         options = [dict(OPTIONS[0], statement=marker), OPTIONS[1]]
     elif source == "creator":
-        pairs["claude"] = [marker, "other"]
+        pairs["claude"] = [marker, "REASON: other"]
     voter = Agent(lambda *_: "opt-float", cleaner=cleaner_reply({**originals, "opt-float": marker}))
     creators = []
     result = run(repo, open_agent(voter, creators, pairs), tmp_path, closed_options=False, options=options)
@@ -5025,6 +5031,12 @@ def test_open_research_repair_window_and_peer_survive_log_failure(repo, tmp_path
     assert attempts[phase]["raw_excerpt"] == invalid.raw
     correction = attempts[phase + "-validation-retry"]
     assert correction["invoked"] and bool(correction["error"]) != repair
+    timeouts = engines[1].timeouts
+    assert timeouts[0] == 900
+    if phase == "binding":
+        assert 600 <= timeouts[1] == timeouts[2] <= 1200
+    else:
+        assert timeouts[1] == 900
     if phase == "binding" or repair:
         assert lane["captures"][0]["text"] == binding["passage"]
 

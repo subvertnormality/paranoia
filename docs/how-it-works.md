@@ -366,9 +366,11 @@ carries server-read bytes and citations, never the
 sibling model's prose. Excluded regions cannot justify a changed vote. Schema errors may precede any report. Results are `CONVERGED`, `BLOCKED`, `REFRAME_REQUIRED`,
 `UNRESOLVED`, or `FAILED`.
 
-The whole call has a 7,200-second circuit breaker. Generation, cleaning and attestation calls use
+The whole call has a 10,200-second circuit breaker. Generation, cleaning and attestation calls use
 420-second phase limits, decision calls 1,800 seconds, and the research group
-1,440 seconds. See [`arbitration_plan.md`](arbitration_plan.md) for residual risks.
+4,440 seconds. Each research vendor gets up to 900 seconds for discovery
+and 600–1,200 seconds for binding, scaled to the rendered packet. A validation
+retry has the same limit as its original call. See [`arbitration_plan.md`](arbitration_plan.md) for residual risks.
 
 ## Safety model
 

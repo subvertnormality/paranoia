@@ -31,6 +31,33 @@ def at(value, path):
     return value
 
 
+def restore_replay_cleanup_metadata(current):
+    """Only the exact cleanup patch may extend the frozen validation inventory."""
+    allowed = current["validation"]["allowed_later_source_diffs"]
+    assert allowed.pop("scripts/run_plan_review_reliability_acceptance.py") == {
+        "sha256": "3c33b2877d711d171b859daa60616ecf34ebd34876a47bce3ecbffc685b3bd10",
+        "scope": "Clean up temporary clones after direct and historical deterministic checks.",
+    }
+
+
+def test_frozen_child_scratch_removed_on_failure(monkeypatch):
+    from scripts import run_plan_review_reliability_acceptance as runner
+
+    created = []
+
+    def fail_child(args, **kwargs):
+        if args[-1] == "--deterministic-checks-only":
+            scratch = Path(kwargs["env"]["TMPDIR"]) / "paranoia-predecessor-preflight-test"
+            scratch.mkdir()
+            created.append(scratch)
+            raise subprocess.CalledProcessError(1, args)
+
+    monkeypatch.setattr(subprocess, "run", fail_child)
+    with pytest.raises(subprocess.CalledProcessError):
+        runner._recorded_deterministic_checks(ROOT, BASE)
+    assert len(created) == 1 and not created[0].parent.exists()
+
+
 def historical(name):
     return json.loads(subprocess.run(
         ["git", "show", f"{BASE}:docs/{name}"], cwd=ROOT,
@@ -42,6 +69,8 @@ def historical(name):
 def test_original_acceptance_is_immutable_except_existing_allowance_metadata(name):
     old = historical(name)
     current = json.loads((ROOT / "docs" / name).read_text())
+    if name.startswith("plan_review_reliability"):
+        restore_replay_cleanup_metadata(current)
     for path in RECORDS[name]:
         before, after = at(old, path), at(current, path)
         assert set(before) == set(after)
@@ -71,12 +100,15 @@ SCRIPT_RECORDS = [
 
 
 @pytest.mark.parametrize("stem,nested", SCRIPT_RECORDS)
-def test_script_allowances_accept_control_and_reject_mutations(stem, nested):
+def test_script_allowances_accept_control_and_reject_mutations(stem, nested, tmp_path, monkeypatch):
     name = next(name for name in RECORDS if name.startswith(stem + "_acceptance"))
     value = json.loads((ROOT / "docs" / name).read_text())
     validate = importlib.import_module("scripts.run_" + stem + "_acceptance").validate_artifact
     kwargs = {} if stem == "plan_review_reliability" else {"require_committed": False}
+    if stem == "plan_review_reliability":
+        monkeypatch.setenv("TMPDIR", str(tmp_path))
     validate(value, ROOT, **kwargs)
+    assert not list(tmp_path.glob("paranoia-predecessor-preflight-*"))
     path = ("validation", "allowed_later_source_diffs") if nested else ("allowed_later_source_diffs",)
     for mutation in ("missing", "extra", "mismatch"):
         changed = deepcopy(value)

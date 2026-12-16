@@ -145,9 +145,14 @@ command and arguments and set these two keys once. The [Codex tool timeout](http
 defaults to 60 seconds. The larger value allows a long verified plan review.
 
 ```toml
-tool_timeout_sec = 15900
+tool_timeout_sec = 21300
 startup_timeout_sec = 60
 ```
+
+If concurrent reviews hit provider rate limits, set `PARANOIA_CENSUS_WORKERS=1`
+in the server environment and restart the host. This runs all three lanes
+serially. It cannot restore exhausted quota. Overlapping reviews can share
+read-only copies of identical files on local filesystems with hardlinks.
 
 ### 3. Check discovery, then ask a question
 

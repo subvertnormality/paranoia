@@ -137,15 +137,15 @@ sources may use dedicated expanded packets. These are pathology guards, not evid
 quality targets. Exceeding an aggregate allowance creates visible blocking audit debt;
 nothing beyond it is silently discarded, settled as a prefix or called verified.
 
-Whole-plan discovery and its same-session correction each have a 900-second cap. Captured-text
+Whole-plan discovery and its same-session correction each have a 3,600-second cap. Captured-text
 binding and cold-attestation calls retain the 300-second cap; each locally invalid response allows
 at most one same-session correction. Cold attestation is
 packed by its exact rendered initial and correction prompts within that same allowance, rather than
 assuming every accepted passage fits one call. The complete evidence phase has a derived
-14,460-second monotonic circuit breaker and at most 42 model calls: discovery + ten binding + ten attestation
+19,860-second monotonic circuit breaker and at most 42 model calls: discovery + ten binding + ten attestation
 calls, with one correction reserved for every initial call. Before discovery spend, admission
 reserves that entire role-specific graph plus the maximum 600 seconds of capture/local
-processing. That admission requires 14,400 seconds; the enclosing window includes another
+processing. That admission requires 19,800 seconds; the enclosing window includes another
 60 seconds of scheduling slack. Capture and packing share one monotonic interval starting
 after discovery: 300 seconds through 100 sources, scaling proportionally to 600 at 200.
 Expiry during either capture or packing is retrieval failure before the first binding call. The
@@ -199,7 +199,7 @@ batches.
 The complete verified plan deadline is derived in `handlers.py` from the preparation,
 evidence and teardown reserves. Verified rounds report snapshot and preflight
 time as `PLAN-PREPARATION` in seconds and `preparation_ms` in the audit.
-The 14,460-second evidence window starts after preparation. Up to 1,200 seconds
+The 19,860-second evidence window starts after preparation. Up to 1,200 seconds
 of preparation extend the overall deadline by the measured time. Beyond that,
 setup consumes the 60 seconds of scheduling slack. Setup that exhausts the
 remaining complete-graph reservation blocks before a model call. The local admission
@@ -212,8 +212,8 @@ smaller complete authoritative source can resolve the limit. Repeating the same
 packet has the same limit.
 An exit 124 with zero discovery attempts is local admission failure, not a provider
 timeout. Use the MCP client timeout documented in README.md, including its client margin.
-The maximum whole-call window is 15,780 seconds and the client timeout is
-15,900 seconds, including a positive 120-second margin. These generous circuit breakers
+The maximum whole-call window is 21,180 seconds and the client timeout is
+21,300 seconds, including a positive 120-second margin. These generous circuit breakers
 are not expected latency; they reserve complete work rather than shorten thorough reviews.
 Historical accepted plans record the timing in force for their original runs.
 After evidence state is persisted,

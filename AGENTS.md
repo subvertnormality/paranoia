@@ -61,6 +61,11 @@ and ground PASS observations in the current diff_intent. Unmatched coverage or
 observations leave acceptance unverified. Keep the original reviewer assessment
 in the audit and preserve independent structural settlement.
 
+Reject duplicate frozen declarations before the first provider call. A cold
+CODE criterion FAIL blocks overall clearance even with no structural debt.
+Preserve all three lanes when limiting census workers and budget every wave.
+Share only verified inert regular bytes, never working files or launch roots.
+
 Keep broad correctness review in PLAN and CODE at every round. Require a material
 consequence under the operator's stakes for blockers. PLAN challenges independent
 evals before design. CODE accepts demonstrated equivalent means within binding

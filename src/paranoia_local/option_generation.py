@@ -77,10 +77,16 @@ def parse_pair(reply: str, *, attempt: dict | None = None) -> list[str | None]:
                     {"slot": slot, "characters": len(value), "limit": arb.MAX_OPTION_CHARS}
                 )
             accepted.append(None)
+        elif value.isprintable() and MARKER.search(value.upper()):
+            if attempt is not None:
+                attempt.setdefault("omitted", []).append({"slot": slot, "reason": "protocol-marker"})
+            accepted.append(None)
         else:
             check_statement(value)
             accepted.append(value)
     if not any(accepted):
+        if any(len(value) <= arb.MAX_OPTION_CHARS for value in pair):
+            raise ArbitrationError("neither generated option is usable")
         raise ArbitrationError("both generated options exceed the statement limit")
     return accepted
 

@@ -168,15 +168,15 @@ def test_capture_reserve_boundaries(count, expected):
 
 
 def test_budget_equations_and_published_client_timeout():
-    assert h.PLAN_EVIDENCE_REQUIRED_WORK_SEC == 14_400
-    assert h.PLAN_EVIDENCE_TOTAL_TIMEOUT_SEC == 14_460
-    assert h.PLAN_REVIEW_TOTAL_TIMEOUT_SEC == 15_780
-    assert h.PLAN_REVIEW_CLIENT_TIMEOUT_SEC == 15_900
+    assert h.PLAN_EVIDENCE_REQUIRED_WORK_SEC == 19_800
+    assert h.PLAN_EVIDENCE_TOTAL_TIMEOUT_SEC == 19_860
+    assert h.PLAN_REVIEW_TOTAL_TIMEOUT_SEC == 21_180
+    assert h.PLAN_REVIEW_CLIENT_TIMEOUT_SEC == 21_300
     assert h.MAX_PLAN_EVIDENCE_MODEL_CALLS == 42
     root = Path(__file__).resolve().parents[1]
     for name in ["README.md", "docs/llm-reference.md"]:
         assert "8700" not in (root / name).read_text()
-        assert "15900" in (root / name).read_text()
+        assert "21300" in (root / name).read_text()
 
 
 @pytest.mark.asyncio
@@ -206,7 +206,7 @@ async def test_acceptance_client_uses_actual_derived_timeout(tmp_path, monkeypat
     monkeypatch.setattr(mcp.client.stdio, "stdio_client", streams)
     (tmp_path / "receipt.json").write_text("{}")
     await a.client({"tool":"critique_plan","request":{}}, tmp_path)
-    assert seen == [15900] == [h.PLAN_REVIEW_CLIENT_TIMEOUT_SEC]
+    assert seen == [21300] == [h.PLAN_REVIEW_CLIENT_TIMEOUT_SEC]
 
 
 @pytest.mark.parametrize("wrong", [None,"passage","index"])
@@ -257,12 +257,12 @@ def test_maximum_graph_has_200_sources_and_all_42_attempts(repo, monkeypatch):
     capture_fixture(monkeypatch, texts, clock=clock)
     ledger = []
     adapter = h._CapturedClaimEngine(Provider(shared), plan_text=plan, repo=repo,
-        plan_repo_path=None, deadline=14_460, clock=lambda: clock[0], attempt_ledger=ledger)
+        plan_repo_path=None, deadline=19_860, clock=lambda: clock[0], attempt_ledger=ledger)
     try:
         result = adapter.run("audit", repo, "test", "high", True)
         assert not result.error, result.text
         assert len(ledger) == adapter.model_calls == 42
-        assert clock[0] == 14_400
+        assert clock[0] == 19_800
         assert [r["role"] for r in ledger[:2]] == ["claim-discovery", "claim-discovery-validation-retry"]
         assert sum(r["role"] == "claim-binding" for r in ledger) == 10
         assert sum(r["role"] == "claim-attestation" for r in ledger) == 10
@@ -474,12 +474,12 @@ def test_issue150_recovery_guidance():
     assert "failed sibling is not retried" in pc.evidence_recovery(None, frozen=True)
 
 
-@pytest.mark.parametrize("remaining", [14_400,14_399])
+@pytest.mark.parametrize("remaining", [19_800,19_799])
 def test_complete_graph_admission_after_nonzero_setup(repo, remaining):
     adapter = h._CapturedClaimEngine(Provider({}), plan_text=PLAN, repo=repo,
         plan_repo_path=None, deadline=100+remaining, clock=lambda: 100)
     try:
-        if remaining == 14_400:
+        if remaining == 19_800:
             adapter._admit_complete_graph()
         else:
             with pytest.raises(pc.AuditError, match="complete maximum model-call graph"):
@@ -1125,7 +1125,7 @@ def test_native_attempt_replay_requires_observed_engine_call_and_valid_initial_r
 
     record = {"audit": {"attempt_ledger": []}, "reviews": []}
     profiles = [
-        ("claim-discovery", "evidence-discovery", 900, None, "discovery"),
+        ("claim-discovery", "evidence-discovery", 3600, None, "discovery"),
         ("claim-binding", "evidence-binding", 300, "discovery", "discovery"),
         ("claim-attestation", "evidence-text", 300, None, "attestation"),
     ]
@@ -1297,6 +1297,7 @@ def native_replay_receipt(tmp_path, monkeypatch, request):
         record.update(**fixture, reviews=[], captures=[])
     report = tracked_call()
     assert record["reviews"][0]["prompt"].startswith("You are the authoritative external-claim phase")
+    assert "Never web-search private details" in record["reviews"][0]["prompt"]
     (audit_path,) = (directory / "logs").glob("*-critique_plan-*.json")
     audit = json.loads(audit_path.read_bytes())
     state_path = "state/lineages/" + native.LINEAGE + ".json"

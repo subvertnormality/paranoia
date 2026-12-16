@@ -6,6 +6,7 @@ continues to own cache authority and the atomic canonical state transition.
 """
 from __future__ import annotations
 
+import os
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from typing import Any, Callable, Sequence
@@ -37,7 +38,11 @@ def namespace_lane(
     *, session_ref: str | None = None, engine_name: str | None = None,
 ) -> LaneResult:
     """Give validated response-local finding IDs their existing lane namespace."""
-    renamed = {finding["id"]: f"{lane}:{finding['id']}" for finding in manifest["findings"]}
+    prefix = lane + ":"
+    renamed = {fid: prefix + fid.removeprefix(prefix)
+               for fid in (finding["id"] for finding in manifest["findings"])}
+    if len(set(renamed.values())) != len(renamed):
+        raise rc.CensusError(f"{lane} finding IDs collide after lane qualification")
     for finding in manifest["findings"]:
         finding["id"] = renamed[finding["id"]]
     for coverage in manifest["coverage"]:
@@ -91,11 +96,18 @@ def _raise_failures(
     raise error
 
 
+def worker_count() -> int:
+    value = os.environ.get("PARANOIA_CENSUS_WORKERS", "3")
+    if value not in ("1", "2", "3"):
+        raise rc.CensusError("PARANOIA_CENSUS_WORKERS must be 1, 2 or 3")
+    return int(value)
+
+
 def collect(lanes: Sequence[str], run_lane: Callable[[str], LaneResult]) -> CensusResult:
     """Join every admitted lane before returning or raising, in canonical lane order."""
     rows: list[LaneResult] = []
     errors: list[tuple[str, rc.CensusError]] = []
-    with ThreadPoolExecutor(max_workers=3) as pool:
+    with ThreadPoolExecutor(max_workers=worker_count()) as pool:
         pending = {telemetry.submit(pool, run_lane, lane): lane for lane in lanes}
         for future in as_completed(pending):
             try:

@@ -1043,6 +1043,7 @@ def settle_state(state: dict[str, Any], settlement: dict[str, Any], *, phase: st
 
 def trailer(
     state: dict[str, Any], *,
+    failed_outcome: bool = False,
     class_first_rounds: Mapping[str, int] | None = None,
     reopened_class_ids: Sequence[str] = (),
     session_ref: str | None = None,
@@ -1158,6 +1159,9 @@ def trailer(
         lines.append(
             "CONVERGENCE: BLOCKED — an independent strongest-model cold final is required."
         )
+    elif phase == "clear" and not debt and failed_outcome:
+        lines.append("BETA-ACCEPTANCE: withheld — structural review is clear but outcome acceptance failed.")
+        lines.append("CONVERGENCE: BLOCKED — repair the failed contract criteria and review again.")
     elif phase == "clear" and not debt:
         record = state["acceptance"]
         lines.append(
@@ -1185,8 +1189,30 @@ _OBSERVATION = re.compile(rf"({_NAMED_ID}|[0-9]+)[:.)](?=\s|$)")
 _SENTENCE_END = re.compile(rf"\.\s+(?={_OBSERVATION.pattern})")
 
 
+def _criterion_text(contract: str) -> str:
+    # Quoted prose references are not declarations. Preserve line coordinates,
+    # including standalone or Markdown-styled IDs whose meaning is ambiguous.
+    return re.sub(
+        r'"[^"\n]*"|“[^”\n]*”|`[^`\n]*`',
+        lambda m: " " if re.search(rf"[^\W\d_]+\b.*?\b{_NAMED_ID}\b", m[0])
+        and not re.search(_NAMED_ID + r"\s*[:.)]", m[0]) else m[0],
+        contract,
+    )
+
+
+def validate_criterion_declarations(contract: str) -> None:
+    seen: dict[str, int] = {}
+    for number, line in enumerate(_criterion_text(contract).split("\n"), 1):
+        for label in _CRITERION.findall(line):
+            if label in seen:
+                raise ValueError(f"Duplicate frozen ID {label} on lines {seen[label]} and {number}. "
+                                 "Give each criterion a unique ID before starting round 1.")
+            seen[label] = number
+
+
 def _criterion_ids(contract: str, intent: str) -> list[str]:
     """A caller may identify an existing flat numbered list, never renumber it."""
+    contract = _criterion_text(contract)
     named = _CRITERION.findall(contract)
     # A differently formatted ID must not silently shrink the inventory.
     # Only letters and numbers join tokens. Markdown can use underscores for emphasis.

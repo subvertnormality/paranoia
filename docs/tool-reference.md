@@ -25,6 +25,18 @@ cannot grant edit permission, schedule an automatic repair or publish code.
 
 ## Shared review arguments
 
+The server accepts `PARANOIA_CENSUS_WORKERS` of 1, 2 or 3 (default).
+Each wave allows 1,800 seconds per lane plus 600 for format repair.
+Consolidation and its validation retry each allow 1,200 seconds.
+Verified PLAN discovery and its retry each allow 3,600 seconds.
+Keep the client timeout at or above 21,300 seconds.
+
+Both reviews accept `review_triage` as an object. Use the printed checkpoint
+and a blockers array of objects with string fields `id`, `basis`, `check`
+and `consequence`. Stale tokens leave the round paused.
+Duplicate criterion declarations stop contract capture with line numbers.
+A frozen CODE criterion FAIL blocks clearance independently of structural debt.
+
 `critique_branch`, `critique_plan`, `query`, and `rebut` accept these overrides:
 
 | Argument | Values | Default |
@@ -277,12 +289,12 @@ With no hints the creators use the shared specification alone. Keep alternatives
 out of shared inputs and hinted files to avoid anchoring. Creators receive no
 candidate list, web search or peer response.
 
-If one generated statement exceeds 1,200 characters after trimming,
+If one generated statement exceeds 1,200 characters after trimming or contains a protocol marker,
 Paranoia drops it and keeps its valid sibling without truncation or a
 retry. The report names the vendor, original slot and length. The audit
 records these details in `generation.attempts` under that vendor's `omitted`
 list and keeps the original reply. Each vendor must still supply a usable
-option. Two oversized statements from one vendor, a malformed pair or
+option. Two unusable statements from one vendor, a malformed pair or
 fewer than two distinct combined choices stop the run before voting.
 Caller options over the limit still fail before generation.
 

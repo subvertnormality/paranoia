@@ -6,6 +6,8 @@ import subprocess
 
 import pytest
 
+from tests.test_issue115_history import restore_replay_cleanup_metadata
+
 ROOT = Path(__file__).resolve().parents[1]
 BASE = "bdeb5d16a2614bf2e488493a75088fabc67b754f"
 RECORDS = (
@@ -42,5 +44,7 @@ def test_issue133_refresh_preserves_original_native_evidence(prefix):
     original = json.loads(subprocess.run(["git", "show", f"{BASE}:{path.relative_to(ROOT).as_posix()}"],
                                         cwd=ROOT, check=True, capture_output=True, text=True).stdout)
     current = deepcopy(json.loads(path.read_text()))
+    if prefix == "plan_review_reliability":
+        restore_replay_cleanup_metadata(current)
     _restore_allowances(original, current)
     assert current == original

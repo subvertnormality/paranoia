@@ -149,8 +149,14 @@ the tag's guides. Check the connected server's tools before sending requests.
 
 Follow [setup](../README.md#quickstart) in the environment that runs the host.
 For a Claude Code host, confirm `--engine codex`. For a Codex host, confirm
-`--engine claude` and `tool_timeout_sec = 15900`. Check both provider CLIs for
+`--engine claude` and `tool_timeout_sec = 21300`. Check both provider CLIs for
 arbitration. A successful listing confirms discovery only.
+
+Send `review_triage` as a JSON object with `checkpoint` and `blockers`.
+Retry the pending round with the current token. Never stringify the object.
+Resolve duplicate contract IDs before round 1. A failed cold criterion blocks
+overall clearance even with zero structural debt. For provider throttling see
+[server setup](../README.md#quickstart).
 
 If a verified plan round reports local admission failure with zero claim calls,
 check `PLAN-PREPARATION` and the audit's `preparation_ms`. If setup exceeded

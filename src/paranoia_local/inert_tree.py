@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import stat
 import tempfile
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -78,7 +79,58 @@ def _entries(repo: Path, snapshot: str) -> list[TreeEntry]:
     return entries
 
 
-def materialize(repo: Path, snapshot: str, root: Path) -> MaterializedTree:
+def _shared_directory(parent: Path) -> Path | None:
+    """Share only between concurrent workspaces belonging to this operator."""
+    if not hasattr(os, "getuid"):
+        return None
+    directory = parent / f"paranoia-blobs-{os.getuid()}"
+    try:
+        directory.mkdir(mode=0o700, exist_ok=True)
+        info = directory.lstat()
+        if (stat.S_ISDIR(info.st_mode) and info.st_uid == os.getuid()
+                and stat.S_IMODE(info.st_mode) == 0o700):
+            return directory
+    except OSError:
+        pass
+    return None
+
+
+def _reuse_blob(shared: Path, target: Path, data: bytes) -> bool:
+    try:
+        os.link(shared, target, follow_symlinks=False)
+    except OSError:
+        return False
+    info = target.lstat()
+    if (stat.S_ISREG(info.st_mode) and stat.S_IMODE(info.st_mode) == 0o444
+            and info.st_size == len(data) and target.read_bytes() == data):
+        return True
+    target.unlink()
+    return False
+
+
+def _write_blob(target: Path, data: bytes, shared: Path | None) -> None:
+    # Only link files created here, never the working tree or Git object store.
+    if shared is not None and _reuse_blob(shared, target, data):
+        return
+
+    with target.open("xb") as stream:
+        stream.write(data)
+    target.chmod(0o444)
+    if shared is not None:
+        try:
+            # Publish a fully written file atomically. If another writer won,
+            # use its copy so simultaneous starts share the large files too.
+            os.link(target, shared)
+        except FileExistsError:
+            target.unlink()
+            if not _reuse_blob(shared, target, data):
+                _write_blob(target, data, None)
+        except OSError:
+            pass  # Plain read-only copy on filesystems without hardlinks.
+
+
+def materialize(repo: Path, snapshot: str, root: Path, *,
+                shared: Path | None = None, used: set[Path] | None = None) -> MaterializedTree:
     inert_git.require_supported_version()
     root.mkdir(parents=True, exist_ok=False)
     repository = root / "repository"
@@ -102,8 +154,11 @@ def materialize(repo: Path, snapshot: str, root: Path) -> MaterializedTree:
             else:
                 rendered = data
                 record_kind = "executable" if mode == "100755" else "file"
-            target.write_bytes(rendered)
-            target.chmod(0o444)
+            link = None
+            if shared is not None and used is not None and mode != "120000":
+                link = shared / oid
+                used.add(link)
+            _write_blob(target, rendered, link)
             manifest_rows.append({
                 "path": raw_path.decode("utf-8", errors="backslashreplace"),
                 "kind": record_kind,
@@ -151,22 +206,25 @@ def materialize(repo: Path, snapshot: str, root: Path) -> MaterializedTree:
 def materialized(repo: Path, snapshot: str) -> Iterator[MaterializedTree]:
     parent = Path(tempfile.mkdtemp(prefix="paranoia-evidence-"))
     root = parent / "evidence"
+    used: set[Path] = set()
     try:
-        yield materialize(repo, snapshot, root)
+        yield materialize(repo, snapshot, root, shared=_shared_directory(parent.parent), used=used)
     finally:
         shutil.rmtree(parent, ignore_errors=True)
+        for link in used:
+            try:
+                if link.lstat().st_nlink == 1:
+                    link.unlink()
+            except OSError:
+                pass
 
 
 @contextmanager
 def evidence_workspace(repo: Path, snapshot: str) -> Iterator[EvidenceWorkspace]:
-    parent = Path(tempfile.mkdtemp(prefix="paranoia-evidence-"))
-    try:
-        tree = materialize(repo, snapshot, parent / "evidence")
-        launch = parent / "launch"
+    with materialized(repo, snapshot) as tree:
+        launch = tree.root.parent / "launch"
         launch.mkdir()
         (launch / "repository").symlink_to(tree.repository, target_is_directory=True)
         (launch / "EVIDENCE_MANIFEST.json").symlink_to(tree.manifest)
         (launch / "HISTORY.txt").symlink_to(tree.history)
         yield EvidenceWorkspace(launch=launch, tree=tree)
-    finally:
-        shutil.rmtree(parent, ignore_errors=True)

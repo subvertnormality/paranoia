@@ -46,7 +46,7 @@ from .worktree import worktree_at
 Clock = Callable[[], str]
 
 PLAN_EVIDENCE_PHASE_TIMEOUT_SEC = 300
-PLAN_EVIDENCE_DISCOVERY_TIMEOUT_SEC = 900
+PLAN_EVIDENCE_DISCOVERY_TIMEOUT_SEC = 3600
 PLAN_EVIDENCE_NON_MODEL_RESERVE_SEC = 300
 PLAN_SOURCES_PER_CAPTURE_RESERVE = 100
 MAX_PLAN_CAPTURE_SOURCES = 200
@@ -92,7 +92,7 @@ PROPOSAL_INITIAL_TIMEOUT_SEC = 900
 PROPOSAL_RETRY_TIMEOUT_SEC = 300
 PROPOSAL_LOCAL_RESERVE_SEC = 30
 PROPOSAL_TOTAL_RESERVE_SEC = 1230
-PROPOSAL_WHOLE_CALL_SECONDS = 8400
+PROPOSAL_WHOLE_CALL_SECONDS = 12_000
 MAX_PROPOSAL_PROMPT_CHARS = 1_000_000
 # Beta (docs/beta-tiered-review-plan.md): omission selects automatic eligibility rather
 # than a boolean default; see review_policy.proposal_mode.
@@ -104,7 +104,20 @@ item and active class for sibling occurrences, cross-reference contradictions, a
 created by the repairs. Report every discovered defect through the existing governing-finding and
 classification fields. This broader search is not clearance; an independent cold final remains
 required after blocking debt closes."""
-STAGED_CENSUS_RESERVE_SEC = 4320
+STAGED_CENSUS_RESERVE_SEC = (
+    STAGED_CENSUS_LANE_TIMEOUT_SEC + STAGED_FORMAT_RETRY_TIMEOUT_SEC
+    + 2 * STAGED_CONSOLIDATION_TIMEOUT_SEC + PLAN_TEARDOWN_RESERVE_SEC
+)
+
+
+def _census_reserve() -> int:
+    workers = census.worker_count()
+    waves = (3 + workers - 1) // workers
+    return STAGED_CENSUS_RESERVE_SEC + (waves - 1) * (
+        STAGED_CENSUS_LANE_TIMEOUT_SEC + STAGED_FORMAT_RETRY_TIMEOUT_SEC
+    )
+
+
 STAGED_FOLLOWUP_RESERVE_SEC = 3120
 PLAN_BINDING_MARKER = "=== PLAN EVIDENCE BINDING JSON ==="
 MAX_PLAN_BINDING_BATCH_CHARS = 400_000
@@ -286,6 +299,7 @@ def _reserve_branch_contract(
                     "use a new explicit lineage"
                 )
             if supplied is not None:
+                rc.validate_criterion_declarations(supplied.original)
                 authority = {
                     "version": BRANCH_CONTRACT_VERSION,
                     "present": True, "digest": supplied.digest,
@@ -1374,9 +1388,9 @@ def _engine_failure_error(
     return error
 
 
-def _census_source_coverage(source_ids: Sequence[str]) -> str:
+def _census_source_coverage(source_ids: Sequence[str], sources: census.CensusSources | None = None) -> str:
     inventory = json.dumps(list(source_ids), ensure_ascii=False, separators=(",", ":"))
-    return (
+    coverage = (
         f"Expected census source IDs ({len(source_ids)}): {inventory}\n"
         "Each ID names a validated lane finding. Before replying, check that the union "
         "of governing_findings[*].source_ids equals this complete inventory, including "
@@ -1384,6 +1398,19 @@ def _census_source_coverage(source_ids: Sequence[str]) -> str:
         "Use separate governing rows for distinct findings. Return an empty "
         "governing_findings array only when the inventory is empty."
     )
+    if sources is not None:
+        required = {
+            cid: sources.assessment_findings[cid]
+            for cid, verdict in sources.assessment_verdicts.items() if verdict == "violated"
+        }
+        if required:
+            coverage += (
+                "\nRequired existing_class bindings (class_id to exact source_id): "
+                + json.dumps(required, ensure_ascii=False)
+                + ". Use one governing finding per listed class. one_off cannot satisfy "
+                "these bindings. Copy each source_id verbatim without adding a lane prefix."
+            )
+    return coverage
 
 
 def _staged_call(
@@ -1459,17 +1486,18 @@ def _staged_call(
             error.attempts = attempts  # type: ignore[attr-defined]
             error.rejected_payloads = rejected  # type: ignore[attr-defined]
             raise error
+        retry_timeout = timeout if role == "consolidation" else min(STAGED_FORMAT_RETRY_TIMEOUT_SEC, timeout)
         retry = engine.resume(
             review.session_ref,
             retry_prompt,
             cwd, model, effort, web_search,
-            timeout=min(STAGED_FORMAT_RETRY_TIMEOUT_SEC, timeout),
+            timeout=retry_timeout,
             response_schema=response_schema,
             **_progress_kwargs(on_progress),
         )
         attempts.append(_attempt(
             f"{role}-validation-retry", engine, retry, sequence=retry_sequence,
-            requested_timeout_sec=min(STAGED_FORMAT_RETRY_TIMEOUT_SEC, timeout),
+            requested_timeout_sec=retry_timeout,
             model=model, effort=effort,
         ))
         if retry.error:
@@ -2760,7 +2788,7 @@ def _staged_structural_review(
                 on_progress("reusing validated census lanes after settlement rejection")
         closure.staged_manifests = manifests
         sources = census.CensusSources.capture(manifests)
-        source_coverage = "\n\n" + _census_source_coverage(sources.source_ids)
+        source_coverage = "\n\n" + _census_source_coverage(sources.source_ids, sources)
         consolidation_body = json.dumps({
             "role": "census", "stakes": stakes, "manifests": manifests,
             "active_classes": active_classes,
@@ -3043,6 +3071,11 @@ def _staged_structural_review(
         session_ref=review.session_ref,
         reopened_class_ids=all_reopened,
         correction_gates=correction_gates,
+        failed_outcome=(
+            mode == cc.BRANCH_MODE and phase == "final"
+            and bool((lineage.branch_contract or {}).get("present"))
+            and any(row["status"] == "FAIL" for row in settlement.get("outcome", {}).get("criteria", []))
+        ),
     )
     trailer = review_triage.notice(lineage, plan=mode == cc.PLAN_MODE) + trailer
     attempts.sort(key=lambda item: item.sequence or 0)
@@ -3051,6 +3084,7 @@ def _staged_structural_review(
 
 def _staged_success_trailer(
     *, lineage: cc.Lineage, state: dict[str, Any], mode: str,
+    failed_outcome: bool = False,
     register_status: str, minted: list[str], attempts: list[rc.Attempt],
     claims_enabled: bool, session_ref: str | None = None,
     reopened_class_ids: tuple[str, ...] = (),
@@ -3062,6 +3096,7 @@ def _staged_success_trailer(
     )
     structural_trailer = rc.trailer(
         state,
+        failed_outcome=failed_outcome,
         class_first_rounds={
             item.class_id: item.first_round for item in lineage.blocking()
         },
@@ -4306,7 +4341,7 @@ def critique_plan(
                         normalized_structural_state,
                         snapshot=structural_snapshot,
                     )
-                    else STAGED_CENSUS_RESERVE_SEC
+                    else _census_reserve()
                     if staged_phase == "census"
                     else STAGED_FOLLOWUP_RESERVE_SEC
                 )
@@ -4661,6 +4696,16 @@ def _verify_plan_claims(
     prompt = (
         pc.targeted_audit_instructions(plan_text, prior_state, stakes, frozen)
         if targeted else pc.audit_instructions(plan_text, prior_state, stakes)
+    )
+    heading, _, instructions = prompt.partition("\n")
+    prompt = (
+        heading + "\n"
+        "Exclude review-lineage facts (rounds, severities, sessions and arbitration "
+        "outcomes) and private repository facts (commit contents, diffs, tests and "
+        "issue history) from external discovery. Never web-search private details. "
+        "When a sentence also relies on an external API, Git or pytest behavior, "
+        "verify that external proposition separately. Preserve prior claim accounting.\n\n"
+        + instructions
     )
     claim_engine: Any = engine
     captured_engine: _CapturedClaimEngine | None = None

@@ -80,6 +80,47 @@ def assessment(status="PASS", *, complete=True):
     }
 
 
+def test_failed_contract_blocks_even_when_only_finding_is_out_of_scope(make_case, monkeypatch):
+    h = make_case("branch")
+    h.repair()
+    decide = h.provider._decision
+
+    def fail(task, role, defective):
+        value = json.loads(decide(task, role, defective))
+        if role == "final":
+            value["outcome"] = assessment("FAIL")
+            value["governing_findings"].append({
+                "id": "missed", "severity": "OUT-OF-SCOPE", "summary": "Wrong value",
+                "evidence": [h.provider.anchor], "remedy": "Export two.",
+                "classification": {"kind": "one_off", "reason": "One scalar."},
+            })
+            value["coverage"][0].update(status="finding", finding_ids=["missed"])
+        return wire(value)
+
+    monkeypatch.setattr(h.provider, "_decision", fail)
+    h.review(plan_text="C1: export two.", propose_patch=False)
+    report = h.review(propose_patch=False)
+    assert "Outcome acceptance: FAIL" in report
+    assert h.state()["phase"] == "clear"
+    for text in (report, h.audit()["rendered_trailer"]):
+        assert "BETA-ACCEPTANCE: qualified" not in text
+        assert verdict(text).startswith("CONVERGENCE: BLOCKED")
+
+
+def test_reject_duplicate_before_freeze(make_case):
+    h = make_case("branch")
+    with pytest.raises(ValueError, match="C1 on lines 1 and 3"):
+        h.review(plan_text="C1: read two.\nTitle\nC1: write two.", propose_patch=False)
+    assert not h.provider.calls
+    h.review(round=1, plan_text="C1: read two.", propose_patch=False)
+
+
+def test_quoted_references_do_not_create_criteria():
+    plan = 'C1: compare "round 1, C16" and “round 2, C25”.\nC2: run the check.'
+    assert rc._criterion_ids(plan, "") == ["C1", "C2"]
+    assert not rc._criterion_ids(plan + "\n**C3**: invalid", "")
+
+
 def test_consumer_contract_through_final(make_case, monkeypatch):
     plan = make_case("plan")
     contract = "C1: app.value must equal two. Check by reading app.value. Suggested: add one to one."
@@ -534,12 +575,21 @@ def test_triage_checkpoint(make_case, monkeypatch, proposals, logging):
     from paranoia_local import server
     from jsonschema import Draft202012Validator
     schema = next(tool.inputSchema for tool in server.TOOLS if tool.name == "critique_branch")
+    for tool in server.TOOLS:
+        if tool.name in {"critique_plan", "critique_branch"}:
+            triage = Draft202012Validator(tool.inputSchema["properties"]["review_triage"])
+            triage.validate(record)
+            triage.validate(dict(record, checkpoint="old"))  # Handler checks freshness.
+            assert not triage.is_valid(json.dumps(record))
+            assert not triage.is_valid(dict(record, blockers=[{}]))
     for bad in (None, template, json.dumps(record), dict(record, checkpoint="old"), dict(record, blockers=[]),
                 dict(record, blockers=[row, row]), dict(record, extra=True),
                 *(dict(record, blockers=[dict(row, **changes)]) for changes in (
                     dict(basis="C2"), dict(id="bad"), dict(check=" "), dict(consequence="a"*601),
                     dict(extra=True), dict(check="\ud800")))):
-        Draft202012Validator(schema).validate(dict(repo_path=str(h.repo), round=20, review_triage=bad))
+        if not isinstance(bad, dict):
+            assert not Draft202012Validator(schema).is_valid(
+                dict(repo_path=str(h.repo), round=20, review_triage=bad))
         paused = h.review(round=20, review_triage=bad)
         assert "REVIEW-PAUSED" in paused and token in paused and debt["id"] in paused
     assert path.read_bytes() == before and len(h.provider.calls) == calls
