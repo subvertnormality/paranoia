@@ -163,6 +163,12 @@ def test_quoted_references_do_not_create_criteria():
     assert rc._criterion_ids('C1: Display "2026 review, C16" exactly.', "") == ["C1"]
     sizes = 'C1: Accept 6" displays. C2: Reject 4" displays.'
     assert rc._criterion_ids(sizes, "") == ["C1", "C2"]
+    csv = 'C1: Read a double quote (") from CSV. C2: Write a double quote (") to CSV.'
+    assert rc._criterion_ids(csv, "") == ["C1", "C2"]
+    _, complete = supported(assessment()["criteria"], csv, "C1: consumer read two")
+    assert not complete
+    with pytest.raises(ValueError, match="Duplicate frozen ID C1"):
+        rc.validate_criterion_declarations(csv.replace("C2:", "C1:"))
 
 
 def test_consumer_contract_through_final(make_case, monkeypatch):
@@ -695,7 +701,8 @@ def test_plan_checkpoint_on_one_off_debt(make_case, monkeypatch):
     assert "NOT-BLOCKED" in verdict(h.review(round=11, propose_patch=False))
 
 
-def test_quote_only_reassessment(make_case, monkeypatch):
+@pytest.mark.parametrize("changed_scope", [{"focus": "Inspect a different issue"}, {"web_search": True}])
+def test_quote_only_reassessment(make_case, monkeypatch, changed_scope):
     h = make_case("branch")
     h.repair()
     original = h.provider._decision
@@ -738,7 +745,7 @@ def test_quote_only_reassessment(make_case, monkeypatch):
     updated = dict(opts, diff_intent=opts["diff_intent"].replace("twice.", "once."))
     assert "Outcome acceptance: PASS" in h.review(**updated)
     assert len(h.provider.calls) == 8 and h.provider.calls[-1]["role"] == "final"
-    h.review(**updated, focus="Inspect a different issue")
+    h.review(**updated, **changed_scope)
     assert len(h.provider.calls) == 12 and h.provider.calls[-1]["role"] == "census"
 
 

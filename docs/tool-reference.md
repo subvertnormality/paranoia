@@ -69,8 +69,9 @@ the global `effort`, then the release family default (Fable medium, Astra/Sol/Op
 `[effort_by_model]` key, and other configured keys still apply. Unknown families or
 values are rejected before any provider call. An explicit `model` pins every structural
 phase and is reported as `custom-override`; an effort setting is `custom-override` only
-when it changes the cold final's release effort, so `{"sol": "high"}` stays qualified. Claim discovery/binding/attestation,
-one-shot review, `query` and `rebut` keep the call-level `model`/`effort`. Model IDs are
+when it changes the cold final's release effort, so `{"sol": "high"}` stays qualified. Claim discovery,
+attestation, one-shot review, `query` and `rebut` keep the call-level `model`/`effort`.
+Passage selection follows `binding_policy` and defaults to Terra or Sonnet. Model IDs are
 release-pinned and passed verbatim; an unsupported model is a visible staged execution
 failure, never a silent substitution. The Sol 6.2 correction route was qualified
 with CLI 0.169.0. If Astra works but Sol is unavailable,

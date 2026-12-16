@@ -315,11 +315,12 @@ def normalize_state(raw: Any, *, stakes: str, snapshot: str,
         # Pre-owner state cannot establish which reviewer earned the pending final.
         # Re-enter broad review once rather than let any later engine clear it.
         set_phase(out, "census")
-    if out["phase"] == "clear" and out.get("snapshot_digest") != snapshot:
+    prior_scope = out["acceptance"].get("code_scope") if accepted_clear(out) else None
+    scope_changed = prior_scope is not None and prior_scope != code_scope
+    if out["phase"] == "clear" and (out.get("snapshot_digest") != snapshot or scope_changed):
         # The existing clear-state transition schedules a fresh cold final.
         # Never carry acceptance from a different evidence packet into it.
-        if (code_scope is not None and accepted_clear(out)
-                and out["acceptance"].get("code_scope") == code_scope
+        if (code_scope is not None and prior_scope == code_scope
                 and not any(key in out for key in ("staged_failure", "validation_debt", "format_debt"))
                 and not any(row["status"] == "open" and row["severity"] in sp.BLOCKING
                             for row in validated_debt)):
@@ -1210,10 +1211,14 @@ def _criterion_text(contract: str) -> str:
     # including standalone or Markdown-styled IDs whose meaning is ambiguous.
     def quoted(match: re.Match[str]) -> str:
         content = match[0][1:-1]
+        # Only recognize references in a single prose phrase. Do not
+        # consume punctuation-delimited literals or cross a sentence boundary.
+        if not re.match(r"[^\W_]", content) or re.search(r"[.!?;]\s", content):
+            return match[0]
         first = re.search(rf"\b{_NAMED_ID}\b", content)
-        if first and re.search(r"[^\W\d_]", content[:first.start()]):
-            return " "
-        return match[0]
+        if not first or not re.search(r"[^\W\d_]", content[:first.start()]):
+            return match[0]
+        return re.sub(rf"\b{_NAMED_ID}\b", " ", match[0])
 
     # A measurement such as 6" cannot open a quoted span across a declaration.
     return re.sub(r'(?<!\w)(?:"[^"\n]*"|“[^”\n]*”|`[^`\n]*`)(?!\w)', quoted, contract)
