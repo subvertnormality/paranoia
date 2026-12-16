@@ -37,16 +37,20 @@ def _qualified_id(lane: str, finding_id: str) -> str:
     return prefix + finding_id.removeprefix(prefix)
 
 
+def qualified_ids(lane: str, manifest: dict[str, Any]) -> dict[str, str]:
+    renamed = {row["id"]: _qualified_id(lane, row["id"]) for row in manifest["findings"]}
+    if len(set(renamed.values())) != len(renamed):
+        raise rc.CensusError(f"{lane} finding IDs collide after lane qualification")
+    return renamed
+
+
 def namespace_lane(
     lane: str, manifest: dict[str, Any], attempts: list[rc.Attempt],
     rejected_payloads: list[dict[str, Any]], member_coverage: dict[str, list[str]],
     *, session_ref: str | None = None, engine_name: str | None = None,
 ) -> LaneResult:
     """Give validated response-local finding IDs their existing lane namespace."""
-    renamed = {fid: _qualified_id(lane, fid)
-               for fid in (finding["id"] for finding in manifest["findings"])}
-    if len(set(renamed.values())) != len(renamed):
-        raise rc.CensusError(f"{lane} finding IDs collide after lane qualification")
+    renamed = qualified_ids(lane, manifest)
     for finding in manifest["findings"]:
         finding["id"] = renamed[finding["id"]]
     for coverage in manifest["coverage"]:

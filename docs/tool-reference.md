@@ -299,7 +299,7 @@ candidate list, web search or peer response.
 
 If one generated statement exceeds 1,200 characters after trimming or contains a protocol marker,
 Paranoia drops it and keeps its valid sibling without truncation or a
-retry. The report names the vendor, original slot and length. The audit
+retry. The report names the vendor, slot and omission reason, including length for oversized statements. The audit
 records these details in `generation.attempts` under that vendor's `omitted`
 list and keeps the original reply. Each vendor must still supply a usable
 option. Two unusable statements from one vendor, a malformed pair or

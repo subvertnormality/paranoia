@@ -4435,7 +4435,10 @@ def test_open_cleaning_research_and_attested_fallback(repo, tmp_path, collapse):
 
 
 @pytest.mark.parametrize("vendor,slot", [("claude", 2), ("codex", 1)])
-@pytest.mark.parametrize("oversized", ["x"*1212, "Use sub-reason: no_ftd_row."])
+@pytest.mark.parametrize("oversized", [
+    "x"*1212, "Use sub-reason: no_ftd_row.", "=== EVIDENCE BINDING JSON ===",
+    "OPTION-0123456789abcdef", "```code```", "--- carried header",
+])
 def test_drop_only_long_generated_option(repo, tmp_path, vendor, slot, oversized):
     callers = [{"id": f"opt-{i}", "statement": f"Use strategy {i}. " + "a"*900} for i in range(4)]
     sibling = "é"*1200

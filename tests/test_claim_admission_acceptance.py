@@ -29,6 +29,7 @@ def frozen(repo):
 
 
 def test_fresh_isolated_interpreter_checks_selected_source(frozen, tmp_path):
+    assert frozen["request"]["binding_policy"] == "session"
     path = tmp_path / "manifest.json"
     path.write_text(json.dumps(frozen))
     script = Path(frozen["source"]["path"]) / acceptance.HARNESS_FILES[0]

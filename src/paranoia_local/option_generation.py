@@ -43,17 +43,22 @@ MARKER = re.compile(
 )
 
 
+def _has_protocol_marker(text: str) -> bool:
+    return bool(
+        text.startswith(("[", "{", "---"))
+        or "===" in text or "```" in text
+        or MARKER.search(text.upper())
+        or re.search(r"SOURCE:\s*src-[0-9a-f]{16}|OPTION-[0-9a-f]{16}", text, re.I)
+    )
+
+
 def check_statement(text: str) -> None:
     text.encode("utf-8")
     if not 1 <= len(text) <= arb.MAX_OPTION_CHARS:
         raise ArbitrationError(
             f"option statement is {len(text)} characters (expected 1–{arb.MAX_OPTION_CHARS})"
         )
-    if (not text.isprintable()
-            or text.startswith(("[", "{", "---"))
-            or "===" in text or "```" in text
-            or MARKER.search(text.upper())
-            or re.search(r"SOURCE:\s*src-[0-9a-f]{16}|OPTION-[0-9a-f]{16}", text, re.I)):
+    if not text.isprintable() or _has_protocol_marker(text):
         raise ArbitrationError("expected a single printable option without protocol markers")
 
 
@@ -77,7 +82,7 @@ def parse_pair(reply: str, *, attempt: dict | None = None) -> list[str | None]:
                     {"slot": slot, "characters": len(value), "limit": arb.MAX_OPTION_CHARS}
                 )
             accepted.append(None)
-        elif value.isprintable() and MARKER.search(value.upper()):
+        elif value.isprintable() and _has_protocol_marker(value):
             if attempt is not None:
                 attempt.setdefault("omitted", []).append({"slot": slot, "reason": "protocol-marker"})
             accepted.append(None)

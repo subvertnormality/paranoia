@@ -321,8 +321,8 @@ can apply a justified correction before the next round.
 ## Failure behavior
 
 Discovery and audit JSON use concrete literals, never pseudo-enums. Discovery receives at most one
-same-session correction. Capture is server-controlled. Binding then resumes that exact discovery
-session with browsing disabled and likewise receives at most one correction; a corrected response
+same-session correction. Capture is server-controlled. Binding uses fresh workers by default.
+Browsing stays disabled. The reviewer gets at most one correction. A corrected response
 must pass the same capture and attestation gates as the first. If correction still fails,
 diagnostics include the reason, output hash, and bounded excerpt. Frozen supported packets remain
 usable and successful evidence work is persisted before structural review, so a later structural

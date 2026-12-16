@@ -2365,6 +2365,9 @@ def _validate_census_lane(
         )
     except sp.ProtocolError as exc:
         issues.extend(str(exc).splitlines())
+    if not canonical and not issues:
+        # Check inside the validated call so a collision gets the lane retry and audit.
+        census.qualified_ids(lane, parsed)
     trusted_roots = None
     repository_alias = cwd / "repository"
     if mode == cc.PLAN_MODE and repository_alias.is_symlink():
@@ -3403,6 +3406,8 @@ def critique_branch(
     # scope; ROUND (per-call, raised each convergence round) orders tracked reviews.
     closure_on = bool(resolve("class_closure", arguments.get("class_closure"), cfg, True))
     _require_converge(converge, closure_on)
+    if closure_on:
+        census.worker_count()
     if "prior_proposal_disposition" in arguments and not closure_on:
         raise ValueError("prior_proposal_disposition requires tracked review")
     if proposal_requested and (not converge or not closure_on or include_unc):
@@ -3929,6 +3934,8 @@ def critique_plan(
     # before repository/provider capability admission so an unsupported request cannot
     # spend a CLI probe or evidence call.
     closure_on = bool(arguments.get("class_closure", True))
+    if closure_on:
+        census.worker_count()
     if "prior_proposal_disposition" in arguments and not closure_on:
         raise ValueError("prior_proposal_disposition requires tracked review")
     if proposal_requested and not closure_on:
@@ -4348,7 +4355,7 @@ def critique_plan(
                         normalized_structural_state,
                         snapshot=structural_snapshot,
                     )
-                    else _census_reserve()
+                    else (_census_reserve() if closure_on else STAGED_CENSUS_RESERVE_SEC)
                     if staged_phase == "census"
                     else STAGED_FOLLOWUP_RESERVE_SEC
                 )

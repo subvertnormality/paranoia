@@ -1194,8 +1194,8 @@ def _criterion_text(contract: str) -> str:
     # including standalone or Markdown-styled IDs whose meaning is ambiguous.
     return re.sub(
         r'"[^"\n]*"|“[^”\n]*”|`[^`\n]*`',
-        lambda m: " " if re.search(rf"[^\W\d_]+\b.*?\b{_NAMED_ID}\b", m[0])
-        and not re.search(_NAMED_ID + r"\s*[:.)]", m[0]) else m[0],
+        lambda m: " " if re.match(rf"^.[ \t]*[^\W\d_]+\b.*?\b{_NAMED_ID}\b", m[0])
+        else m[0],
         contract,
     )
 

@@ -107,6 +107,41 @@ def test_failed_contract_blocks_even_when_only_finding_is_out_of_scope(make_case
         assert verdict(text).startswith("CONVERGENCE: BLOCKED")
 
 
+def test_collision_repaired_in_lane_with_audit(make_case, monkeypatch):
+    from paranoia_local.engines import Review
+    from tests.test_review_census import lane
+
+    h = make_case("plan")
+    original = h.provider._run
+    defect = h.provider._defect()
+
+    def run(prompt, *args, **kwargs):
+        if "ROLE: census lane domain" in prompt:
+            bad = lane("domain", [defect, dict(defect, id="domain:" + defect["id"])])
+            return Review(bad, "domain-session", bad)
+        return original(prompt, *args, **kwargs)
+
+    def resume(session, prompt, *args, **kwargs):
+        assert session == "domain-session" and "collide after lane qualification" in prompt
+        repaired = lane("domain", [defect])
+        return Review(repaired, session, repaired)
+
+    monkeypatch.setattr(h.provider, "_run", run)
+    monkeypatch.setattr(h.provider, "_resume", resume)
+    h.review(propose_patch=False)
+    attempts = [row for row in h.audit()["attempt_ledger"] if row["role"].startswith("census-domain")]
+    assert [row["outcome"] for row in attempts] == ["validation-invalid", "completed"]
+    assert "collide after lane qualification" in attempts[0]["validation_issue"]
+
+
+def test_invalid_worker_count_fails_before_provider(make_case, monkeypatch):
+    h = make_case("plan")
+    monkeypatch.setenv("PARANOIA_CENSUS_WORKERS", "0")
+    with pytest.raises(ValueError, match="PARANOIA_CENSUS_WORKERS"):
+        h.review(propose_patch=False)
+    assert not h.provider.calls
+
+
 def test_reject_duplicate_before_freeze(make_case):
     h = make_case("branch")
     with pytest.raises(ValueError, match="C1 on lines 1 and 3"):
@@ -119,6 +154,10 @@ def test_quoted_references_do_not_create_criteria():
     plan = 'C1: compare "round 1, C16" and “round 2, C25”.\nC2: run the check.'
     assert rc._criterion_ids(plan, "") == ["C1", "C2"]
     assert not rc._criterion_ids(plan + "\n**C3**: invalid", "")
+    literal = 'C1: Display "round 1, C1: ready" or "see C16." exactly.'
+    rc.validate_criterion_declarations(literal)
+    assert rc._criterion_ids(literal, "") == ["C1"]
+    assert not rc._criterion_ids(literal + '\n"C3" ambiguous', "")
 
 
 def test_consumer_contract_through_final(make_case, monkeypatch):

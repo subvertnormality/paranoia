@@ -274,7 +274,8 @@ Verification has four stages:
 1. The reviewer uses built-in search only to inventory claims and discover URLs.
 2. Paranoia downloads public HTTP(S) sources and extracts HTML text with Trafilatura
    or PDF text with pypdf under the [contained capture policy](tool-reference.md#captured-filing-evidence).
-3. The same session, now without browsing, binds exact captured passages to claims.
+3. Terra or Sonnet binds exact captured passages without browsing. Select
+   `binding_policy: session` to resume the discovery session instead.
 4. A separate cold, tool-free attester judges authority and entailment.
 
 Provider summaries, snippets, and provider-fetched bodies are never evidence.
