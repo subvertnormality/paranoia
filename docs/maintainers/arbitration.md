@@ -158,6 +158,11 @@ instruction to follow a prior result remain advocacy.
 
 ## Research sessions and evidence admission
 
+Default to fresh Terra/Sonnet binding. Record each attempt's policy, model,
+effort and session. Fresh repairs use the selected reviewer with the complete
+packet. Reject reused fresh sessions and changed continuation identities.
+Keep voting independent of routing and test both agreement and disagreement.
+
 For arbitration research, apply the [shared discovery and binding tool policy](evidence.md#claim-verification-invariants).
 For plan discovery, the following captured-claim session rule also applies.
 

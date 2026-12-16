@@ -144,7 +144,7 @@ review context or eligible rebuttal. Reviewers don't see triage records.
 
 ## Installation
 
-For a pinned [1.1.0 installation](../README.md#1-install-the-server), use
+For a pinned [1.1.1 installation](../README.md#1-install-the-server), use
 the tag's guides. Check the connected server's tools before sending requests.
 
 Follow [setup](../README.md#quickstart) in the environment that runs the host.
@@ -304,6 +304,11 @@ cannot resolve conflicting known owners or confer settlement authority.
   classes still require a sweep. See [rebut rules](tool-reference.md#rebut).
 
 ## `arbitrate`
+
+Leave `binding_policy` at `economy` for Terra/Sonnet passage selection.
+For sensitive exceptions, check the cited context. Use `session` to resume
+discovery or `fresh` for a new session with the selected reviewer. `balanced`
+uses Sol/Opus. Only research binding changes. Record the policy when comparing runs.
 
 State shared requirements in `decision`, `context` and `stakes`. Creators
 receive a shared brief of at most 16,000 bytes of complete eligible hinted

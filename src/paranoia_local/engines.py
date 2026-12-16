@@ -476,6 +476,8 @@ class CodexEngine(Engine):
                 else "read-only"
             )
             flags += ["-c", f'sandbox_mode="{resumed_sandbox}"']
+        if self.role == ROLE_BINDING:
+            flags += ["--disable", "shell_tool", "--disable", "unified_exec"]
         for feature in CODEX_EXTERNAL_FEATURES:
             flags += ["--disable", feature]
         return flags

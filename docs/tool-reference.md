@@ -12,7 +12,7 @@ available models and the current review state.
 
 ## How a caller finds the workflow
 
-For the [1.1.0 release](../README.md#1-install-the-server), check the installed
+For the [1.1.1 release](../README.md#1-install-the-server), check the installed
 package version with `.venv/bin/python -m pip show paranoia-local`.
 Tiered review retains its separate beta designation.
 
@@ -345,6 +345,7 @@ Both modes retain the terminal reframe safeguard.
 | `cleaner_model` | string | `claude-opus-5` | Cleaner override |
 | `order_seed` | string | Generated | Reproduce labels and ordering from an earlier run |
 | `retain_snapshot` | boolean | `false` | Create `refs/paranoia/arbitrate/<stamp>-<first 12 hex characters of commit ID>` to survive Git GC |
+| `binding_policy` | string | `economy` | Research passage selection for open and closed arbitration. Ignored after validation with `research: false`. |
 | `research` | boolean | `true` | Discover and server-capture shared authoritative web evidence |
 | `effort` | `low`, `medium`, or `high` | Astra/Opus/Sol `high`, Fable and other models `medium` | Both creators’ and deciders’ effort |
 | `web_search` | boolean | `true` | Discovery authorization; required by `research: true` |

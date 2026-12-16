@@ -62,7 +62,7 @@ def _before_outcome_review(root):
         historical[path] = subprocess.check_output(["git", "show", f"{base}:{path}"], cwd=root)
         binding.update(hashlib.sha256(historical[path]).digest())
         binding.update(hashlib.sha256((root / path).read_bytes()).digest())
-    assert binding.hexdigest() == "60a08fd6d6a1c0e8b82aae01f2c1ca4060f18558904039d0de8da6dd92ca819a"
+    assert binding.hexdigest() == "b6ebec06c77cf4c593c465e6cbf94447eaa7dc666c6b0b75feb23d4aab72aa1a"
     return historical
 
 
@@ -217,7 +217,13 @@ def test_native_proposal_disposition_acceptance(name, current):
                     b'MODEL_FAMILY_EFFORT = {"fable": "medium", "astra": "medium", "opus": "high", "sol": "high"}',
                     1,
                 )
-                source = _historical_codex_no_web_source(source)
+                # The frozen proposal run predates binding-only shell isolation.
+                binding_flags = (
+                    b'        if self.role == ROLE_BINDING:\n'
+                    b'            flags += ["--disable", "shell_tool", "--disable", "unified_exec"]\n'
+                )
+                assert source.count(binding_flags) == 1
+                source = _historical_codex_no_web_source(source.replace(binding_flags, b"", 1))
             elif path == "server.py":
                 source = source.replace(b"claude-fable-5-2", b"claude-fable-5-1")
                 source = source.replace(b"gpt-6.3-astra", b"gpt-6-astra")

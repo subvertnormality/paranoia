@@ -82,9 +82,10 @@ Set `web_search: false` on each call that should run without browsing.
 Plan claim verification and arbitration research also fetch external sources
 and require search. See [network access](docs/how-it-works.md#safety-model).
 
-Verified plan reviews use Terra with Codex and Sonnet with Claude to
-select passages from captured sources. Your reviewer discovers the claims
-and independently checks the selected evidence. A short passage can omit
+Verified plan reviews and arbitration research use Terra with Codex and Sonnet with Claude to
+select passages from captured sources. Your plan reviewer still checks the
+evidence independently. Arbitration keeps the chosen models for discovery
+and voting. Both voters see the same evidence. A short passage can omit
 an exception. For consequential claims, check the surrounding source.
 Ask for [`binding_policy: session`](docs/tool-reference.md#critique_plan)
 to use the previous reviewer session for passage selection.
@@ -109,8 +110,8 @@ the next round. A fresh final judges the updated evidence.
 
 ### 1. Install the server
 
-To install [Paranoia 1.1.0](https://github.com/subvertnormality/paranoia/releases/tag/v1.1.0),
-run `git switch --detach v1.1.0` after `cd paranoia` below. Otherwise the
+To install [Paranoia 1.1.1](https://github.com/subvertnormality/paranoia/releases/tag/v1.1.1),
+run `git switch --detach v1.1.1` after `cd paranoia` below. Otherwise the
 commands install the current default branch.
 
 Run these commands in Bash on Linux, macOS or WSL. Keep this folder in place.
