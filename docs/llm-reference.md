@@ -144,13 +144,17 @@ review context or eligible rebuttal. Reviewers don't see triage records.
 
 ## Installation
 
-For a pinned [1.0.1 installation](../README.md#1-install-the-server), use
+For a pinned [1.0.2 installation](../README.md#1-install-the-server), use
 the tag's guides. Check the connected server's tools before sending requests.
 
 Follow [setup](../README.md#quickstart) in the environment that runs the host.
 For a Claude Code host, confirm `--engine codex`. For a Codex host, confirm
-`--engine claude` and `tool_timeout_sec = 15000`. Check both provider CLIs for
+`--engine claude` and `tool_timeout_sec = 15900`. Check both provider CLIs for
 arbitration. A successful listing confirms discovery only.
+
+If a verified plan round reports local admission failure with zero claim calls,
+check `PLAN-PREPARATION` and the audit's `preparation_ms`. If setup exceeded
+20 minutes, check snapshot size and host load before retrying the same lineage.
 
 ## Shared semantics
 

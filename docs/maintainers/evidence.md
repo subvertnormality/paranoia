@@ -78,7 +78,9 @@ allowance entries exact, add none, and retain current capture evidence separatel
 
 ## Claim admission
 
-Issue #126 follows docs/claim-admission-126-plan.md. Account explicitly for
+Issue #176 supersedes the fixed setup allowance in #126. Start the evidence
+window after preparation and cap the measured extension once per round.
+Keep `PLAN-PREPARATION` consistent with audit `preparation_ms`. Account explicitly for
 repository preparation before claim admission, preserve complete model and
 capture reserves, and retain local admission diagnostics without falsely
 attributing an unstarted call to a provider. Historical failed reviews remain

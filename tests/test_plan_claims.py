@@ -3302,7 +3302,7 @@ def test_maximum_evidence_topology_executes_every_validation_retry(
 
 
 @pytest.mark.parametrize("engine_type", [handlers.eng.CodexEngine, handlers.eng.ClaudeEngine])
-@pytest.mark.parametrize("setup_seconds", [120.0, 360.0, 361.0])
+@pytest.mark.parametrize("setup_seconds", [120, 361, 370, 395, 427, 459, 1200, 1260, 1261])
 def test_issue_126_snapshot_preparation_and_admission_diagnostics(
     repo: Path, tmp_path: Path, monkeypatch, engine_type, setup_seconds: float,
 ) -> None:
@@ -3355,7 +3355,7 @@ def test_issue_126_snapshot_preparation_and_admission_diagnostics(
     monkeypatch.setattr(engine_type, "resume", lambda *a, **k: pytest.fail("no retry expected"))
     lineage_id = "issue-126-admission"
     prior_claims = {}
-    if setup_seconds == 361.0:
+    if setup_seconds > 1260:
         prior = pc.reconcile(
             {}, pc.parse_audit(_audit(_claim()), PLAN),
             lineage_id=lineage_id, round_no=1, plan_text=PLAN,
@@ -3380,7 +3380,10 @@ def test_issue_126_snapshot_preparation_and_admission_diagnostics(
     discovery = [timeout for role, timeout in calls if role == handlers.eng.ROLE_DISCOVERY]
     # Beta: the clean census awaits its strongest-model cold final.
     assert lineage.review_state["phase"] == "final"
-    if setup_seconds <= 360.0:
+    assert f"PLAN-PREPARATION: {setup_seconds:.3f} s" in result
+    audit = json.loads(next((tmp_path / "logs").glob("*-critique_plan-*.json")).read_text())
+    assert audit["preparation_ms"] == setup_seconds * 1000
+    if setup_seconds <= 1260:
         assert discovery == [handlers.PLAN_EVIDENCE_DISCOVERY_TIMEOUT_SEC]
         assert lineage.claim_state["debt"] is None
         assert "\nCONVERGENCE: BLOCKED — structural closure remains open." in result

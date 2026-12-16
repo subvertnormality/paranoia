@@ -170,13 +170,13 @@ def test_capture_reserve_boundaries(count, expected):
 def test_budget_equations_and_published_client_timeout():
     assert h.PLAN_EVIDENCE_REQUIRED_WORK_SEC == 14_400
     assert h.PLAN_EVIDENCE_TOTAL_TIMEOUT_SEC == 14_460
-    assert h.PLAN_REVIEW_TOTAL_TIMEOUT_SEC == 14_880
-    assert h.PLAN_REVIEW_CLIENT_TIMEOUT_SEC == 15_000
+    assert h.PLAN_REVIEW_TOTAL_TIMEOUT_SEC == 15_780
+    assert h.PLAN_REVIEW_CLIENT_TIMEOUT_SEC == 15_900
     assert h.MAX_PLAN_EVIDENCE_MODEL_CALLS == 42
     root = Path(__file__).resolve().parents[1]
     for name in ["README.md", "docs/llm-reference.md"]:
         assert "8700" not in (root / name).read_text()
-        assert "15000" in (root / name).read_text()
+        assert "15900" in (root / name).read_text()
 
 
 @pytest.mark.asyncio
@@ -206,7 +206,7 @@ async def test_acceptance_client_uses_actual_derived_timeout(tmp_path, monkeypat
     monkeypatch.setattr(mcp.client.stdio, "stdio_client", streams)
     (tmp_path / "receipt.json").write_text("{}")
     await a.client({"tool":"critique_plan","request":{}}, tmp_path)
-    assert seen == [15000] == [h.PLAN_REVIEW_CLIENT_TIMEOUT_SEC]
+    assert seen == [15900] == [h.PLAN_REVIEW_CLIENT_TIMEOUT_SEC]
 
 
 @pytest.mark.parametrize("wrong", [None,"passage","index"])
@@ -1392,12 +1392,14 @@ def test_complete_native_receipt_accepts_repaired_empty_reply(native_replay_rece
     validate_native_receipt(record, tmp_path)
 
 
-@pytest.mark.parametrize("field", ["elapsed_seconds", "claim_duration_ms"])
+@pytest.mark.parametrize("field", ["elapsed_seconds", "claim_duration_ms", "preparation_ms"])
 def test_complete_native_receipt_requires_consistent_dispatch_duration(native_replay_receipt, tmp_path, field):
     record = native_replay_receipt
     validate_native_receipt(record, tmp_path)
     if field == "elapsed_seconds":
         record[field] = 0.000001
+    elif field == "preparation_ms":
+        record["audit"][field] = int(record["elapsed_seconds"] * 1000) + 1
     else:
         total = sum(row["duration_ms"] for row in record["audit"]["attempt_ledger"]
                     if row["role"].startswith("claim-"))
