@@ -478,7 +478,7 @@ class CodexEngine(Engine):
             flags += ["-c", f'sandbox_mode="{resumed_sandbox}"']
         if self.role == ROLE_BINDING:
             flags += ["--disable", "shell_tool", "--disable", "unified_exec"]
-            flags += ["-c", "features.view_image=false"]
+            flags += ["--disable", "view_image"]
         for feature in CODEX_EXTERNAL_FEATURES:
             flags += ["--disable", feature]
         return flags
@@ -575,7 +575,7 @@ class CodexEngine(Engine):
         usage: dict | None = None
         error = False
         failure_detail: str | None = None
-        for line in stdout.splitlines():
+        for line in stdout.split("\n"):
             line = line.strip()
             if not line:
                 continue

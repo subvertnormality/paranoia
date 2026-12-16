@@ -50,7 +50,9 @@ A frozen CODE criterion FAIL blocks clearance independently of structural debt.
 
 Use Codex CLI 0.177.1 or later for the Astra 6.3 default and fixed arbitration
 attester, which runs at low effort. Ordinary calls with explicit older-model
-overrides require at least the general evidence-profile minimum of 0.144.6. Unsupported models fail visibly.
+overrides require at least the general evidence-profile minimum of 0.144.6.
+Binding also requires support for `--disable view_image`. Upgrade to 0.177.1
+or later if the CLI rejects the flag. Unsupported models fail visibly.
 
 Structural model routing applies only to tracked staged `critique_branch` and
 `critique_plan` roles and is resolved after the authoritative durable phase:
@@ -698,7 +700,9 @@ finding. Recognized model-limit diagnostics name an explicit recovery route;
 Paranoia never automatically substitutes a model or retries the exhausted one.
 Wait for quota recovery, or choose another available Claude model using the model
 argument on review/query/rebut calls. For arbitrate's Claude creator/research/decider, use the models
-mapping with its claude key; this does not change fixed cleaner/attester models.
+mapping with its claude key. For exhausted economy or balanced binding workers,
+also set `binding_policy: fresh` to use that available reviewer for binding.
+This leaves the fixed cleaner and attester unchanged.
 For Fable exhaustion, claude-opus-5 is a possible alternative, not a promise of
 availability. Model choice remains explicit and audited; no review is cleared by
 quota failure or by changing the model.

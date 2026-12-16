@@ -221,9 +221,12 @@ def test_native_proposal_disposition_acceptance(name, current):
                 binding_flags = (
                     b'        if self.role == ROLE_BINDING:\n'
                     b'            flags += ["--disable", "shell_tool", "--disable", "unified_exec"]\n'
-                    b'            flags += ["-c", "features.view_image=false"]\n'
+                    b'            flags += ["--disable", "view_image"]\n'
                 )
                 assert source.count(binding_flags) == 1
+                jsonl = b'        for line in stdout.split("\\n"):'
+                assert source.count(jsonl) == 1
+                source = source.replace(jsonl, b'        for line in stdout.splitlines():', 1)
                 for guard in (
                     b'        binding_activity = False\n',
                     b'                if self.role == ROLE_BINDING and item.get("type") not in (\n'

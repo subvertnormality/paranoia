@@ -82,8 +82,7 @@ def test_repair_routes(vendor, policy, tmp_path):
     argv = binder.build_resume_argv(ref, *args) if ref else binder.build_argv(*args)
     if vendor == "codex":
         assert 'web_search="disabled"' in argv
-        assert argv[argv.index("features.view_image=false")-1] == "-c"
-        for feature in ("shell_tool", "unified_exec"):
+        for feature in ("shell_tool", "unified_exec", "view_image"):
             assert argv[argv.index(feature)-1] == "--disable"
     else:
         assert argv[argv.index("--tools")+1] == ""
@@ -91,9 +90,9 @@ def test_repair_routes(vendor, policy, tmp_path):
 
 @pytest.mark.parametrize("kind", ["command_execution", "collab_tool_call", "mcp_tool_call", "web_search"])
 def test_codex_binding_rejects_activity_even_after_success(kind):
-    raw = "\n".join(json.dumps(row) for row in [
+    raw = "\n".join(json.dumps(row, ensure_ascii=False) for row in [
         {"type": "thread.started", "thread_id": "s"},
-        {"type": "item.started", "item": {"type": kind}},
+        {"type": "item.started", "item": {"type": kind, "text": "one\u2028two"}},
         {"type": "item.completed", "item": {"type": "agent_message", "text": BINDING}},
         {"type": "turn.completed"},
     ])
