@@ -62,7 +62,7 @@ def _before_outcome_review(root):
         historical[path] = subprocess.check_output(["git", "show", f"{base}:{path}"], cwd=root)
         binding.update(hashlib.sha256(historical[path]).digest())
         binding.update(hashlib.sha256((root / path).read_bytes()).digest())
-    assert binding.hexdigest() == "3ce2ceda7153ff1b67d68aa22f5bde4a8b50ba9fc59f3a384a1f02878f914954"
+    assert binding.hexdigest() == "a813e3c0f457b9dd9d5853f584fe8a6304f9548e90dd3e1dd95b2c5e8a5552aa"
     return historical
 
 
@@ -80,7 +80,7 @@ def _historical_census_consolidation_source(source):
         (helper + "\n\n\ndef _staged_call(", "def _staged_call("),
         (
             "        sources = census.CensusSources.capture(manifests)\n"
-            '        source_coverage = "\\n\\n" + _census_source_coverage(sources.source_ids, sources)\n',
+            '        source_coverage = "\\n\\n" + _census_source_coverage(sources.source_ids)\n',
             "        sources = census.CensusSources.capture(manifests)\n",
         ),
         (

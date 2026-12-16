@@ -99,8 +99,9 @@ prompt-size measurements describe their recorded source, not this later wording.
    captures with the same final URL and content/text digests appear once per serialized binding
    prompt or batch and later rows reference that exact capture. Arbitration's
    larger capture profile and explicit quote windows follow the linked capture
-   policy; they do not apply to plan verification. The same reviewer session
-   is resumed with web and repository access disabled and may bind exact passages only from those
+   policy. Plan verification resumes discovery by default. An explicit
+   `binding_policy` can instead start a fresh worker per batch. Workers have
+   web and repository access disabled and may bind exact passages only from those
    captures. Search snippets, provider summaries, and provider-fetched page bodies never count.
    The initial attributable request carries explicit accept/language/identity-encoding headers.
    Only HTTP 403 receives one same-URL retry, using a fresh five-redirect
