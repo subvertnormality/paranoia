@@ -394,7 +394,7 @@ def test_binding_overflow_recovery_through_public_plan(repo, tmp_path, monkeypat
         assert accepted["capture_provenance"][0]["text_sha256"] == expected
         assert accepted["capture_provenance"][0]["final_url"] == url
         assert accepted["evidence"][0]["quote"] == passage
-        assert any(url in p and expected in p for p in attested)
+        assert any(url in p and expected in p and passage in p for p in attested)
     else:
         expected_phase = {
             "capture-limit": "capture", "changed-claim": "discovery",

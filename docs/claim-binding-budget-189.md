@@ -35,3 +35,9 @@ After candidate acceptance, merge, publish 1.1.2 and verify the local installs.
 The PLAN review added cumulative capture admission, a shared-deadline
 boundary test and verification that corrected digests reach cold attestation
 and durable claim state.
+
+Native recovery was exercised with scripted initial discovery, a forced
+overflow and real HTTP capture of smaller official Python release evidence.
+The model completed recovery on one run. A separate run rewrote metadata
+for a retained URL and was blocked before binding. The correction prompt
+now explicitly requires copying retained evidence entries verbatim.
