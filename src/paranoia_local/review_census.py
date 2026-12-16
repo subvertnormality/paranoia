@@ -1211,17 +1211,18 @@ def _criterion_text(contract: str) -> str:
     # including standalone or Markdown-styled IDs whose meaning is ambiguous.
     def quoted(match: re.Match[str]) -> str:
         content = match[0][1:-1]
-        # Only recognize references in a single prose phrase. Do not
-        # consume punctuation-delimited literals or cross a sentence boundary.
-        if not re.match(r"[^\W_]", content) or re.search(r"[.!?;]\s", content):
+        # Only mask IDs following introductory prose in this phrase. Later
+        # sentences remain visible to both inventory and duplicate checks.
+        boundary = re.search(r"[.!?;]\s", content)
+        phrase = content[:boundary.start()] if boundary else content
+        first = re.search(rf"\b{_NAMED_ID}\b", phrase)
+        if not first or not re.fullmatch(r"[^\W_][\w, \t-]*[ \t]", phrase[:first.start()]):
             return match[0]
-        first = re.search(rf"\b{_NAMED_ID}\b", content)
-        if not first or not re.search(r"[^\W\d_]", content[:first.start()]):
-            return match[0]
-        return re.sub(rf"\b{_NAMED_ID}\b", " ", match[0])
+        masked = re.sub(rf"\b{_NAMED_ID}\b", " ", phrase)
+        return match[0][0] + masked + match[0][1 + len(phrase):]
 
     # A measurement such as 6" cannot open a quoted span across a declaration.
-    return re.sub(r'(?<!\w)(?:"[^"\n]*"|“[^”\n]*”|`[^`\n]*`)(?!\w)', quoted, contract)
+    return re.sub(r'(?<!\w)(?:"[^"|\n]*"|“[^”|\n]*”|`[^`|\n]*`)(?!\w)', quoted, contract)
 
 
 def validate_criterion_declarations(contract: str) -> None:

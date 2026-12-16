@@ -159,6 +159,8 @@ def test_quoted_references_do_not_create_criteria():
     literal = 'C1: Display "round 1, C1: ready" or "see C16." exactly.'
     rc.validate_criterion_declarations(literal)
     assert rc._criterion_ids(literal, "") == ["C1"]
+    rc.validate_criterion_declarations('C1: Display "round 1, C1: ready; awaiting confirmation" exactly.')
+    assert rc._criterion_ids('C1: Display "round 1, C16; awaiting confirmation" exactly.', "") == ["C1"]
     assert not rc._criterion_ids(literal + '\n"C3" ambiguous', "")
     assert rc._criterion_ids('C1: Display "2026 review, C16" exactly.', "") == ["C1"]
     sizes = 'C1: Accept 6" displays. C2: Reject 4" displays.'
@@ -493,6 +495,7 @@ def test_label_punctuation_and_cross_reference(label):
     ("C1: first.\n__C2__: second.", "C1: consumer read two."),
     ("C1: first.\n## C2\nSecond.", "C1: consumer read two."),
     ("C1: first.\n| AC-2 | second |", "C1: consumer read two."),
+    ('C1: first.\n| "abc | AC-2 | abc" |', "C1: consumer read two."),
     ("C1: first.\nC2 — second.", "C1: consumer read two."),
     ("C1: first.", "Candidate: stale\nC1: consumer read two"),
 ])
