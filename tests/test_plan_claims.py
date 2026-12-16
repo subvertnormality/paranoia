@@ -2698,7 +2698,7 @@ def test_plan_binding_batches_large_ordinary_inventory(tmp_path: Path) -> None:
         adapter.close()
 
 
-def test_plan_binding_capture_references_never_cross_batch_boundary(tmp_path: Path) -> None:
+def test_plan_binding_capture_references_never_cross_batch_boundary(tmp_path: Path, monkeypatch) -> None:
     lines = [f"External behavior {index} is guaranteed." for index in range(6)]
     plan = "# Plan\n\n" + "\n".join(lines)
     audit = pc.parse_audit(_audit(*[
@@ -2722,6 +2722,18 @@ def test_plan_binding_capture_references_never_cross_batch_boundary(tmp_path: Pa
     )
     try:
         batches = adapter._binding_batches(audit, captures)
+        monkeypatch.setattr(handlers, "_plan_evidence_batch_limit", lambda count: 1)
+        with pytest.raises(handlers._BindingBatchLimit) as caught:
+            adapter._binding_batches(audit, captures)
+        first = caught.value.sources[0]
+        assert first["url"].endswith("?page=0")
+        assert first["slots"] == [(0, 0), (4, 0), (5, 0)]
+        assert first["copies"] == 2
+        expected = sum(
+            len(json.dumps(row["capture"]["line_numbered_text"], ensure_ascii=False)) - 2
+            for batch in batches for row in batch if row["claim_index"] in {0, 4, 5}
+        )
+        assert first["text_chars"] == expected
     finally:
         adapter.close()
     assert len(batches) == 2

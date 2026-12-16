@@ -90,6 +90,10 @@ an exception. For consequential claims, check the surrounding source.
 Ask for [`binding_policy: session`](docs/tool-reference.md#critique_plan)
 to use the previous reviewer session for passage selection.
 
+If a plan’s captured evidence exceeds the binding budget, Paranoia can ask
+discovery for smaller authoritative sources once. If the audit stays
+blocked, the report identifies the captures that took the most space.
+
 You need Git 2.36+, Python 3.11+ with venv and pip, and a signed-in reviewer CLI.
 Check the row for the host you use. Arbitration needs both CLIs.
 
@@ -110,8 +114,8 @@ the next round. A fresh final judges the updated evidence.
 
 ### 1. Install the server
 
-To install [Paranoia 1.1.1](https://github.com/subvertnormality/paranoia/releases/tag/v1.1.1),
-run `git switch --detach v1.1.1` after `cd paranoia` below. Otherwise the
+To install [Paranoia 1.1.2](https://github.com/subvertnormality/paranoia/releases/tag/v1.1.2),
+run `git switch --detach v1.1.2` after `cd paranoia` below. Otherwise the
 commands install the current default branch.
 
 Run these commands in Bash on Linux, macOS or WSL. Keep this folder in place.

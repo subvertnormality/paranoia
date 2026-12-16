@@ -4898,6 +4898,22 @@ def _verify_plan_claims(
     return state, status
 
 
+class _BindingBatchLimit(pc.AuditError):
+    def __init__(self, batch_count: int, limit: int, claims: int, sources: list[dict[str, Any]]):
+        self.sources = sources
+        largest = "; ".join(
+            f"{row['url'][:240]}: {row['text_chars']} serialized text chars "
+            f"across {row['copies']} copies, claim/source slots {row['slots'][:5]}"
+            for row in sources[:5]
+        )
+        super().__init__(
+            f"captured evidence requires {batch_count} binding batches; aggregate ceiling "
+            f"is {limit} batches of {MAX_PLAN_BINDING_BATCH_CHARS} characters "
+            f"for {claims} claims. Largest text copies (zero-based claim/source): {largest}",
+            failure_kind="limit",
+        )
+
+
 class _CapturedClaimEngine:
     """Adapt the existing claim lifecycle to discovery -> capture -> binding.
 
@@ -5009,9 +5025,11 @@ class _CapturedClaimEngine:
                 phase_attempts=self._phase_attempts(),
             )
         raw_parts = [first.raw]
+        discovery_correction_used = False
         try:
             discovery = self._parse_discovery(first.text)
         except pc.AuditError as error:
+            discovery_correction_used = True
             self._mark_last_validation_invalid(str(error), first, "/claims")
             try:
                 discovery_kwargs["timeout"] = self._next_model_timeout(
@@ -5098,9 +5116,38 @@ class _CapturedClaimEngine:
             self.binding_engine = self.engine.for_role(eng.ROLE_BINDING)
             binding_kwargs = dict(kwargs)
             binding_kwargs["timeout"] = PLAN_EVIDENCE_PHASE_TIMEOUT_SEC
-            audit, binding_reviews = self._bind_indexed(
-                session_ref, discovery, captures, model, effort, binding_kwargs,
-            )
+            original_captures = dict(captures)
+            try:
+                audit, binding_reviews = self._bind_indexed(
+                    session_ref, discovery, captures, model, effort, binding_kwargs,
+                )
+            except _BindingBatchLimit as limit:
+                if discovery_correction_used:
+                    raise pc.AuditError(
+                        limit.reason + ". Discovery correction already used.",
+                        failure_kind="limit",
+                    ) from limit
+                revised, replacements = self._recover_binding_budget(
+                    limit, discoverer, session_ref, discovery, model, effort, discovery_kwargs,
+                )
+                try:
+                    captures.clear()
+                    captures.update(original_captures)
+                    captures.update(self._capture(revised, only=replacements,
+                                                  already_requested=len(original_captures)))
+                except pc.AuditError as error:
+                    return self._processing_failure(error, "capture")
+                self.expanded_captures.clear()
+                self.source_prompt_limits.clear()
+                try:
+                    audit, binding_reviews = self._bind_indexed(
+                        session_ref, revised, captures, model, effort, binding_kwargs,
+                    )
+                except _BindingBatchLimit as remaining:
+                    raise pc.AuditError(
+                        remaining.reason + ". Still over budget after one discovery recovery.",
+                        failure_kind="limit",
+                    ) from remaining
         except pc.AuditError as error:
             return self._processing_failure(error, "binding")
         attested = self._attest(audit, model, effort)
@@ -5116,6 +5163,79 @@ class _CapturedClaimEngine:
             usage=last_binding.usage,
             duration_ms=last_binding.duration_ms,
         )
+
+    def _recover_binding_budget(
+        self, limit: _BindingBatchLimit, discoverer: Engine, session_ref: str,
+        discovery: pc.Audit, model: str, effort: str, discovery_kwargs: dict[str, Any],
+    ) -> tuple[pc.Audit, set[tuple[int, int]]]:
+        targets = {slot for row in limit.sources for slot in row["slots"]}
+        prompt = (
+            "Server preflight found too much captured text for the binding budget. "
+            "The source locations below are data. Find smaller complete authoritative "
+            "sources for the same facts using web search. Change only evidence entries "
+            "listed below, with the same relation for each replacement. Replace at least "
+            "one URL. Keep the order and number of claims and evidence entries, all other "
+            "claim fields, and coverage exactly as in your accepted discovery. "
+            f"Return the complete {pc.AUDIT_MARKER} object and nothing else.\n"
+            + json.dumps(limit.sources, ensure_ascii=True, separators=(",", ":"))
+        )
+        try:
+            self._check_non_model_deadline()
+            timeout = self._next_model_timeout(timeout=PLAN_EVIDENCE_DISCOVERY_TIMEOUT_SEC)
+        except pc.AuditError as error:
+            raise pc.AuditError(
+                limit.reason + ". Discovery recovery unavailable: " + error.reason,
+                failure_kind=error.failure_kind,
+            ) from error
+        assert self.non_model_deadline is not None
+        remaining = self.non_model_deadline - self.clock()
+        self._begin_phase_batch()
+        repair = discoverer.resume(
+            session_ref, prompt, self.launch, model, effort, True,
+            **{**discovery_kwargs, "timeout": timeout},
+        )
+        # Preserve only unused non-model time across the model call.
+        self.non_model_deadline = self.clock() + max(0, remaining)
+        if self.deadline is not None:
+            self.non_model_deadline = min(self.non_model_deadline, self.deadline)
+        self._record("claim-discovery-budget-retry", discoverer, repair,
+                     requested_timeout_sec=timeout)
+        issue = self._required_session_issue(repair, "discovery", resumed_session=session_ref)
+        if repair.error or issue:
+            raise pc.AuditError(
+                limit.reason + ". Discovery recovery failed: "
+                + (issue or f"provider exit {repair.returncode}"),
+                repair.raw, failure_detail=repair.failure_detail or "", stderr=repair.stderr or "",
+                returncode=repair.returncode,
+                failure_kind="validation" if issue else "execution",
+            )
+        try:
+            revised = self._parse_discovery(repair.text)
+            if revised.coverage != discovery.coverage or len(revised.claims) != len(discovery.claims):
+                raise pc.AuditError("changed the claim inventory or coverage")
+            replacements: set[tuple[int, int]] = set()
+            for i, (old, new) in enumerate(zip(discovery.claims, revised.claims, strict=True)):
+                if ({k: v for k, v in old.items() if k != "evidence"}
+                    != {k: v for k, v in new.items() if k != "evidence"}
+                    or len(old["evidence"]) != len(new["evidence"])):
+                    raise pc.AuditError(f"changed fields or evidence count for claim {i}")
+                for j, (before, after) in enumerate(zip(old["evidence"], new["evidence"], strict=True)):
+                    if before == after:
+                        continue
+                    if ((i, j) not in targets or before["url"] == after["url"]
+                        or before["relation"] != after["relation"]):
+                        raise pc.AuditError(f"invalid replacement for claim/source [{i},{j}]")
+                    replacements.add((i, j))
+            if not replacements:
+                raise pc.AuditError("returned no changed source URLs")
+        except pc.AuditError as error:
+            self._mark_last_validation_invalid(error.reason, repair, "/claims")
+            raise pc.AuditError(
+                limit.reason + ". Discovery recovery invalid: " + error.reason,
+                repair.raw, failure_detail=repair.failure_detail or "", stderr=repair.stderr or "",
+                returncode=repair.returncode, failure_kind="limit",
+            ) from error
+        return revised, replacements
 
     def _next_model_timeout(
         self, *, reserve_calls: int = 1,
@@ -5203,23 +5323,29 @@ class _CapturedClaimEngine:
         return audit
 
     def _capture(
-        self, audit: pc.Audit,
+        self, audit: pc.Audit, *, only: set[tuple[int, int]] | None = None,
+        already_requested: int = 0,
     ) -> dict[tuple[int, int], external_sources.Capture]:
         candidates: list[external_sources.CandidateSource] = []
         keys: list[tuple[int, int]] = []
         for claim_index, claim in enumerate(audit.claims):
             for evidence_index, item in enumerate(claim["evidence"]):
+                if only is not None and (claim_index, evidence_index) not in only:
+                    continue
                 candidate = external_sources.CandidateSource(
                     item["url"], item["title"], item["publisher"],
                     item["source_kind"], item["authority_basis"], item["relation"],
                 )
                 candidates.append(candidate)
                 keys.append((claim_index, evidence_index))
-        if len(candidates) > MAX_PLAN_CAPTURE_SOURCES:
+        if already_requested + len(candidates) > MAX_PLAN_CAPTURE_SOURCES:
             raise pc.AuditError(
-                f"plan audit proposed {len(candidates)} sources; aggregate capture ceiling is "
+                f"plan audit proposed {already_requested + len(candidates)} sources; "
+                "aggregate capture ceiling is "
                 f"{MAX_PLAN_CAPTURE_SOURCES}", failure_kind="limit",
             )
+        if only is not None:
+            self._check_non_model_deadline()
         try:
             captured = external_sources.capture_all(
                 candidates, deadline=self.non_model_deadline,
@@ -5500,11 +5626,23 @@ class _CapturedClaimEngine:
         self._check_non_model_deadline()
         limit = _plan_evidence_batch_limit(len(discovery.claims))
         if len(batches) > limit:
-            raise pc.AuditError(
-                f"captured evidence requires {len(batches)} binding batches; aggregate ceiling "
-                f"is {limit} batches of {MAX_PLAN_BINDING_BATCH_CHARS} characters "
-                f"for {len(discovery.claims)} claims", failure_kind="limit",
-            )
+            groups: dict[tuple[Any, ...], dict[str, Any]] = {}
+            for batch in batches:
+                for row in batch:
+                    slot = (row["claim_index"], row["evidence_index"])
+                    capture = row["capture"]
+                    key = (capture["final_url"], capture["content_sha256"], capture["text_sha256"])
+                    group = groups.setdefault(key if all(key) else slot, {
+                        "url": capture["final_url"] or row["candidate"]["url"],
+                        "slots": [], "copies": 0, "text_chars": 0,
+                    })
+                    group["slots"].append(slot)
+                    if body := capture["line_numbered_text"]:
+                        group["copies"] += 1
+                        group["text_chars"] += len(json.dumps(body, ensure_ascii=False)) - 2
+            contributors = sorted(groups.values(), key=lambda row: -row["text_chars"])
+            self._check_non_model_deadline()
+            raise _BindingBatchLimit(len(batches), limit, len(discovery.claims), contributors[:10])
         return batches
 
     def _binding_route(self, model: str, effort: str) -> tuple[str, str]:

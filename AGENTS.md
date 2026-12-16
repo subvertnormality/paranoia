@@ -186,6 +186,9 @@ include `reset_round`, `reopen_count` and `last_session_ref`.
 For verified plans, measure preparation through snapshot and preflight. Preserve
 the complete evidence budget and keep the client timeout above the whole-call cap.
 
+PLAN binding budget recovery shares the existing discovery correction, capture
+ceiling and non-model reserve. Keep unchanged captures and claim scope intact.
+
 For releases, match the package metadata and `paranoia_local.__version__`
 to the tag. Verify the built distributions outside the source checkout.
 For open arbitration preserve [generation limits and receipts](docs/maintainers/arbitration.md#generation-and-receipts).
