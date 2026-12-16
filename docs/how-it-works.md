@@ -334,7 +334,9 @@ reported but cannot alter the pinned evidence.
 
 In open mode, before cleaning, each vendor proposes two self-contained options from a shared
 brief in a fresh text-only call. Neither receives the candidate list. Exact
-matching statements share one ID. The same models vote in fresh sessions so
+matching statements share one ID. With research enabled, Terra and Sonnet
+select passages by default. Both voters receive the same combined evidence.
+The same models vote in fresh sessions so
 they have no author session history. Set `closed_options: true` for a fixed
 ballot of two to four caller options and no generation calls.
 

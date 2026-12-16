@@ -94,12 +94,14 @@ def test_worker_cannot_clear_unsupported_claim(repo, tmp_path, monkeypatch, fail
     assert audit["claim_model_calls"] == (3 if failure == "rejected" else 2)
 
 
-def test_policy_is_explicit_and_plan_only(repo, tmp_path):
+def test_policy_is_explicit_for_plan_and_arbitration(repo, tmp_path):
     schemas = {tool.name: tool.inputSchema["properties"] for tool in server.TOOLS}
     assert schemas["critique_plan"]["binding_policy"]["enum"] == [
         "session", "fresh", "balanced", "economy"]
+    assert schemas["arbitrate"]["binding_policy"]["default"] == "economy"
+    assert schemas["arbitrate"]["binding_policy"]["enum"] == schemas["critique_plan"]["binding_policy"]["enum"]
     assert all("binding_policy" not in schema for name, schema in schemas.items()
-               if name != "critique_plan")
+               if name not in ("critique_plan", "arbitrate"))
     for policy in ("invalid", "economy"):
         with pytest.raises(ValueError, match="binding"):
             h.critique_plan(dict(repo_path=str(repo), plan_text="Plan", binding_policy=policy,

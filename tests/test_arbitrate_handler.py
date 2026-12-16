@@ -251,7 +251,7 @@ def test_filing_windows_and_rejection_diagnostics_through_public_handler(
         scripted = ScriptedResearchEngine(kwargs["engine"].name, [
             eng.Review(discovery, "session", discovery),
             eng.Review("provider unavailable", None, "raw error", error=True, returncode=17)
-            if failure else eng.Review(binding, "session", binding),
+            if failure else eng.Review(binding, "worker", binding),
         ])
         return ah._research_one(**{**kwargs, "engine": scripted})
 
@@ -316,7 +316,7 @@ def test_sec_identity_capture_and_rejection_through_public_arbitration(repo, tmp
             "passage": None if invalid and index == 0 else quotes[index],
         } for index in range(2)]})
         scripted = ScriptedResearchEngine(kwargs["engine"].name, [
-            eng.Review(discovery, "session", discovery), eng.Review(binding, "session", binding)])
+            eng.Review(discovery, "session", discovery), eng.Review(binding, "worker", binding)])
         return ah._research_one(**{**kwargs, "engine": scripted})
     report = ah.arbitrate(
         {**BASE, "repo_path": str(repo), "clean": False, "research": True},
@@ -888,7 +888,7 @@ def test_binding_validation_failure_retains_both_rejected_replies(
     engine = ScriptedResearchEngine("claude", [
         eng.Review(discovery, "discovery-session", "raw discovery"),
         eng.Review(first, "binding-session", "raw first binding"),
-        eng.Review(second, "binding-session", "raw second binding"),
+        eng.Review(second, "correction-session", "raw second binding"),
     ])
 
     def capture_all(candidates, **kwargs):
@@ -920,7 +920,7 @@ def test_binding_validation_failure_retains_both_rejected_replies(
     assert record["accepted_claims"][0]["proposition"] == "The API retries twice."
     assert record["captures"][0]["final_url"] == "https://docs.example.com/api"
     assert [attempt["session_ref"] for attempt in record["attempts"]] == [
-        "discovery-session", "binding-session", "binding-session",
+        "discovery-session", "binding-session", "correction-session",
     ]
 
 
@@ -1134,7 +1134,7 @@ def test_successful_corrected_lane_keeps_the_initial_parser_error(monkeypatch):
     engine = ScriptedResearchEngine("codex", [
         eng.Review("not discovery JSON", "s1", "raw rejected discovery"),
         eng.Review(valid_discovery, "s1", "raw corrected discovery"),
-        eng.Review(valid_binding, "s1", "raw binding"),
+        eng.Review(valid_binding, "s2", "raw binding"),
     ])
 
     def capture_all(candidates, **kwargs):
@@ -4941,7 +4941,7 @@ def test_open_research_decoder_limit_keeps_attempts_and_capture(repo, tmp_path, 
         ScriptedResearchEngine("claude", [
             eng.Review(discovery, "discovery-session", "discovery"),
             eng.Review(too_large, "binding-session", "binding"),
-            eng.Review(too_large, "binding-session", "retry"),
+            eng.Review(too_large, "retry-session", "retry"),
         ]),
     ]
     monkeypatch.setattr(ah.external_sources, "capture_all", lambda candidates, **kwargs: [
@@ -4990,9 +4990,11 @@ def test_open_research_repair_window_and_peer_survive_log_failure(repo, tmp_path
     ))
     binding = dict(claim_index=0, usable=True, location="Overview", passage="The API retries twice.")
 
+    sessions = iter(range(10))
+
     def reply(marker, field, items):
         text = marker + "\n" + json.dumps({field: items})
-        return eng.Review(text, "provider-session", text)
+        return eng.Review(text, "provider-session" if field == "claims" else f"worker-{next(sessions)}", text)
 
     def discovery(*rows):
         return reply(ar.DISCOVERY_MARKER, "claims", rows)
@@ -5002,7 +5004,7 @@ def test_open_research_repair_window_and_peer_survive_log_failure(repo, tmp_path
 
     if bad == "location":
         invalid = bind(dict(binding, location="bad\ud800"))
-        responses = [discovery(claim), invalid, bind(binding) if repair else invalid]
+        responses = [discovery(claim), invalid, bind(binding) if repair else bind(dict(binding, location="bad\ud800"))]
         phase = "binding"
     else:
         invalid = discovery({**claim, bad: [] if bad == "kind" else "bad\ud800"})

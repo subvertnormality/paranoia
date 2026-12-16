@@ -12,7 +12,7 @@ available models and the current review state.
 
 ## How a caller finds the workflow
 
-For the [1.1.0 release](../README.md#1-install-the-server), check the installed
+For the [1.1.1 release](../README.md#1-install-the-server), check the installed
 package version with `.venv/bin/python -m pip show paranoia-local`.
 Tiered review retains its separate beta designation.
 
@@ -50,7 +50,9 @@ A frozen CODE criterion FAIL blocks clearance independently of structural debt.
 
 Use Codex CLI 0.177.1 or later for the Astra 6.3 default and fixed arbitration
 attester, which runs at low effort. Ordinary calls with explicit older-model
-overrides require at least the general evidence-profile minimum of 0.144.6. Unsupported models fail visibly.
+overrides require at least the general evidence-profile minimum of 0.144.6.
+Binding also requires support for `--disable view_image`. Upgrade to 0.177.1
+or later if the CLI rejects the flag. Unsupported models fail visibly.
 
 Structural model routing applies only to tracked staged `critique_branch` and
 `critique_plan` roles and is resolved after the authoritative durable phase:
@@ -345,9 +347,21 @@ Both modes retain the terminal reframe safeguard.
 | `cleaner_model` | string | `claude-opus-5` | Cleaner override |
 | `order_seed` | string | Generated | Reproduce labels and ordering from an earlier run |
 | `retain_snapshot` | boolean | `false` | Create `refs/paranoia/arbitrate/<stamp>-<first 12 hex characters of commit ID>` to survive Git GC |
+| `binding_policy` | string | `economy` | Research passage selection for open and closed arbitration. Ignored after validation with `research: false`. |
 | `research` | boolean | `true` | Discover and server-capture shared authoritative web evidence |
 | `effort` | `low`, `medium`, or `high` | Astra/Opus/Sol `high`, Fable and other models `medium` | Both creators’ and deciders’ effort |
 | `web_search` | boolean | `true` | Discovery authorization; required by `research: true` |
+
+For each vendor, `economy` starts Terra or Sonnet at medium effort and
+`balanced` starts Sol or Opus at high effort. `fresh` starts the selected
+reviewer and `session` resumes discovery. Binding must use only the packet.
+Claude gets an empty tool list. Codex disables web, shell and local image
+access and rejects reported tool activity, even after a successful turn.
+The CLI may still expose internal coordination functions. A malformed
+answer gets one correction on the selected reviewer with the full packet
+in a new session unless using `session`. Execution failures stop the run.
+Inspect research attempts for the model, effort and session. A valid quote
+can still omit context and influence the vote. Voting models are unchanged.
 
 Input design is load-bearing:
 
@@ -686,7 +700,9 @@ finding. Recognized model-limit diagnostics name an explicit recovery route;
 Paranoia never automatically substitutes a model or retries the exhausted one.
 Wait for quota recovery, or choose another available Claude model using the model
 argument on review/query/rebut calls. For arbitrate's Claude creator/research/decider, use the models
-mapping with its claude key; this does not change fixed cleaner/attester models.
+mapping with its claude key. For exhausted economy or balanced binding workers,
+also set `binding_policy: fresh` to use that available reviewer for binding.
+This leaves the fixed cleaner and attester unchanged.
 For Fable exhaustion, claude-opus-5 is a possible alternative, not a promise of
 availability. Model choice remains explicit and audited; no review is cleared by
 quota failure or by changing the model.

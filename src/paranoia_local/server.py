@@ -576,13 +576,24 @@ TOOLS: list[Tool] = [
                 },
                 "effort": _COMMON["effort"],
                 "web_search": _COMMON["web_search"],
+                "binding_policy": {
+                    "type": "string",
+                    "enum": ["session", "fresh", "balanced", "economy"],
+                    "default": "economy",
+                    "description": (
+                        "Research passage selection only. Economy uses fresh Terra/Sonnet, "
+                        "balanced uses Sol/Opus, fresh uses the selected reviewer and session "
+                        "resumes discovery. Invalid output gets one reviewer correction. "
+                        "Discovery and voting models stay unchanged."
+                    ),
+                },
                 "research": {
                     "type": "boolean",
                     "default": True,
                     "description": (
                         "Run shared authoritative external research before voting (default true). "
                         "Provider search discovers URLs; the server downloads and extracts pages, "
-                        "then resumes the same sessions to bind exact passages. Deciders receive "
+                        "then binds exact passages using binding_policy. Deciders receive "
                         "the identical captured packet with live web tools disabled. Set false only "
                         "for an explicit repository-only decision. research:true requires web_search:true."
                     ),
