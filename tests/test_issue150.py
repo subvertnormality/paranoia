@@ -146,7 +146,7 @@ def public(monkeypatch, repo, tmp_path, shared, *, lineage="issue150", round_no=
     report = h.critique_plan(
         {"repo_path": str(repo), "plan_text": shared["plan"], "lineage": lineage,
          "round": round_no, "stakes": "trusted local tool; evidence binding has high impact",
-         "propose_patch": False},
+         "propose_patch": False, **shared.get("binding_options", {})},
         engine=Provider(shared), log_dir=tmp_path / "logs",
     )
     state = cc.load_lineage(cc.default_state_root(), lineage, stamp="T", mode=cc.PLAN_MODE).claim_state
@@ -250,14 +250,24 @@ def test_public_growth_recovers_old_failed_lineage(repo, tmp_path, monkeypatch, 
     assert audit["claim_audit_failed"] is False
 
 
-def test_maximum_graph_has_200_sources_and_all_42_attempts(repo, monkeypatch):
+@pytest.mark.parametrize("policy", ["session", "economy"])
+def test_maximum_graph_has_200_sources_and_all_42_attempts(repo, monkeypatch, policy):
+    if policy == "economy":
+        original = Provider.run
+        def fresh(self, prompt, *args, **kwargs):
+            reply = original(self, prompt, *args, **kwargs)
+            if self.role == h.eng.ROLE_BINDING:
+                return h.replace(reply, session_ref=f"worker-{len(self.shared['calls'])}")
+            return reply
+        monkeypatch.setattr(Provider, "run", fresh)
     plan, claims, texts = fixture(count=50, expanded=9, per_claim=4)
     clock = [0.0]
     shared = dict(plan=plan, claims=claims, repair=True, clock=clock)
     capture_fixture(monkeypatch, texts, clock=clock)
     ledger = []
     adapter = h._CapturedClaimEngine(Provider(shared), plan_text=plan, repo=repo,
-        plan_repo_path=None, deadline=14_460, clock=lambda: clock[0], attempt_ledger=ledger)
+        plan_repo_path=None, deadline=14_460, clock=lambda: clock[0], attempt_ledger=ledger,
+        binding_policy=policy)
     try:
         result = adapter.run("audit", repo, "test", "high", True)
         assert not result.error, result.text

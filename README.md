@@ -82,6 +82,13 @@ Set `web_search: false` on each call that should run without browsing.
 Plan claim verification and arbitration research also fetch external sources
 and require search. See [network access](docs/how-it-works.md#safety-model).
 
+For an experimental lower-cost option, ask your agent to use
+`binding_policy: economy` for verified plan review. Terra or Sonnet picks
+passages from captured sources. Your reviewer still discovers claims and
+independently checks the selected evidence. A passage can omit a crucial
+exception, so leave the [default policy](docs/tool-reference.md#critique_plan)
+in place for consequential work. Actual savings are unproven.
+
 You need Git 2.36+, Python 3.11+ with venv and pip, and a signed-in reviewer CLI.
 Check the row for the host you use. Arbitration needs both CLIs.
 

@@ -70,6 +70,10 @@ accounting, manifest-only consolidation, claim verification and the tiered sched
 
 ## Model defaults
 
+Verified PLAN binding defaults to the discovery session. Keep fresh passage
+workers opt-in, with no browsing and one correction on the selected reviewer.
+Preserve independent cold attestation and the complete call budget.
+
 The default Codex model is `gpt-6.3-astra` at high effort. The fixed arbitration
 attester uses that model at low effort.
 Tiered correction uses `gpt-6.2-sol`. Use CLI 0.177.1 or later for Astra 6.3.

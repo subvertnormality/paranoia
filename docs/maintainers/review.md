@@ -23,8 +23,9 @@ rejection. Proposals run only after a blocked census or blocked cold final, resu
 source session with its actual model/effort. Structural roles route by durable phase
 (`review_model_policy`, default `tiered`: census/final strongest, correction `gpt-6.2-sol`/Opus 5.5
 at high; `gpt-6.2-sol` needs Codex CLI 0.169.0 or later); effort resolves per model family
-(`effort_by_model`, then global `effort`, then release family default); claim roles, query, rebut
-and arbitrate are not routed. Every tiered acceptance needs a strongest-model cold final bound
+(`effort_by_model`, then global `effort`, then release family default). Structural routing
+excludes claim roles, query, rebut and arbitrate. Verified PLAN has a separate,
+call-only `binding_policy`. Every tiered acceptance needs a strongest-model cold final bound
 by the durable `acceptance` record to the exact snapshot, including after a clean census; legacy
 or custom-override clear never qualifies. Historical acceptance records change only existing
 allowance hash/scope metadata for changed files (plan §10.8); never add entries or alter provider

@@ -214,6 +214,13 @@ By default claim verification requires web search. Disable it explicitly with
 then stays dormant. A one-shot plan uses `class_closure: false` with no
 `converge` argument. It cannot establish tracked clearance.
 
+Keep `binding_policy` omitted unless the user wants to experiment with
+passage selection. For a verified plan, `economy` starts Terra or Sonnet per
+batch and `balanced` uses Sol or Opus. Use `fresh` to isolate batches on the
+selected reviewer. These options leave discovery and attestation unchanged.
+Check binding attempts, retries and the source context around each quote.
+Switching policy does not force previously frozen claims to be rediscovered.
+
 ## `critique_branch`
 
 For tracked branch reviews set `class_closure: true` and `converge: true`

@@ -121,7 +121,7 @@ _REVIEW_MODEL_POLICY = {
         "every structural phase as a custom override that cannot claim beta qualification. "
         "Effort resolves per model family (effort_by_model, then effort, then release "
         "default) and blocks qualification only when it changes the cold final's release "
-        "effort. Claim verification, query, rebut and arbitrate are not routed."
+        "effort. Structural routing excludes claim verification, query, rebut and arbitrate."
     ),
 }
 
@@ -390,6 +390,16 @@ TOOLS: list[Tool] = [
                 "review_model_policy": _REVIEW_MODEL_POLICY,
                 "prior_proposal_disposition": pd.INPUT_SCHEMA,
                 "effort_by_model": _EFFORT_BY_MODEL,
+                "binding_policy": {
+                    "type": "string",
+                    "enum": ["session", "fresh", "balanced", "economy"],
+                    "description": (
+                        "Verified PLAN capture binding only. Default session resumes discovery. "
+                        "Experimental fresh starts the selected reviewer per batch, balanced "
+                        "uses Sol/Opus and economy uses Terra/Sonnet. Invalid output gets one "
+                        "reviewer correction. Discovery and cold attestation stay on the selected model."
+                    ),
+                },
                 "claim_verification": {
                     "type": "boolean",
                     "description": (
