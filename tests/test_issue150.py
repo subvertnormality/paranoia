@@ -59,6 +59,8 @@ class Provider:
                 if failure == "invalid":
                     return Review(text="invalid correction", raw="invalid correction stdout",
                                   session_ref="fixture-session", failure_detail="", stderr="")
+            if count == 2 and s.get("alter_coverage"):
+                text = text.replace('"sections_scanned": 1', '"sections_scanned": true')
         else:
             rows = json.loads(prompt.rsplit("\n\n", 1)[1])
             keys = tuple((r["claim_index"], r["evidence_index"]) for r in rows)
@@ -73,7 +75,7 @@ class Provider:
                 text = h.PLAN_BINDING_MARKER + "\n" + json.dumps({"bindings": [
                     {"claim_index": i, "evidence_index": j, "usable": True,
                      "location": "\ud800" if surrogate else f"record {i}",
-                     "passage": s["claims"][i]["evidence"][j]["quote"]}
+                     "passage": s.get("binding_claims", s["claims"])[i]["evidence"][j]["quote"]}
                     for i, j in keys
                 ]})
                 if s.get("repeat_binding_envelope"):
@@ -296,7 +298,9 @@ def test_one_over_allowance_rejects_before_role_dispatch(repo, tmp_path, monkeyp
         monkeypatch.setattr(h._CapturedClaimEngine, "_bind_indexed", finished_binding)
     report, state, log = public(monkeypatch, repo, tmp_path, shared)
     debt = state["debt"]
-    assert debt["failure_phase"] == phase and debt["failure_kind"] == "limit"
+    expected_phase = "discovery" if phase == "binding" else phase
+    assert debt["failure_phase"] == expected_phase
+    assert debt["failure_kind"] == ("validation" if phase == "binding" else "limit")
     assert "requires 9" in debt["reason"] in report
     assert "aggregate ceiling is 8" in report
     if phase == "binding":
@@ -312,7 +316,8 @@ def test_one_over_allowance_rejects_before_role_dispatch(repo, tmp_path, monkeyp
 
 
 @pytest.mark.parametrize("outcome", ["fit", "overflow", "changed-claim", "spent",
-                                     "capture-limit"])
+                                     "capture-limit", "changed-coverage", "provider-failed",
+                                     "replacement-limit"])
 def test_binding_overflow_recovery_through_public_plan(repo, tmp_path, monkeypatch, outcome):
     from copy import deepcopy
 
@@ -321,9 +326,15 @@ def test_binding_overflow_recovery_through_public_plan(repo, tmp_path, monkeypat
     url = revised[7]["evidence"][0]["url"]
     smaller = url + "-small"
     revised[7]["evidence"][0]["url"] = smaller
-    texts[smaller] = texts[url] if outcome == "overflow" else claims[7]["proposition"]
+    passage = claims[7]["proposition"] + " Governing revision 2."
+    if outcome == "fit":
+        revised[7]["evidence"][0]["quote"] = passage
+    texts[smaller] = texts[url] if outcome == "overflow" else passage
     if outcome == "changed-claim":
-        revised[0]["proposition"] += " In all cases."
+        revised[0]["proposition"] = revised[0]["proposition"].replace("guaranteed", "documented")
+        pc.parse_audit(_audit(*revised), plan, discovery_only=True)
+    if outcome == "replacement-limit":
+        revised[6]["evidence"][0]["url"] += "-extra"
     capture_fixture(monkeypatch, texts)
     capture = es.capture_all
     inputs = []
@@ -338,7 +349,11 @@ def test_binding_overflow_recovery_through_public_plan(repo, tmp_path, monkeypat
     monkeypatch.setattr(es, "capture_all", record_capture)
     if outcome == "capture-limit":
         monkeypatch.setattr(h, "MAX_PLAN_CAPTURE_SOURCES", len(claims))
-    shared = dict(plan=plan, claims=claims,
+    if outcome == "replacement-limit":
+        monkeypatch.setattr(h, "MAX_PLAN_CAPTURE_SOURCES", len(claims) + 1)
+    shared = dict(plan=plan, claims=claims, binding_claims=revised,
+                  alter_coverage=outcome == "changed-coverage",
+                  discovery_failure="execution" if outcome == "provider-failed" else None,
                   discovery_claims={2: claims if outcome == "spent" else revised})
     if outcome == "spent":
         answer = Provider.answer
@@ -357,8 +372,8 @@ def test_binding_overflow_recovery_through_public_plan(repo, tmp_path, monkeypat
     else:
         assert len(inputs) == 1
     discovery = [p for role, p, _ in shared["calls"] if role == "evidence-discovery"]
-    assert len(discovery) == 2
-    if outcome != "spent":
+    assert len(discovery) == (1 if outcome == "capture-limit" else 2)
+    if outcome not in {"spent", "capture-limit"}:
         assert "Server preflight found too much captured text" in discovery[1]
         assert url in discovery[1]
     bound = [p for role, p, _ in shared["calls"] if role == "evidence-binding"]
@@ -368,16 +383,37 @@ def test_binding_overflow_recovery_through_public_plan(repo, tmp_path, monkeypat
         assert not state["debt"]
         assert len(state["claims"]) == len(claims)
         assert all(pc._captured_support(c) for c in state["claims"].values())
-        assert any(smaller in prompt for prompt in bound)
         expected = hashlib.sha256(texts[smaller].encode()).hexdigest()
+        row = next(row for prompt in bound for row in json.loads(prompt.rsplit("\n\n", 1)[1])
+                   if row["claim_index"] == 7 and row["evidence_index"] == 0)
+        assert row["candidate"]["url"] == smaller
+        assert row["capture"]["text_sha256"] == expected
+        assert passage in row["capture"]["line_numbered_text"]
         accepted = next(c for c in state["claims"].values()
                         if c["proposition"] == claims[7]["proposition"])
         assert accepted["capture_provenance"][0]["text_sha256"] == expected
         assert accepted["capture_provenance"][0]["final_url"] == url
+        assert accepted["evidence"][0]["quote"] == passage
         assert any(url in p and expected in p for p in attested)
     else:
-        assert state["debt"]["failure_phase"] == ("capture" if outcome == "capture-limit" else "binding")
-        assert state["debt"]["failure_kind"] == "limit"
+        expected_phase = {
+            "capture-limit": "capture", "changed-claim": "discovery",
+            "changed-coverage": "discovery", "provider-failed": "discovery",
+            "replacement-limit": "capture",
+        }.get(outcome, "binding")
+        expected_kind = {
+            "changed-claim": "validation", "changed-coverage": "validation",
+            "provider-failed": "execution",
+        }.get(outcome, "limit")
+        assert state["debt"]["failure_phase"] == expected_phase
+        assert state["debt"]["failure_kind"] == expected_kind
+        assert "Largest text copies" in state["debt"]["reason"]
+        if outcome in {"capture-limit", "replacement-limit"}:
+            assert state["debt"]["attempts"] == []
+        if outcome == "changed-claim":
+            assert "changed fields or evidence count" in state["debt"]["reason"]
+        if outcome == "changed-coverage":
+            assert "changed the claim inventory or coverage" in state["debt"]["reason"]
         assert "CLAIM-CLOSURE: AUDIT-FAILED" in report
         assert not bound and not attested
 
@@ -410,6 +446,8 @@ def test_binding_overflow_recovery_shares_non_model_time(repo, monkeypatch, retr
         assert result.error == (retry_capture_time == 51)
         if result.error:
             assert result.evidence_phase == "capture" and result.failure_kind == "deadline"
+            assert "Largest text copies" in result.evidence_reason
+            assert not result.phase_attempts
             assert adapter.model_calls == 2
     finally:
         adapter.close()
