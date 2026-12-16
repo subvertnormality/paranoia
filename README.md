@@ -97,8 +97,8 @@ show whether your subscription has access to the [required models](docs/tool-ref
 
 ### 1. Install the server
 
-To install [Paranoia 1.0.1](https://github.com/subvertnormality/paranoia/releases/tag/v1.0.1),
-run `git switch --detach v1.0.1` after `cd paranoia` below. Otherwise the
+To install [Paranoia 1.0.2](https://github.com/subvertnormality/paranoia/releases/tag/v1.0.2),
+run `git switch --detach v1.0.2` after `cd paranoia` below. Otherwise the
 commands install the current default branch.
 
 Run these commands in Bash on Linux, macOS or WSL. Keep this folder in place.
@@ -145,7 +145,7 @@ command and arguments and set these two keys once. The [Codex tool timeout](http
 defaults to 60 seconds. The larger value allows a long verified plan review.
 
 ```toml
-tool_timeout_sec = 15000
+tool_timeout_sec = 15900
 startup_timeout_sec = 60
 ```
 

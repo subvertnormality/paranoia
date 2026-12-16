@@ -300,20 +300,23 @@ def structural_sequences(audit, observations, rc):
 
 
 def audit_projection(audit):
-    return {key: value for key, value in audit.items() if key not in {"timestamp", "run_id", "claim_duration_ms"}}
+    return {key: value for key, value in audit.items()
+            if key not in {"timestamp", "run_id", "claim_duration_ms", "preparation_ms"}}
 
 
 def validate_timing(record):
     elapsed = record["elapsed_seconds"]
     audit = record["audit"]
     claim_ms = audit["claim_duration_ms"]
+    preparation_ms = audit.get("preparation_ms")
     durations = [row["duration_ms"] for row in audit["attempt_ledger"] if row["role"].startswith("claim-")]
     serial_ms = sum(durations)
     # Both the serial attempts and the encompassing phase truncate to whole milliseconds.
     if (type(elapsed) not in (int, float) or not 0 < elapsed < float("inf")
             or type(claim_ms) is not int or claim_ms < 0
             or serial_ms > claim_ms
-            or claim_ms > elapsed * 1000):
+            or type(preparation_ms) is not int or preparation_ms < 0
+            or preparation_ms + claim_ms > elapsed * 1000):
         raise ValueError("measured native dispatch, claim phase and serial attempts disagree")
 
 
@@ -390,6 +393,15 @@ def replay_review(record, handlers, pc):
               patch.object(handlers, "_staged_call", staged_call)):
             report = handlers.critique_plan(request, engine=CodexEngine(), log_dir=scratch / "logs")
         audits = list((scratch / "logs").glob("*-critique_plan-*.json"))
+        # Replay has its own snapshot time. Require the original report to
+        # match the recorded audit exactly, including its preparation line.
+        if len(audits) == 1:
+            replay_ms = json.loads(audits[0].read_bytes())["preparation_ms"]
+            report = report.replace(
+                f"\n\nPLAN-PREPARATION: {replay_ms / 1000:.3f} s (snapshot and preflight)",
+                f"\n\nPLAN-PREPARATION: {record['audit']['preparation_ms'] / 1000:.3f} s (snapshot and preflight)",
+                1,
+            )
         if (pending_captures or pending or len(audits) != 1 or not state_file.is_file()
                 or report != record["report"] or json.loads(state_file.read_bytes()) != record["state"]
                 or audit_projection(json.loads(audits[0].read_bytes())) != audit_projection(record["audit"])):

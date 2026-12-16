@@ -73,7 +73,7 @@ PLAN_EVIDENCE_REQUIRED_WORK_SEC = (
 PLAN_EVIDENCE_TOTAL_TIMEOUT_SEC = (
     PLAN_EVIDENCE_REQUIRED_WORK_SEC + PLAN_EVIDENCE_SCHEDULING_SLACK_SEC
 )
-PLAN_PREPARATION_RESERVE_SEC = 300
+PLAN_PREPARATION_RESERVE_SEC = 1200
 PLAN_STRUCTURAL_PHASE_TIMEOUT_SEC = 2400
 PLAN_REGISTER_RETRY_TIMEOUT_SEC = 600
 PLAN_TEARDOWN_RESERVE_SEC = 120
@@ -4077,11 +4077,10 @@ def critique_plan(
     verified_profile = (
         claim_verification and type(engine) in (eng.CodexEngine, eng.ClaudeEngine)
     )
+    preparation_started = time.monotonic() if verified_profile else None
     plan_deadline = (
-        time.monotonic() + PLAN_REVIEW_TOTAL_TIMEOUT_SEC
-        if verified_profile else
         time.monotonic() + PROPOSAL_WHOLE_CALL_SECONDS
-        if proposal_requested else None
+        if proposal_requested and not verified_profile else None
     )
     claim_status = "disabled"
     claim_duration_ms: int | None = None
@@ -4184,8 +4183,17 @@ def critique_plan(
                 (*closure.reopened_class_ids, *stakes_reopened)
             ))
             blocks = closure._blocks()
+    claim_started = time.monotonic()
+    preparation_ms = None
+    if preparation_started is not None:
+        preparation_ms = int((claim_started - preparation_started) * 1000)
+        # Start the evidence window after snapshot and preflight. Bound the
+        # extension once per round, including across validation retries.
+        plan_deadline = min(
+            preparation_started + PLAN_REVIEW_TOTAL_TIMEOUT_SEC,
+            claim_started + PLAN_EVIDENCE_TOTAL_TIMEOUT_SEC + PLAN_TEARDOWN_RESERVE_SEC,
+        )
     if claim_verification and not staged_preflight_failed:
-        claim_started = time.monotonic()
         if closure and closure.unavailable:
             claim_state = pc.with_debt(
                 claim_state,
@@ -4393,6 +4401,7 @@ def critique_plan(
                         "register_status": closure.register_status if closure else None,
                         "claim_verification": claim_verification,
                         "claim_status": claim_status, "claim_duration_ms": claim_duration_ms,
+                        **({"preparation_ms": preparation_ms} if verified_profile else {}),
                         "claim_model_calls": sum(
                             1 for item in attempt_ledger
                             if str(item.get("role", "")).startswith("claim-")
@@ -4518,6 +4527,7 @@ def critique_plan(
         "claim_verification": claim_verification,
         "claim_status": claim_status,
         "claim_duration_ms": claim_duration_ms,
+        **({"preparation_ms": preparation_ms} if verified_profile else {}),
         "claim_model_calls": sum(
             1 for item in attempt_ledger if str(item.get("role", "")).startswith("claim-")
         ),
@@ -4547,6 +4557,8 @@ def critique_plan(
         "proposal_disposition": getattr(closure, "proposal_disposition", None),
     })
     body_text = _footer(review, engine) + _stakes_notice(no_stakes)
+    if preparation_ms is not None:
+        body_text += f"\n\nPLAN-PREPARATION: {preparation_ms / 1000:.3f} s (snapshot and preflight)"
     if triage and claim_audit_path is None:
         body_text += "\n\nTRIAGE-AUDIT: unavailable. Keep the submitted record locally."
     if closure and closure.retry_register:

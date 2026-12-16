@@ -505,7 +505,7 @@ Audit records default to `~/.paranoia/logs/`. Durable review state defaults to
 |---|---|
 | No tools after registration | Verify the saved absolute executable path, reviewer argument and scope with the [host checks](../README.md#quickstart). Restart the host. |
 | Server connects but the reviewer fails | Check the reviewer CLI version, sign-in, model access and quota in the environment that starts the host. A connection alone proves none of these. |
-| Codex times out | Set `tool_timeout_sec = 15000` in the existing server section. Check the audit and durable round before retrying. |
+| Codex times out | Set `tool_timeout_sec = 15900` in the existing server section. Check the audit and durable round before retrying. |
 | Missing verdict or schema error | Check the tool's fields and spelling. Input rejection can occur before a report exists. Do not treat it as clearance. |
 | Plan lineage rejected | Use a stable mode-specific key. Never share a lineage between plan and code. |
 | `STATE-UNAVAILABLE` | Stop. Preserve the state and pending marker. Inspect the reported path and resolve the underlying cause before continuing. Logs cannot replace state. |

@@ -197,9 +197,11 @@ preserves that immutable provenance, records a negative attestation, and continu
 batches.
 
 The complete verified plan deadline is derived in `handlers.py` from the preparation,
-evidence and teardown reserves. The preparation allowance covers repository snapshot
-work before discovery; it does not consume the evidence phase's scheduling slack.
-The deadline still starts before snapshot construction. Setup that exhausts the
+evidence and teardown reserves. Verified rounds report snapshot and preflight
+time as `PLAN-PREPARATION` in seconds and `preparation_ms` in the audit.
+The 14,460-second evidence window starts after preparation. Up to 1,200 seconds
+of preparation extend the overall deadline by the measured time. Beyond that,
+setup consumes the 60 seconds of scheduling slack. Setup that exhausts the
 remaining complete-graph reservation blocks before a model call. The local admission
 reason is recorded in claim debt and the audit. Provider stdout, detail, and stderr
 remain empty because no provider call started. The same separation applies to local
@@ -210,8 +212,8 @@ smaller complete authoritative source can resolve the limit. Repeating the same
 packet has the same limit.
 An exit 124 with zero discovery attempts is local admission failure, not a provider
 timeout. Use the MCP client timeout documented in README.md, including its client margin.
-The derived whole-call window is currently 14,880 seconds and the client timeout is
-15,000 seconds, including a positive 120-second margin. These generous circuit breakers
+The maximum whole-call window is 15,780 seconds and the client timeout is
+15,900 seconds, including a positive 120-second margin. These generous circuit breakers
 are not expected latency; they reserve complete work rather than shorten thorough reviews.
 Historical accepted plans record the timing in force for their original runs.
 After evidence state is persisted,

@@ -12,7 +12,7 @@ available models and the current review state.
 
 ## How a caller finds the workflow
 
-For the [1.0.1 release](../README.md#1-install-the-server), check the installed
+For the [1.0.2 release](../README.md#1-install-the-server), check the installed
 package version with `.venv/bin/python -m pip show paranoia-local`.
 Tiered review retains its separate beta designation.
 
@@ -181,6 +181,9 @@ Rules:
 - `lineage` and `class_closure` are call-only values; `.paranoia.toml` does not
   supply them for plan reviews.
 - `claim_verification: true` requires `web_search: true` on bundled engines.
+- Verified rounds report `PLAN-PREPARATION` in seconds and log `preparation_ms`.
+  This measures snapshot and preflight time before claim verification.
+  See [admission and timing](claim_verification.md) for the deadline rules.
 - The external claim register excludes repository facts, code paths, internal
   conformance, and local design choices.
 - One-shot plan review uses `class_closure: false`. It returns review prose and
