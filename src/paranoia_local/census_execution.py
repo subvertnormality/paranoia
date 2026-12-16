@@ -38,9 +38,17 @@ def _qualified_id(lane: str, finding_id: str) -> str:
 
 
 def qualified_ids(lane: str, manifest: dict[str, Any]) -> dict[str, str]:
-    renamed = {row["id"]: _qualified_id(lane, row["id"]) for row in manifest["findings"]}
-    if len(set(renamed.values())) != len(renamed):
-        raise rc.CensusError(f"{lane} finding IDs collide after lane qualification")
+    renamed = {}
+    seen = {}
+    issues = []
+    for i, row in enumerate(manifest["findings"]):
+        qualified = _qualified_id(lane, row["id"])
+        if qualified in seen:
+            issues.append(f"/findings/{i}/id and /findings/{seen[qualified]}/id collide after lane qualification")
+        seen[qualified] = i
+        renamed[row["id"]] = qualified
+    if issues:
+        raise rc.CensusError("\n".join(issues))
     return renamed
 
 

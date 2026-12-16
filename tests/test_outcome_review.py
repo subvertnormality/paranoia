@@ -117,12 +117,14 @@ def test_collision_repaired_in_lane_with_audit(make_case, monkeypatch):
 
     def run(prompt, *args, **kwargs):
         if "ROLE: census lane domain" in prompt:
-            bad = lane("domain", [defect, dict(defect, id="domain:" + defect["id"])])
+            bad = lane("domain", [defect, dict(defect, id="domain:" + defect["id"],
+                                               evidence=["plan:999"])])
             return Review(bad, "domain-session", bad)
         return original(prompt, *args, **kwargs)
 
     def resume(session, prompt, *args, **kwargs):
         assert session == "domain-session" and "collide after lane qualification" in prompt
+        assert "plan:999" in prompt and "/findings/1/id" in prompt
         repaired = lane("domain", [defect])
         return Review(repaired, session, repaired)
 
@@ -158,6 +160,9 @@ def test_quoted_references_do_not_create_criteria():
     rc.validate_criterion_declarations(literal)
     assert rc._criterion_ids(literal, "") == ["C1"]
     assert not rc._criterion_ids(literal + '\n"C3" ambiguous', "")
+    assert rc._criterion_ids('C1: Display "2026 review, C16" exactly.', "") == ["C1"]
+    sizes = 'C1: Accept 6" displays. C2: Reject 4" displays.'
+    assert rc._criterion_ids(sizes, "") == ["C1", "C2"]
 
 
 def test_consumer_contract_through_final(make_case, monkeypatch):

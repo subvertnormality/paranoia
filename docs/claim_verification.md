@@ -140,7 +140,8 @@ nothing beyond it is silently discarded, settled as a prefix or called verified.
 
 Whole-plan discovery and its same-session correction each have a 3,600-second cap. Captured-text
 binding and cold-attestation calls retain the 300-second cap; each locally invalid response allows
-at most one same-session correction. Cold attestation is
+at most one correction. Fresh binders escalate invalid replies to a new reviewer session.
+Session binding and cold attestation resume their original session for corrections. Cold attestation is
 packed by its exact rendered initial and correction prompts within that same allowance, rather than
 assuming every accepted passage fits one call. The complete evidence phase has a derived
 19,860-second monotonic circuit breaker and at most 42 model calls: discovery + ten binding + ten attestation
@@ -156,8 +157,8 @@ acceptance record reports the measured live latency for each 627,000-character C
 packet. These remain generous circuit breakers, not review-quality budgets; an admitted call may
 use its full time and context to establish authoritative evidence.
 Captured sources are downloaded with up to four workers under the same monotonic deadline and
-per-source wall-clock bounds, then bound in deterministic indexed batches in the same corrected
-discovery session. Exact 5,000,000-byte and 1,000,000-character boundaries are admitted; the first
+per-source wall-clock bounds, then bound in deterministic indexed batches using the selected
+binding policy. Exact 5,000,000-byte and 1,000,000-character boundaries are admitted; the first
 unit above either is rejected. Numbering, metadata, JSON escaping, and the full instruction
 envelope count against either the ordinary 400,000-character prompt or the dedicated
 685,000-character governing-source prompt. Arbitration degrades the largest distinct capture

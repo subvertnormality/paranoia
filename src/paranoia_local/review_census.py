@@ -1208,12 +1208,15 @@ _SENTENCE_END = re.compile(rf"\.\s+(?={_OBSERVATION.pattern})")
 def _criterion_text(contract: str) -> str:
     # Quoted prose references are not declarations. Preserve line coordinates,
     # including standalone or Markdown-styled IDs whose meaning is ambiguous.
-    return re.sub(
-        r'"[^"\n]*"|“[^”\n]*”|`[^`\n]*`',
-        lambda m: " " if re.match(rf"^.[ \t]*[^\W\d_]+\b.*?\b{_NAMED_ID}\b", m[0])
-        else m[0],
-        contract,
-    )
+    def quoted(match: re.Match[str]) -> str:
+        content = match[0][1:-1]
+        first = re.search(rf"\b{_NAMED_ID}\b", content)
+        if first and re.search(r"[^\W\d_]", content[:first.start()]):
+            return " "
+        return match[0]
+
+    # A measurement such as 6" cannot open a quoted span across a declaration.
+    return re.sub(r'(?<!\w)(?:"[^"\n]*"|“[^”\n]*”|`[^`\n]*`)(?!\w)', quoted, contract)
 
 
 def validate_criterion_declarations(contract: str) -> None:

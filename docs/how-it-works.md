@@ -75,8 +75,8 @@ cold final use the engine's strongest model at high effort for Astra or medium f
 `gpt-6.2-sol` / `claude-opus-5-5` at high effort. `strongest` keeps every structural phase
 on the strongest model. Effort resolves per model family: an `effort_by_model` entry,
 then the global `effort`, then the release family default. Validation retries keep their role's model, effort and session.
-Claim discovery, binding and attestation keep the call-level model, so routing a
-correction never weakens external claim adjudication.
+Claim discovery and attestation keep the call-level model. Passage selection
+uses the separate binding policy, which defaults to Terra or Sonnet.
 Model IDs pass verbatim; an unsupported model fails the round visibly and is never
 substituted. Use Codex CLI 0.177.1 or later for Astra 6.3. The Sol 6.2 correction
 route was qualified with CLI 0.169.0. If Astra is available

@@ -2365,9 +2365,11 @@ def _validate_census_lane(
         )
     except sp.ProtocolError as exc:
         issues.extend(str(exc).splitlines())
-    if not canonical and not issues:
-        # Check inside the validated call so a collision gets the lane retry and audit.
-        census.qualified_ids(lane, parsed)
+    if not canonical:
+        try:
+            census.qualified_ids(lane, parsed)
+        except rc.CensusError as exc:
+            issues.extend(str(exc).splitlines())
     trusted_roots = None
     repository_alias = cwd / "repository"
     if mode == cc.PLAN_MODE and repository_alias.is_symlink():
