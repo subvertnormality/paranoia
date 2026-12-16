@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import importlib.util
 import json
@@ -1707,7 +1708,10 @@ class _RoleScript:
 
     def run(self, *args, **kwargs):
         self.calls.append((self.role, args[0]))
-        return self._next()
+        result = self._next()
+        if self.role == "evidence-binding" and result.session_ref == "session":
+            return dataclasses.replace(result, session_ref=f"fresh-{len(self.calls)}")
+        return result
 
     def resume(self, *args, **kwargs):
         self.calls.append((self.role, args[1]))

@@ -93,6 +93,9 @@ def test_public_claude_attestation_correction(repo, tmp_path, monkeypatch, malfo
             envelope["result"] = replies.pop(0)
             envelope["session_id"] = "issue117-attestation"
         elif prompt.startswith("Bind every indexed candidate"):
+            assert argv[argv.index("--model") + 1] == "sonnet"
+            assert "--resume" not in argv
+            envelope["session_id"] = "issue117-binding"
             envelope["result"] = handlers.PLAN_BINDING_MARKER + "\n" + json.dumps({
                 "bindings": [{"claim_index": 0, "evidence_index": 0, "usable": True,
                               "location": source["location"], "passage": source["quote"]}]})

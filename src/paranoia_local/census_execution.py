@@ -32,14 +32,18 @@ class LaneResult:
     author: AuthorHandle | None = None
 
 
+def _qualified_id(lane: str, finding_id: str) -> str:
+    prefix = lane + ":"
+    return prefix + finding_id.removeprefix(prefix)
+
+
 def namespace_lane(
     lane: str, manifest: dict[str, Any], attempts: list[rc.Attempt],
     rejected_payloads: list[dict[str, Any]], member_coverage: dict[str, list[str]],
     *, session_ref: str | None = None, engine_name: str | None = None,
 ) -> LaneResult:
     """Give validated response-local finding IDs their existing lane namespace."""
-    prefix = lane + ":"
-    renamed = {fid: prefix + fid.removeprefix(prefix)
+    renamed = {fid: _qualified_id(lane, fid)
                for fid in (finding["id"] for finding in manifest["findings"])}
     if len(set(renamed.values())) != len(renamed):
         raise rc.CensusError(f"{lane} finding IDs collide after lane qualification")
