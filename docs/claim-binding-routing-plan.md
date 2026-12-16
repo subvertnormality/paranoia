@@ -19,7 +19,7 @@ exception, unsupported text, a repeated capture and a replacement target.
 Record misses, misleading selections, retry calls, timing, input, cache,
 output and available provider cost. Keep unknown costs unknown.
 
-C2: With no opt-in, preserve the existing discovery continuation. With opt-in,
+C2: Preserve discovery continuation with `session`. For other policies,
 start each batch independently, without web or repository tools. Supply the
 exact target, source identity and complete numbered text, retaining deduplication.
 No agent creates another agent. Keep discovery and cold attestation on the
@@ -31,11 +31,10 @@ the selected reviewer. Keep failed executions visible. Do not retry every
 negative result or accept omitted rows as support. Test malformed, omitted,
 mismatched and rejected evidence, expanded sources and the 42-call ceiling.
 
-C4: Keep the default until paired trials on both providers show no new false
-clearances or lost qualifying evidence, lower measured total cost including
-retries, and acceptable time on ordinary and large real captures. A small
-pilot can rule out a route or qualify it for further testing only. Avoid a
-live campaign or a new persisted benchmark subsystem.
+C4: For 1.1.0 use economy by default on both bundled verified PLAN routes.
+Verify omitted-policy calls, an explicit session override and unverified
+reviews. Report pilot limits. Actual savings and accuracy on large real
+captures need separate measurement.
 
 ## PLAN assessment
 
@@ -86,6 +85,6 @@ estimates, not subscription charges.
 | Opus | 10.97 | 4,739 | 1,711 | 3,026 | 576 | 0.03608 | 0.09291 |
 | Sonnet | 9.55 | 5,602 | 2,572 | 3,028 | 494 | 0.01731 | 0.07403 |
 
-**Decision:** Keep session binding as the default. Sonnet warrants broader
+**1.1.0 decision** Use economy by default. Sonnet warrants broader
 evaluation. Terra was fast but used more uncached input than resumed Astra.
 A single small fixture cannot qualify either model for large, real captures.

@@ -12,7 +12,7 @@ available models and the current review state.
 
 ## How a caller finds the workflow
 
-For the [1.0.2 release](../README.md#1-install-the-server), check the installed
+For the [1.1.0 release](../README.md#1-install-the-server), check the installed
 package version with `.venv/bin/python -m pip show paranoia-local`.
 Tiered review retains its separate beta designation.
 
@@ -178,7 +178,7 @@ runs before structural review by default.
 | `lineage` | string | Required unless `class_closure: false` | Globally unique, mode-qualified durable key |
 | `class_closure` | boolean | `true` | Track procedural plan classes and compute convergence |
 | `claim_verification` | boolean | `true` | Verify eligible external premises before structural review |
-| `binding_policy` | string | `session` | Verified PLAN only. Select how to extract exact passages from captured sources. |
+| `binding_policy` | string | `economy` | Verified PLAN only. Select how to extract exact passages from captured sources. |
 | `context` | string | — | Background needed to judge the plan |
 | `focus` | string | — | Optional review focus |
 | `stakes` | string | Modest internal-tool assumptions | Scope and consequence boundary |
@@ -194,8 +194,8 @@ Rules:
 - `lineage` and `class_closure` are call-only values; `.paranoia.toml` does not
   supply them for plan reviews.
 - `claim_verification: true` requires `web_search: true` on bundled engines.
-- `binding_policy` is call-only. The default `session` resumes discovery.
-  Experimental `fresh` starts the selected model per batch. `balanced` starts
+- `binding_policy` is call-only. The default is `economy`. `session` resumes discovery.
+  `fresh` starts the selected model per batch. `balanced` starts
   `gpt-6.2-sol` or `claude-opus-5-5` at high effort. `economy` starts
   `gpt-6.1-terra` or the CLI alias `sonnet` at medium effort.
   These choices override the call model for initial binding only. A fresh

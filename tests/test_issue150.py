@@ -146,7 +146,7 @@ def public(monkeypatch, repo, tmp_path, shared, *, lineage="issue150", round_no=
     report = h.critique_plan(
         {"repo_path": str(repo), "plan_text": shared["plan"], "lineage": lineage,
          "round": round_no, "stakes": "trusted local tool; evidence binding has high impact",
-         "propose_patch": False, **shared.get("binding_options", {})},
+         "propose_patch": False, **shared.get("binding_options", {"binding_policy": "session"})},
         engine=Provider(shared), log_dir=tmp_path / "logs",
     )
     state = cc.load_lineage(cc.default_state_root(), lineage, stamp="T", mode=cc.PLAN_MODE).claim_state

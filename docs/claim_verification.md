@@ -99,8 +99,8 @@ prompt-size measurements describe their recorded source, not this later wording.
    captures with the same final URL and content/text digests appear once per serialized binding
    prompt or batch and later rows reference that exact capture. Arbitration's
    larger capture profile and explicit quote windows follow the linked capture
-   policy. Plan verification resumes discovery by default. An explicit
-   `binding_policy` can instead start a fresh worker per batch. Workers have
+   policy. Verified PLAN starts a fresh Terra or Sonnet worker per batch by default.
+   Set `binding_policy: session` to resume discovery instead. Workers have
    web and repository access disabled and may bind exact passages only from those
    captures. Search snippets, provider summaries, and provider-fetched page bodies never count.
    The initial attributable request carries explicit accept/language/identity-encoding headers.

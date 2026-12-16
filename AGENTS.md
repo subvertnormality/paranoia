@@ -75,8 +75,8 @@ accounting, manifest-only consolidation, claim verification and the tiered sched
 
 ## Model defaults
 
-Verified PLAN binding defaults to the discovery session. Keep fresh passage
-workers opt-in, with no browsing and one correction on the selected reviewer.
+Verified PLAN binding defaults to fresh Terra or Sonnet workers at medium
+effort, with no browsing and one correction on the selected reviewer.
 Preserve independent cold attestation and the complete call budget.
 
 The default Codex model is `gpt-6.3-astra` at high effort. The fixed arbitration

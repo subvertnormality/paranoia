@@ -110,7 +110,7 @@ renderers. Historical prompt measurements remain historical after authoring chan
 - Verification is on by default for real plan reviews. Codex live search or Claude `WebSearch`
   may discover candidate URLs, but provider summaries, snippets, and fetched bodies are never
   evidence. The server must capture public HTTP(S) pages, extract them with Trafilatura,
-  resume binding by default or start explicitly requested fresh workers, disable
+  use fresh Terra/Sonnet binding by default or resume with `session`, disable
   browsing during binding, and require a separate cold authority-and-entailment
   attestation. Claude `WebFetch` must not be enabled in plan verification or arbitration
   research. No placeholder endpoint, optional plugin, or caller adapter may stand in for this

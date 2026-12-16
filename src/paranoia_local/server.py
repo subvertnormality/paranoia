@@ -415,9 +415,9 @@ TOOLS: list[Tool] = [
                     "type": "string",
                     "enum": ["session", "fresh", "balanced", "economy"],
                     "description": (
-                        "Verified PLAN capture binding only. Default session resumes discovery. "
-                        "Experimental fresh starts the selected reviewer per batch, balanced "
-                        "uses Sol/Opus and economy uses Terra/Sonnet. Invalid output gets one "
+                        "Verified PLAN capture binding only. Default economy uses Terra/Sonnet. "
+                        "session resumes discovery, fresh starts the selected reviewer per batch, "
+                        "balanced uses Sol/Opus. Invalid output gets one "
                         "reviewer correction. Discovery and cold attestation stay on the selected model."
                     ),
                 },

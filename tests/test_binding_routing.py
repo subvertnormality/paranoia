@@ -8,6 +8,8 @@ from tests.test_issue150 import Provider, capture_fixture, fixture, public
 
 
 @pytest.mark.parametrize("engine,policy,worker,effort", [
+    ("codex", None, "gpt-6.1-terra", "medium"),
+    ("claude", None, "sonnet", "medium"),
     ("codex", "fresh", "test", "high"),
     ("codex", "balanced", "gpt-6.2-sol", "high"),
     ("codex", "economy", "gpt-6.1-terra", "medium"),
@@ -18,7 +20,7 @@ from tests.test_issue150 import Provider, capture_fixture, fixture, public
 def test_public_route(repo, tmp_path, monkeypatch, engine, policy, worker, effort, invalid):
     plan, claims, texts = fixture(count=2, expanded=1)
     capture_fixture(monkeypatch, texts)
-    shared = dict(plan=plan, claims=claims, binding_options={"binding_policy": policy})
+    shared = dict(plan=plan, claims=claims, binding_options={"binding_policy": policy} if policy else {})
     monkeypatch.setattr(Provider, "name", engine)
     calls = []
     original = Provider.run

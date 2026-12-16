@@ -144,7 +144,7 @@ review context or eligible rebuttal. Reviewers don't see triage records.
 
 ## Installation
 
-For a pinned [1.0.2 installation](../README.md#1-install-the-server), use
+For a pinned [1.1.0 installation](../README.md#1-install-the-server), use
 the tag's guides. Check the connected server's tools before sending requests.
 
 Follow [setup](../README.md#quickstart) in the environment that runs the host.
@@ -220,9 +220,8 @@ By default claim verification requires web search. Disable it explicitly with
 then stays dormant. A one-shot plan uses `class_closure: false` with no
 `converge` argument. It cannot establish tracked clearance.
 
-Keep `binding_policy` omitted unless the user wants to experiment with
-passage selection. For a verified plan, `economy` starts Terra or Sonnet per
-batch and `balanced` uses Sol or Opus. Use `fresh` to isolate batches on the
+Verified PLAN uses `binding_policy: economy` by default. Each batch starts
+Terra on Codex or Sonnet on Claude. `session` resumes discovery and `balanced` uses Sol or Opus. Use `fresh` to isolate batches on the
 selected reviewer. These options leave discovery and attestation unchanged.
 Check binding attempts, retries and the source context around each quote.
 Switching policy does not force previously frozen claims to be rediscovered.

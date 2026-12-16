@@ -3996,7 +3996,7 @@ def critique_plan(
     cfg = load_repo_config(repo)
     routing = rp.StructuralRouting.resolve(engine, arguments, cfg)
 
-    # Discovery and attestation keep this model. Only binding may opt into a worker.
+    # Discovery and attestation keep this model. Only binding uses a worker.
     model = resolve("model", arguments.get("model"), cfg, engine.default_model)
     effort = resolve("effort", arguments.get("effort"), cfg,
                      eng.default_effort(model, fallback="high"))
@@ -4009,19 +4009,18 @@ def critique_plan(
     claim_verification = bool(arguments.get(
         "claim_verification", getattr(engine, "native_web", False)
     ))
-    binding_policy = arguments.get("binding_policy", "session")
+    native_capture = claim_verification and type(engine) in (eng.CodexEngine, eng.ClaudeEngine)
+    binding_policy = arguments.get("binding_policy", "economy" if native_capture else "session")
     if binding_policy not in ("session", "fresh", "balanced", "economy"):
         raise ValueError("binding_policy must be session, fresh, balanced or economy")
-    if binding_policy != "session" and (
-        not claim_verification or type(engine) not in (eng.CodexEngine, eng.ClaudeEngine)
-    ):
+    if binding_policy != "session" and not native_capture:
         raise ValueError("fresh binding requires verified PLAN with Codex or Claude")
     if claim_verification and not web_search:
         raise ValueError(
             "claim verification requires the reviewer's built-in web search; "
             "web_search: false is incompatible with claim_verification: true"
         )
-    if claim_verification and type(engine) in (eng.CodexEngine, eng.ClaudeEngine):
+    if native_capture:
         try:
             inert_git.require_supported_version()
             eng.require_evidence_profile(engine)
