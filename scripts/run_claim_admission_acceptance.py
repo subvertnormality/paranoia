@@ -53,6 +53,9 @@ def freeze(root: Path, request: dict) -> dict:
         raise ValueError("acceptance requires the native Claude claim-verification route")
     if "plan_path" in request or not isinstance(request.get("plan_text"), str):
         raise ValueError("acceptance requires frozen plan_text")
+    if request.get("binding_policy", "session") != "session":
+        raise ValueError("this historical qualification requires session binding")
+    request = dict(request, binding_policy="session")
     manifest = {
         "source": helpers(root)["source_record"](root),
         "harness": {name: sha((root / name).read_bytes()) for name in HARNESS_FILES},

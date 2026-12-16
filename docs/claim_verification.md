@@ -99,8 +99,9 @@ prompt-size measurements describe their recorded source, not this later wording.
    captures with the same final URL and content/text digests appear once per serialized binding
    prompt or batch and later rows reference that exact capture. Arbitration's
    larger capture profile and explicit quote windows follow the linked capture
-   policy; they do not apply to plan verification. The same reviewer session
-   is resumed with web and repository access disabled and may bind exact passages only from those
+   policy. Verified PLAN starts a fresh Terra or Sonnet worker per batch by default.
+   Set `binding_policy: session` to resume discovery instead. Workers have
+   web and repository access disabled and may bind exact passages only from those
    captures. Search snippets, provider summaries, and provider-fetched page bodies never count.
    The initial attributable request carries explicit accept/language/identity-encoding headers.
    Only HTTP 403 receives one same-URL retry, using a fresh five-redirect
@@ -137,15 +138,16 @@ sources may use dedicated expanded packets. These are pathology guards, not evid
 quality targets. Exceeding an aggregate allowance creates visible blocking audit debt;
 nothing beyond it is silently discarded, settled as a prefix or called verified.
 
-Whole-plan discovery and its same-session correction each have a 900-second cap. Captured-text
+Whole-plan discovery and its same-session correction each have a 3,600-second cap. Captured-text
 binding and cold-attestation calls retain the 300-second cap; each locally invalid response allows
-at most one same-session correction. Cold attestation is
+at most one correction. Fresh binders escalate invalid replies to a new reviewer session.
+Session binding and cold attestation resume their original session for corrections. Cold attestation is
 packed by its exact rendered initial and correction prompts within that same allowance, rather than
 assuming every accepted passage fits one call. The complete evidence phase has a derived
-14,460-second monotonic circuit breaker and at most 42 model calls: discovery + ten binding + ten attestation
+19,860-second monotonic circuit breaker and at most 42 model calls: discovery + ten binding + ten attestation
 calls, with one correction reserved for every initial call. Before discovery spend, admission
 reserves that entire role-specific graph plus the maximum 600 seconds of capture/local
-processing. That admission requires 14,400 seconds; the enclosing window includes another
+processing. That admission requires 19,800 seconds; the enclosing window includes another
 60 seconds of scheduling slack. Capture and packing share one monotonic interval starting
 after discovery: 300 seconds through 100 sources, scaling proportionally to 600 at 200.
 Expiry during either capture or packing is retrieval failure before the first binding call. The
@@ -155,8 +157,8 @@ acceptance record reports the measured live latency for each 627,000-character C
 packet. These remain generous circuit breakers, not review-quality budgets; an admitted call may
 use its full time and context to establish authoritative evidence.
 Captured sources are downloaded with up to four workers under the same monotonic deadline and
-per-source wall-clock bounds, then bound in deterministic indexed batches in the same corrected
-discovery session. Exact 5,000,000-byte and 1,000,000-character boundaries are admitted; the first
+per-source wall-clock bounds, then bound in deterministic indexed batches using the selected
+binding policy. Exact 5,000,000-byte and 1,000,000-character boundaries are admitted; the first
 unit above either is rejected. Numbering, metadata, JSON escaping, and the full instruction
 envelope count against either the ordinary 400,000-character prompt or the dedicated
 685,000-character governing-source prompt. Arbitration degrades the largest distinct capture
@@ -199,7 +201,7 @@ batches.
 The complete verified plan deadline is derived in `handlers.py` from the preparation,
 evidence and teardown reserves. Verified rounds report snapshot and preflight
 time as `PLAN-PREPARATION` in seconds and `preparation_ms` in the audit.
-The 14,460-second evidence window starts after preparation. Up to 1,200 seconds
+The 19,860-second evidence window starts after preparation. Up to 1,200 seconds
 of preparation extend the overall deadline by the measured time. Beyond that,
 setup consumes the 60 seconds of scheduling slack. Setup that exhausts the
 remaining complete-graph reservation blocks before a model call. The local admission
@@ -212,8 +214,8 @@ smaller complete authoritative source can resolve the limit. Repeating the same
 packet has the same limit.
 An exit 124 with zero discovery attempts is local admission failure, not a provider
 timeout. Use the MCP client timeout documented in README.md, including its client margin.
-The maximum whole-call window is 15,780 seconds and the client timeout is
-15,900 seconds, including a positive 120-second margin. These generous circuit breakers
+The maximum whole-call window is 21,180 seconds and the client timeout is
+21,300 seconds, including a positive 120-second margin. These generous circuit breakers
 are not expected latency; they reserve complete work rather than shorten thorough reviews.
 Historical accepted plans record the timing in force for their original runs.
 After evidence state is persisted,
@@ -320,8 +322,8 @@ can apply a justified correction before the next round.
 ## Failure behavior
 
 Discovery and audit JSON use concrete literals, never pseudo-enums. Discovery receives at most one
-same-session correction. Capture is server-controlled. Binding then resumes that exact discovery
-session with browsing disabled and likewise receives at most one correction; a corrected response
+same-session correction. Capture is server-controlled. Binding uses fresh workers by default.
+Browsing stays disabled. The reviewer gets at most one correction. A corrected response
 must pass the same capture and attestation gates as the first. If correction still fails,
 diagnostics include the reason, output hash, and bounded excerpt. Frozen supported packets remain
 usable and successful evidence work is persisted before structural review, so a later structural

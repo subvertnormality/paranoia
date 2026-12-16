@@ -96,12 +96,20 @@ def _recorded_deterministic_checks(root: Path, revision: str) -> dict:
                 "--deterministic-checks-only",
             ],
             cwd=checkout, check=True, capture_output=True, text=True,
-            env={**os.environ, "PYTHONPATH":str(checkout / "src")},
+            # The frozen helper leaves its own clone in the system temp dir.
+            # Keep its scratch files under the parent's cleanup boundary.
+            env={**os.environ, "PYTHONPATH":str(checkout / "src"),
+                 "TMPDIR":raw, "TEMP":raw, "TMP":raw},
         )
         return json.loads(completed.stdout)
 
 
 def _deterministic_checks(root: Path = ROOT) -> dict:
+    with tempfile.TemporaryDirectory(prefix="paranoia-predecessor-preflight-") as raw:
+        return _run_deterministic_checks(root, Path(raw))
+
+
+def _run_deterministic_checks(root: Path, runtime: Path) -> dict:
     first_failure = pc.with_debt(
         pc.empty_state(), pc.AuditError("discovery invalid"),
         round_no=1, plan_text="# First plan\n",
@@ -144,7 +152,6 @@ def _deterministic_checks(root: Path = ROOT) -> dict:
         },
     )
 
-    runtime = Path(tempfile.mkdtemp(prefix="paranoia-predecessor-preflight-"))
     repo_copy = runtime / "repository"
     subprocess.run(
         ["git", "clone", "-q", "--no-hardlinks", str(root), str(repo_copy)],

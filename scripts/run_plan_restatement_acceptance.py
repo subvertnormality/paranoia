@@ -684,6 +684,7 @@ def _replay_public_handler(artifact: dict, source_tree: str) -> None:
     original_tree = orientation.snapshot_tree
     original_decode = sp.decode_decision_with_issues
     original_materialize = sp.materialize_decision_value
+    original_qualify = handlers.census._qualified_id
 
     def replay_decode(text: str, *args, **kwargs):
         kwargs["require_closure_coverage"] = False
@@ -702,6 +703,8 @@ def _replay_public_handler(artifact: dict, source_tree: str) -> None:
         orientation.snapshot_tree = lambda repo, parent: source_tree
         try:
             cc.render_unmechanized = historical_render
+            # Frozen consolidation prompts predate #155 and contain domain:domain:F1.
+            handlers.census._qualified_id = lambda lane, fid: f"{lane}:{fid}"
             for name, row, plan, round_no in routes:
                 if name == "targeted":
                     source_snapshot = orientation.wrap_commit(
@@ -778,6 +781,7 @@ def _replay_public_handler(artifact: dict, source_tree: str) -> None:
                     raise ValueError("public-handler replay did not reconstruct audit settlement")
         finally:
             cc.render_unmechanized = original_render
+            handlers.census._qualified_id = original_qualify
             engines.CodexEngine.run = original_run
             engines.CodexEngine.resume = original_resume
             sp.decode_decision_with_issues = original_decode

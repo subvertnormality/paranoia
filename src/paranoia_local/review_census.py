@@ -287,7 +287,8 @@ def attempt_trailer(attempts: Sequence[Attempt] | Sequence[dict[str, Any]]) -> s
     )
 
 
-def normalize_state(raw: Any, *, stakes: str, snapshot: str) -> dict[str, Any]:
+def normalize_state(raw: Any, *, stakes: str, snapshot: str,
+                    code_scope: str | None = None) -> dict[str, Any]:
     sd = digest(stakes)
     if not isinstance(raw, dict) or raw.get("version") != 1:
         return {
@@ -314,9 +315,21 @@ def normalize_state(raw: Any, *, stakes: str, snapshot: str) -> dict[str, Any]:
         # Pre-owner state cannot establish which reviewer earned the pending final.
         # Re-enter broad review once rather than let any later engine clear it.
         set_phase(out, "census")
-    if out["phase"] == "clear" and out.get("snapshot_digest") != snapshot:
-        set_phase(out, "census")
-        out.update(snapshot_digest=snapshot, debt=retained_history)
+    prior_scope = out["acceptance"].get("code_scope") if accepted_clear(out) else None
+    scope_changed = prior_scope is not None and prior_scope != code_scope
+    if out["phase"] == "clear" and (out.get("snapshot_digest") != snapshot or scope_changed):
+        # The existing clear-state transition schedules a fresh cold final.
+        # Never carry acceptance from a different evidence packet into it.
+        if (code_scope is not None and prior_scope == code_scope
+                and not any(key in out for key in ("staged_failure", "validation_debt", "format_debt"))
+                and not any(row["status"] == "open" and row["severity"] in sp.BLOCKING
+                            for row in validated_debt)):
+            _validate_acceptance(out["acceptance"])
+            out.pop("acceptance")
+            out["snapshot_digest"] = snapshot
+        else:
+            set_phase(out, "census")
+            out.update(snapshot_digest=snapshot, debt=retained_history)
     return out
 
 
@@ -357,8 +370,12 @@ def accepted_clear(state: Mapping[str, Any]) -> bool:
 
 
 def _validate_acceptance(value: Any) -> None:
-    if not isinstance(value, Mapping) or set(value) != ACCEPTANCE_KEYS:
+    if not isinstance(value, Mapping) or set(value) - {"code_scope"} != ACCEPTANCE_KEYS:
         raise CensusError("/acceptance: invalid persisted acceptance record")
+    if "code_scope" in value and (
+        not isinstance(value["code_scope"], str) or not re.fullmatch("[a-f0-9]{64}", value["code_scope"])
+    ):
+        raise CensusError("/acceptance/code_scope: expected a SHA-256 digest")
     if type(value["version"]) is not int or value["version"] != 1:
         raise CensusError("/acceptance/version: invalid persisted acceptance version")
     for key in ("release", "model", "effort", "policy", "snapshot_digest"):
@@ -1043,6 +1060,7 @@ def settle_state(state: dict[str, Any], settlement: dict[str, Any], *, phase: st
 
 def trailer(
     state: dict[str, Any], *,
+    failed_outcome: bool = False,
     class_first_rounds: Mapping[str, int] | None = None,
     reopened_class_ids: Sequence[str] = (),
     session_ref: str | None = None,
@@ -1158,6 +1176,9 @@ def trailer(
         lines.append(
             "CONVERGENCE: BLOCKED — an independent strongest-model cold final is required."
         )
+    elif phase == "clear" and not debt and failed_outcome:
+        lines.append("BETA-ACCEPTANCE: withheld — structural review is clear but outcome acceptance failed.")
+        lines.append("CONVERGENCE: BLOCKED — repair the failed contract criteria and review again.")
     elif phase == "clear" and not debt:
         record = state["acceptance"]
         lines.append(
@@ -1185,8 +1206,38 @@ _OBSERVATION = re.compile(rf"({_NAMED_ID}|[0-9]+)[:.)](?=\s|$)")
 _SENTENCE_END = re.compile(rf"\.\s+(?={_OBSERVATION.pattern})")
 
 
+def _criterion_text(contract: str) -> str:
+    # Quoted prose references are not declarations. Preserve line coordinates,
+    # including standalone or Markdown-styled IDs whose meaning is ambiguous.
+    def quoted(match: re.Match[str]) -> str:
+        content = match[0][1:-1]
+        # Only mask IDs following introductory prose in this phrase. Later
+        # sentences remain visible to both inventory and duplicate checks.
+        boundary = re.search(r"[.!?;]\s", content)
+        phrase = content[:boundary.start()] if boundary else content
+        first = re.search(rf"\b{_NAMED_ID}\b", phrase)
+        if not first or not re.fullmatch(r"[^\W_][\w, \t-]*[ \t]", phrase[:first.start()]):
+            return match[0]
+        masked = re.sub(rf"\b{_NAMED_ID}\b", " ", phrase)
+        return match[0][0] + masked + match[0][1 + len(phrase):]
+
+    # A measurement such as 6" cannot open a quoted span across a declaration.
+    return re.sub(r'(?<!\w)(?:"[^"|\n]*"|“[^”|\n]*”|`[^`|\n]*`)(?!\w)', quoted, contract)
+
+
+def validate_criterion_declarations(contract: str) -> None:
+    seen: dict[str, int] = {}
+    for number, line in enumerate(_criterion_text(contract).split("\n"), 1):
+        for label in _CRITERION.findall(line):
+            if label in seen:
+                raise ValueError(f"Duplicate frozen ID {label} on lines {seen[label]} and {number}. "
+                                 "Give each criterion a unique ID before starting round 1.")
+            seen[label] = number
+
+
 def _criterion_ids(contract: str, intent: str) -> list[str]:
     """A caller may identify an existing flat numbered list, never renumber it."""
+    contract = _criterion_text(contract)
     named = _CRITERION.findall(contract)
     # A differently formatted ID must not silently shrink the inventory.
     # Only letters and numbers join tokens. Markdown can use underscores for emphasis.
@@ -1280,8 +1331,8 @@ def _supported_rows(
                 gap = (f"PASS quote differs from {key}. Check the full observation and evidence. "
                        "If only the quote differs after a clear final, use a higher round "
                        "with unchanged evidence, snapshot and review settings for cold reassessment. "
-                       "Omit already applied exempt additions. Changed evidence can "
-                       "require a fresh census.")
+                       "Omit already applied exempt additions. With matching committed "
+                       "scope, correcting diff_intent alone also goes to a fresh final.")
             else:
                 gap = None
             if gap:

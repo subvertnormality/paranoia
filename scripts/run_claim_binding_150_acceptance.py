@@ -81,7 +81,8 @@ def request_for(root, predecessor, *, attempted_round=0):
     plan = PLAN
     if supported:
         plan = plan.replace("# Release premise\n", f"# Release premise (qualification round {round_no})\n", 1)
-    return dict(repo_path=str(root / "repository"), plan_text=plan, engine="codex",
+    # This historical protocol explicitly verifies continuation of discovery.
+    return dict(repo_path=str(root / "repository"), plan_text=plan, engine="codex", binding_policy="session",
                 round=round_no, lineage=LINEAGE, propose_patch=False, stakes=STAKES)
 
 

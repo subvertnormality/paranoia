@@ -12,7 +12,7 @@ available models and the current review state.
 
 ## How a caller finds the workflow
 
-For the [1.0.2 release](../README.md#1-install-the-server), check the installed
+For the [1.1.0 release](../README.md#1-install-the-server), check the installed
 package version with `.venv/bin/python -m pip show paranoia-local`.
 Tiered review retains its separate beta designation.
 
@@ -24,6 +24,18 @@ in what they expose. The caller chooses each subsequent action. A tool call
 cannot grant edit permission, schedule an automatic repair or publish code.
 
 ## Shared review arguments
+
+The server accepts `PARANOIA_CENSUS_WORKERS` of 1, 2 or 3 (default).
+Each wave allows 1,800 seconds per lane plus 600 for format repair.
+Consolidation and its validation retry each allow 1,200 seconds.
+Verified PLAN discovery and its retry each allow 3,600 seconds.
+Keep the client timeout at or above 21,300 seconds.
+
+Both reviews accept `review_triage` as an object. Use the printed checkpoint
+and a blockers array of objects with string fields `id`, `basis`, `check`
+and `consequence`. Stale tokens leave the round paused.
+Duplicate criterion declarations stop contract capture with line numbers.
+A frozen CODE criterion FAIL blocks clearance independently of structural debt.
 
 `critique_branch`, `critique_plan`, `query`, and `rebut` accept these overrides:
 
@@ -57,8 +69,9 @@ the global `effort`, then the release family default (Fable medium, Astra/Sol/Op
 `[effort_by_model]` key, and other configured keys still apply. Unknown families or
 values are rejected before any provider call. An explicit `model` pins every structural
 phase and is reported as `custom-override`; an effort setting is `custom-override` only
-when it changes the cold final's release effort, so `{"sol": "high"}` stays qualified. Claim discovery/binding/attestation,
-one-shot review, `query` and `rebut` keep the call-level `model`/`effort`. Model IDs are
+when it changes the cold final's release effort, so `{"sol": "high"}` stays qualified. Claim discovery,
+attestation, one-shot review, `query` and `rebut` keep the call-level `model`/`effort`.
+Passage selection follows `binding_policy` and defaults to Terra or Sonnet. Model IDs are
 release-pinned and passed verbatim; an unsupported model is a visible staged execution
 failure, never a silent substitution. The Sol 6.2 correction route was qualified
 with CLI 0.169.0. If Astra works but Sol is unavailable,
@@ -70,6 +83,14 @@ without qualified acceptance and does not replace the fixed arbitration attester
 argument because it always uses both vendors.
 
 ## `critique_branch`
+
+After a structurally clear, committed, plan-bound final, changing only
+`diff_intent` schedules another cold final. Supply the complete evidence at
+a higher round. The eligibility check binds repository, base, head, contract,
+stakes, summary, focus, prior findings, class context, packet budget and
+web setting. Acceptance always binds the full new packet. Older records
+without a scope digest require a census on changed evidence. Upgrade all
+hosts sharing review state before resuming a lineage.
 
 Reviews a committed Git range or the dirty working tree. The tracked path is the
 default and returns cited findings plus a computed convergence trailer.
@@ -166,6 +187,7 @@ runs before structural review by default.
 | `lineage` | string | Required unless `class_closure: false` | Globally unique, mode-qualified durable key |
 | `class_closure` | boolean | `true` | Track procedural plan classes and compute convergence |
 | `claim_verification` | boolean | `true` | Verify eligible external premises before structural review |
+| `binding_policy` | string | `economy` | Verified PLAN only. Select how to extract exact passages from captured sources. |
 | `context` | string | — | Background needed to judge the plan |
 | `focus` | string | — | Optional review focus |
 | `stakes` | string | Modest internal-tool assumptions | Scope and consequence boundary |
@@ -181,6 +203,13 @@ Rules:
 - `lineage` and `class_closure` are call-only values; `.paranoia.toml` does not
   supply them for plan reviews.
 - `claim_verification: true` requires `web_search: true` on bundled engines.
+- `binding_policy` is call-only. The default is `economy`. `session` resumes discovery.
+  `fresh` starts the selected model per batch. `balanced` starts
+  `gpt-6.2-sol` or `claude-opus-5-5` at high effort. `economy` starts
+  `gpt-6.1-terra` or the CLI alias `sonnet` at medium effort.
+  These choices override the call model for initial binding only. A fresh
+  worker's invalid output gets one fresh correction on the selected reviewer.
+  Unavailable workers can block the review. No policy bypasses cold attestation.
 - Verified rounds report `PLAN-PREPARATION` in seconds and log `preparation_ms`.
   This measures snapshot and preflight time before claim verification.
   See [admission and timing](claim_verification.md) for the deadline rules.
@@ -277,12 +306,12 @@ With no hints the creators use the shared specification alone. Keep alternatives
 out of shared inputs and hinted files to avoid anchoring. Creators receive no
 candidate list, web search or peer response.
 
-If one generated statement exceeds 1,200 characters after trimming,
+If one generated statement exceeds 1,200 characters after trimming or contains a protocol marker,
 Paranoia drops it and keeps its valid sibling without truncation or a
-retry. The report names the vendor, original slot and length. The audit
+retry. The report names the vendor, slot and omission reason, including length for oversized statements. The audit
 records these details in `generation.attempts` under that vendor's `omitted`
 list and keeps the original reply. Each vendor must still supply a usable
-option. Two oversized statements from one vendor, a malformed pair or
+option. Two unusable statements from one vendor, a malformed pair or
 fewer than two distinct combined choices stop the run before voting.
 Caller options over the limit still fail before generation.
 

@@ -144,13 +144,19 @@ review context or eligible rebuttal. Reviewers don't see triage records.
 
 ## Installation
 
-For a pinned [1.0.2 installation](../README.md#1-install-the-server), use
+For a pinned [1.1.0 installation](../README.md#1-install-the-server), use
 the tag's guides. Check the connected server's tools before sending requests.
 
 Follow [setup](../README.md#quickstart) in the environment that runs the host.
 For a Claude Code host, confirm `--engine codex`. For a Codex host, confirm
-`--engine claude` and `tool_timeout_sec = 15900`. Check both provider CLIs for
+`--engine claude` and `tool_timeout_sec = 21300`. Check both provider CLIs for
 arbitration. A successful listing confirms discovery only.
+
+Send `review_triage` as a JSON object with `checkpoint` and `blockers`.
+Retry the pending round with the current token. Never stringify the object.
+Resolve duplicate contract IDs before round 1. A failed cold criterion blocks
+overall clearance even with zero structural debt. For provider throttling see
+[server setup](../README.md#quickstart).
 
 If a verified plan round reports local admission failure with zero claim calls,
 check `PLAN-PREPARATION` and the audit's `preparation_ms`. If setup exceeded
@@ -213,6 +219,12 @@ By default claim verification requires web search. Disable it explicitly with
 `claim_verification: false` only for structural review. Existing claim history
 then stays dormant. A one-shot plan uses `class_closure: false` with no
 `converge` argument. It cannot establish tracked clearance.
+
+Verified PLAN uses `binding_policy: economy` by default. Each batch starts
+Terra on Codex or Sonnet on Claude. `session` resumes discovery and `balanced` uses Sol or Opus. Use `fresh` to isolate batches on the
+selected reviewer. These options leave discovery and attestation unchanged.
+Check binding attempts, retries and the source context around each quote.
+Switching policy does not force previously frozen claims to be rediscovered.
 
 ## `critique_branch`
 
@@ -386,8 +398,11 @@ release model and effort settings before seeking qualified outcome credit.
 criteria. On FAIL address the contradiction. On UNVERIFIED supply missing
 observations, or identify the owner of a future check. If a qualified clear
 final only misquoted valid evidence, use a higher label with unchanged
-effective inputs and omit already applied `exempt` additions. Changed evidence
-can trigger another census.
+effective inputs and omit already applied `exempt` additions. If the evidence
+itself needs correction after a structurally clear 1.1.0 final on committed
+code, replace only `diff_intent` with the complete current evidence. Keep
+the same lineage, commit, base, contract, stakes, focus and other inputs.
+Expect one cold final. Check its new verdict and outcome before stopping.
 
 **Arbitration.** A schema error may have no trailer. Only `ARBITRATION: CONVERGED` with a settled `SELECTED` names a winner. On `BLOCKED` address
 the material risk. On `REFRAME_REQUIRED` revise the choices. On `UNRESOLVED`

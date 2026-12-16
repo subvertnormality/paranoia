@@ -80,6 +80,99 @@ def assessment(status="PASS", *, complete=True):
     }
 
 
+def test_failed_contract_blocks_even_when_only_finding_is_out_of_scope(make_case, monkeypatch):
+    h = make_case("branch")
+    h.repair()
+    decide = h.provider._decision
+
+    def fail(task, role, defective):
+        value = json.loads(decide(task, role, defective))
+        if role == "final":
+            value["outcome"] = assessment("FAIL")
+            value["governing_findings"].append({
+                "id": "missed", "severity": "OUT-OF-SCOPE", "summary": "Wrong value",
+                "evidence": [h.provider.anchor], "remedy": "Export two.",
+                "classification": {"kind": "one_off", "reason": "One scalar."},
+            })
+            value["coverage"][0].update(status="finding", finding_ids=["missed"])
+        return wire(value)
+
+    monkeypatch.setattr(h.provider, "_decision", fail)
+    h.review(plan_text="C1: export two.", propose_patch=False)
+    report = h.review(propose_patch=False)
+    assert "Outcome acceptance: FAIL" in report
+    assert h.state()["phase"] == "clear"
+    for text in (report, h.audit()["rendered_trailer"]):
+        assert "BETA-ACCEPTANCE: qualified" not in text
+        assert verdict(text).startswith("CONVERGENCE: BLOCKED")
+
+
+def test_collision_repaired_in_lane_with_audit(make_case, monkeypatch):
+    from paranoia_local.engines import Review
+    from tests.test_review_census import lane
+
+    h = make_case("plan")
+    original = h.provider._run
+    defect = h.provider._defect()
+
+    def run(prompt, *args, **kwargs):
+        if "ROLE: census lane domain" in prompt:
+            bad = lane("domain", [defect, dict(defect, id="domain:" + defect["id"],
+                                               evidence=["plan:999"])])
+            return Review(bad, "domain-session", bad)
+        return original(prompt, *args, **kwargs)
+
+    def resume(session, prompt, *args, **kwargs):
+        assert session == "domain-session" and "collide after lane qualification" in prompt
+        assert "plan:999" in prompt and "/findings/1/id" in prompt
+        repaired = lane("domain", [defect])
+        return Review(repaired, session, repaired)
+
+    monkeypatch.setattr(h.provider, "_run", run)
+    monkeypatch.setattr(h.provider, "_resume", resume)
+    h.review(propose_patch=False)
+    attempts = [row for row in h.audit()["attempt_ledger"] if row["role"].startswith("census-domain")]
+    assert [row["outcome"] for row in attempts] == ["validation-invalid", "completed"]
+    assert "collide after lane qualification" in attempts[0]["validation_issue"]
+
+
+def test_invalid_worker_count_fails_before_provider(make_case, monkeypatch):
+    h = make_case("plan")
+    monkeypatch.setenv("PARANOIA_CENSUS_WORKERS", "0")
+    with pytest.raises(ValueError, match="PARANOIA_CENSUS_WORKERS"):
+        h.review(propose_patch=False)
+    assert not h.provider.calls
+
+
+def test_reject_duplicate_before_freeze(make_case):
+    h = make_case("branch")
+    with pytest.raises(ValueError, match="C1 on lines 1 and 3"):
+        h.review(plan_text="C1: read two.\nTitle\nC1: write two.", propose_patch=False)
+    assert not h.provider.calls
+    h.review(round=1, plan_text="C1: read two.", propose_patch=False)
+
+
+def test_quoted_references_do_not_create_criteria():
+    plan = 'C1: compare "round 1, C16" and “round 2, C25”.\nC2: run the check.'
+    assert rc._criterion_ids(plan, "") == ["C1", "C2"]
+    assert not rc._criterion_ids(plan + "\n**C3**: invalid", "")
+    literal = 'C1: Display "round 1, C1: ready" or "see C16." exactly.'
+    rc.validate_criterion_declarations(literal)
+    assert rc._criterion_ids(literal, "") == ["C1"]
+    rc.validate_criterion_declarations('C1: Display "round 1, C1: ready; awaiting confirmation" exactly.')
+    assert rc._criterion_ids('C1: Display "round 1, C16; awaiting confirmation" exactly.', "") == ["C1"]
+    assert not rc._criterion_ids(literal + '\n"C3" ambiguous', "")
+    assert rc._criterion_ids('C1: Display "2026 review, C16" exactly.', "") == ["C1"]
+    sizes = 'C1: Accept 6" displays. C2: Reject 4" displays.'
+    assert rc._criterion_ids(sizes, "") == ["C1", "C2"]
+    csv = 'C1: Read a double quote (") from CSV. C2: Write a double quote (") to CSV.'
+    assert rc._criterion_ids(csv, "") == ["C1", "C2"]
+    _, complete = supported(assessment()["criteria"], csv, "C1: consumer read two")
+    assert not complete
+    with pytest.raises(ValueError, match="Duplicate frozen ID C1"):
+        rc.validate_criterion_declarations(csv.replace("C2:", "C1:"))
+
+
 def test_consumer_contract_through_final(make_case, monkeypatch):
     plan = make_case("plan")
     contract = "C1: app.value must equal two. Check by reading app.value. Suggested: add one to one."
@@ -402,6 +495,7 @@ def test_label_punctuation_and_cross_reference(label):
     ("C1: first.\n__C2__: second.", "C1: consumer read two."),
     ("C1: first.\n## C2\nSecond.", "C1: consumer read two."),
     ("C1: first.\n| AC-2 | second |", "C1: consumer read two."),
+    ('C1: first.\n| "abc | AC-2 | abc" |', "C1: consumer read two."),
     ("C1: first.\nC2 — second.", "C1: consumer read two."),
     ("C1: first.", "Candidate: stale\nC1: consumer read two"),
 ])
@@ -534,12 +628,21 @@ def test_triage_checkpoint(make_case, monkeypatch, proposals, logging):
     from paranoia_local import server
     from jsonschema import Draft202012Validator
     schema = next(tool.inputSchema for tool in server.TOOLS if tool.name == "critique_branch")
+    for tool in server.TOOLS:
+        if tool.name in {"critique_plan", "critique_branch"}:
+            triage = Draft202012Validator(tool.inputSchema["properties"]["review_triage"])
+            triage.validate(record)
+            triage.validate(dict(record, checkpoint="old"))  # Handler checks freshness.
+            assert not triage.is_valid(json.dumps(record))
+            assert not triage.is_valid(dict(record, blockers=[{}]))
     for bad in (None, template, json.dumps(record), dict(record, checkpoint="old"), dict(record, blockers=[]),
                 dict(record, blockers=[row, row]), dict(record, extra=True),
                 *(dict(record, blockers=[dict(row, **changes)]) for changes in (
                     dict(basis="C2"), dict(id="bad"), dict(check=" "), dict(consequence="a"*601),
                     dict(extra=True), dict(check="\ud800")))):
-        Draft202012Validator(schema).validate(dict(repo_path=str(h.repo), round=20, review_triage=bad))
+        if not isinstance(bad, dict):
+            assert not Draft202012Validator(schema).is_valid(
+                dict(repo_path=str(h.repo), round=20, review_triage=bad))
         paused = h.review(round=20, review_triage=bad)
         assert "REVIEW-PAUSED" in paused and token in paused and debt["id"] in paused
     assert path.read_bytes() == before and len(h.provider.calls) == calls
@@ -601,7 +704,8 @@ def test_plan_checkpoint_on_one_off_debt(make_case, monkeypatch):
     assert "NOT-BLOCKED" in verdict(h.review(round=11, propose_patch=False))
 
 
-def test_quote_only_reassessment(make_case, monkeypatch):
+@pytest.mark.parametrize("changed_scope", [{"focus": "Inspect a different issue"}, {"web_search": True}])
+def test_quote_only_reassessment(make_case, monkeypatch, changed_scope):
     h = make_case("branch")
     h.repair()
     original = h.provider._decision
@@ -630,8 +734,22 @@ def test_quote_only_reassessment(make_case, monkeypatch):
     assert len(h.provider.calls) == 6
     assert snapshot == h.audit()["structural_snapshot"]
     assert len(json.loads(path.read_bytes())["exemptions"]) == 1
-    h.review(**dict(opts, diff_intent=opts["diff_intent"] + " New evidence."))
-    assert len(h.provider.calls) == 10
+    changed = dict(opts, diff_intent=opts["diff_intent"].replace("Verified twice.", "Verified again."))
+    report = h.review(**changed)
+    assert "UNVERIFIED" in report and "PASS quote differs" in report
+    assert len(h.provider.calls) == 7 and h.provider.calls[-1]["role"] == "final"
+    fresh = h.audit()["structural_snapshot"]
+    assert fresh != snapshot and h.state()["acceptance"]["snapshot_digest"] == fresh
+    legacy = h.state()
+    removed = legacy["acceptance"].pop("code_scope")
+    assert rc.normalize_state(legacy, stakes=legacy["stakes"], snapshot="new",
+                              code_scope=removed)["phase"] == "census"
+    claim["criteria"][0]["observed"] = "Consumer read two. Verified once."
+    updated = dict(opts, diff_intent=opts["diff_intent"].replace("twice.", "once."))
+    assert "Outcome acceptance: PASS" in h.review(**updated)
+    assert len(h.provider.calls) == 8 and h.provider.calls[-1]["role"] == "final"
+    h.review(**updated, **changed_scope)
+    assert len(h.provider.calls) == 12 and h.provider.calls[-1]["role"] == "census"
 
 
 def test_checkpoint_replay_and_binding():

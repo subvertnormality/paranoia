@@ -4,7 +4,7 @@ Ask a second coding agent to review your work. If you build with Claude Code,
 Codex can check the change. If you build with Codex, Claude Code can review it.
 For a design decision, both can propose alternatives and vote independently.
 The [arbitration report](docs/tool-reference.md#arbitrate) identifies
-generated alternatives omitted for exceeding 1,200 characters.
+generated alternatives omitted for exceeding 1,200 characters or containing protocol markers.
 
 **Paranoia Local** is a Model Context Protocol (MCP) server. Your coding agent
 (the **host**) launches it on your machine. It starts a signed-in **reviewer**
@@ -82,6 +82,13 @@ Set `web_search: false` on each call that should run without browsing.
 Plan claim verification and arbitration research also fetch external sources
 and require search. See [network access](docs/how-it-works.md#safety-model).
 
+Verified plan reviews use Terra with Codex and Sonnet with Claude to
+select passages from captured sources. Your reviewer discovers the claims
+and independently checks the selected evidence. A short passage can omit
+an exception. For consequential claims, check the surrounding source.
+Ask for [`binding_policy: session`](docs/tool-reference.md#critique_plan)
+to use the previous reviewer session for passage selection.
+
 You need Git 2.36+, Python 3.11+ with venv and pip, and a signed-in reviewer CLI.
 Check the row for the host you use. Arbitration needs both CLIs.
 
@@ -93,12 +100,17 @@ Check the row for the host you use. Arbitration needs both CLIs.
 Start the reviewer CLI once and confirm sign-in. Version checks alone cannot
 show whether your subscription has access to the [required models](docs/tool-reference.md#shared-review-arguments).
 
+After a structurally clear final on a committed branch with a frozen plan,
+you can [correct the evidence](docs/acceptance.md#if-the-review-clears-but-the-outcome-does-not)
+without repeating the first review. Change only `diff_intent` and ask for
+the next round. A fresh final judges the updated evidence.
+
 ## Quickstart
 
 ### 1. Install the server
 
-To install [Paranoia 1.0.2](https://github.com/subvertnormality/paranoia/releases/tag/v1.0.2),
-run `git switch --detach v1.0.2` after `cd paranoia` below. Otherwise the
+To install [Paranoia 1.1.0](https://github.com/subvertnormality/paranoia/releases/tag/v1.1.0),
+run `git switch --detach v1.1.0` after `cd paranoia` below. Otherwise the
 commands install the current default branch.
 
 Run these commands in Bash on Linux, macOS or WSL. Keep this folder in place.
@@ -145,9 +157,14 @@ command and arguments and set these two keys once. The [Codex tool timeout](http
 defaults to 60 seconds. The larger value allows a long verified plan review.
 
 ```toml
-tool_timeout_sec = 15900
+tool_timeout_sec = 21300
 startup_timeout_sec = 60
 ```
+
+If concurrent reviews hit provider rate limits, set `PARANOIA_CENSUS_WORKERS=1`
+in the server environment and restart the host. This runs all three lanes
+serially. It cannot restore exhausted quota. Overlapping reviews can share
+read-only copies of identical files on local filesystems with hardlinks.
 
 ### 3. Check discovery, then ask a question
 

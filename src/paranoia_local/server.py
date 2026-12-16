@@ -121,8 +121,27 @@ _REVIEW_MODEL_POLICY = {
         "every structural phase as a custom override that cannot claim beta qualification. "
         "Effort resolves per model family (effort_by_model, then effort, then release "
         "default) and blocks qualification only when it changes the cold final's release "
-        "effort. Claim verification, query, rebut and arbitrate are not routed."
+        "effort. Structural routing excludes claim verification, query, rebut and arbitrate."
     ),
+}
+
+_TRIAGE = {
+    "type": "object",
+    "required": ["checkpoint", "blockers"],
+    "properties": {
+        "checkpoint": {"type": "string"},
+        "blockers": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["id", "basis", "check", "consequence"],
+                "properties": {key: {"type": "string"}
+                               for key in ("id", "basis", "check", "consequence")},
+                "additionalProperties": False,
+            },
+        },
+    },
+    "additionalProperties": False,
 }
 
 _EFFORT_BY_MODEL = {
@@ -232,9 +251,10 @@ TOOLS: list[Tool] = [
                 # Validate this value at the checkpoint so even a malformed
                 # submission gets the current token, IDs and recovery steps.
                 "review_triage": {
+                    **_TRIAGE,
                     "description": "Object. After REVIEW-PAUSED retry the pending round. Supply checkpoint token and blockers array. One row per open id with basis (criterion ID, independent or disputed), check of original failure and consequence or dispute reason (each 1–600 characters). Accounting only.",
                 },
-                "diff_intent": {"type": "string", "description": "Intended result, inputs, environment and observed eval results. For outcome PASS include one Candidate: <full reviewed commit hash> line and one result per frozen ID, e.g. C1: Loader returned all three IDs. Treated as claims to verify."},
+                "diff_intent": {"type": "string", "description": "Intended result, inputs, environment and observed eval results. For outcome PASS include one Candidate: <full reviewed commit hash> line and one result per frozen ID, e.g. C1: Loader returned all three IDs. Treated as claims to verify. After a clear plan-bound final on the same committed scope, changing only this field runs a new cold final."},
                 "focus": {"type": "string", "description": "Narrow the review to a specific concern."},
                 "already_raised": _ALREADY_RAISED,
                 "stakes": _STAKES,
@@ -342,6 +362,7 @@ TOOLS: list[Tool] = [
             "type": "object",
             "properties": {
                 "review_triage": {
+                    **_TRIAGE,
                     "description": "At PLAN checkpoints after every two settlements with blocking debt, send the printed token and one row per blocking id. Use basis requested, independent or disputed, original check and consequence or dispute (1–600 characters each). Accounting only.",
                 },
                 "plan_text": {"type": "string", "description": "The plan as markdown. Provide this OR plan_path, never both."},
@@ -390,6 +411,16 @@ TOOLS: list[Tool] = [
                 "review_model_policy": _REVIEW_MODEL_POLICY,
                 "prior_proposal_disposition": pd.INPUT_SCHEMA,
                 "effort_by_model": _EFFORT_BY_MODEL,
+                "binding_policy": {
+                    "type": "string",
+                    "enum": ["session", "fresh", "balanced", "economy"],
+                    "description": (
+                        "Verified PLAN capture binding only. Default economy uses Terra/Sonnet. "
+                        "session resumes discovery, fresh starts the selected reviewer per batch, "
+                        "balanced uses Sol/Opus. Invalid output gets one "
+                        "reviewer correction. Discovery and cold attestation stay on the selected model."
+                    ),
+                },
                 "claim_verification": {
                     "type": "boolean",
                     "description": (

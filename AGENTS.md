@@ -61,6 +61,14 @@ and ground PASS observations in the current diff_intent. Unmatched coverage or
 observations leave acceptance unverified. Keep the original reviewer assessment
 in the audit and preserve independent structural settlement.
 
+Reject duplicate frozen declarations before the first provider call. A cold
+final on a structurally clear, plan-bound commit may reassess changed
+`diff_intent` alone when the durable code scope still matches. Bind the new
+acceptance to the full packet. Never reuse a verdict on revised evidence. A
+CODE criterion FAIL blocks overall clearance even with no structural debt.
+Preserve all three lanes when limiting census workers and budget every wave.
+Share only verified inert regular bytes, never working files or launch roots.
+
 Keep broad correctness review in PLAN and CODE at every round. Require a material
 consequence under the operator's stakes for blockers. PLAN challenges independent
 evals before design. CODE accepts demonstrated equivalent means within binding
@@ -69,6 +77,10 @@ authority. Pending external observations belong to the project. Preserve advisor
 accounting, manifest-only consolidation, claim verification and the tiered schedule.
 
 ## Model defaults
+
+Verified PLAN binding defaults to fresh Terra or Sonnet workers at medium
+effort, with no browsing and one correction on the selected reviewer.
+Preserve independent cold attestation and the complete call budget.
 
 The default Codex model is `gpt-6.3-astra` at high effort. The fixed arbitration
 attester uses that model at low effort.

@@ -756,7 +756,7 @@ def test_routing_value_is_bounded_single_line_and_delimiter_free():
 
 
 @pytest.mark.parametrize("engine_name", ["codex", "claude"])
-def test_verified_plan_claim_roles_keep_call_model_while_correction_is_routed(
+def test_verified_plan_binding_stays_independent_of_structural_correction(
     tmp_path, monkeypatch, engine_name,
 ):
     """Plan §3/§8: claim capture, binding and attestation are never routed to the
@@ -848,20 +848,23 @@ def test_verified_plan_claim_roles_keep_call_model_while_correction_is_routed(
         return {(model, effort) for role, model, effort, k in calls if k.startswith(kind)}
 
     first = review(1)
-    assert models("claim") == {(strongest, strongest_effort)}
+    binder = "gpt-6.1-terra" if engine_name == "codex" else "sonnet"
+    assert models("claim") == {(strongest, strongest_effort), (binder, "medium")}
     assert models("structural") == {(strongest, strongest_effort)}
     assert verdict(first).startswith("CONVERGENCE: BLOCKED")
 
-    # Edited, still-refuted claim during a structural correction: the complete evidence
-    # path (discovery, capture, binding, cold attestation) keeps the call-level model.
+    # Editing a refuted claim during structural correction preserves both routes.
     current["text"] = "The value is three.\n"
     edited = review(2)
-    # Binding resumes the discovery session (browsing disabled), so count both routes.
     claim_calls = {(role, model, effort) for role, model, effort, kind in calls
                    if kind.startswith("claim")}
     claim_roles = {role for role, _, _ in claim_calls}
     assert claim_roles == {engines.ROLE_DISCOVERY, engines.ROLE_BINDING, engines.ROLE_TEXT}
-    assert claim_calls == {(role, strongest, strongest_effort) for role in claim_roles}
+    assert claim_calls == {
+        (engines.ROLE_BINDING, binder, "medium"),
+        (engines.ROLE_DISCOVERY, strongest, strongest_effort),
+        (engines.ROLE_TEXT, strongest, strongest_effort),
+    }
     assert models("structural") == {(correction, "high")}
     assert "STRUCTURAL-PHASE: correction" in edited
     assert verdict(edited).startswith("CONVERGENCE: BLOCKED — external claim closure remains open.")
@@ -884,7 +887,7 @@ def test_verified_plan_claim_roles_keep_call_model_while_correction_is_routed(
 
     current["discovery_broken"] = False
     third = review(4)
-    assert models("claim") == {(strongest, strongest_effort)}
+    assert models("claim") == {(strongest, strongest_effort), (binder, "medium")}
     assert models("structural") == {(strongest, strongest_effort)}
     assert "BETA-ACCEPTANCE: qualified" in third
     assert verdict(third).startswith("CONVERGENCE: NOT-BLOCKED")

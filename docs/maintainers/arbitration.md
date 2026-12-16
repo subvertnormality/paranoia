@@ -169,7 +169,7 @@ For arbitration decision-evidence admission, validate declared repository refere
 
 Open arbitration defaults to blind independent generation. Preserve the caller-only closed_options route and terminal NEW-OPTION. See docs/open-arbitration-plan.md.
 Issue #174 supersedes the original all-or-nothing statement length rule.
-Drop only an oversized generated statement. Preserve its sibling's slot,
+Drop an oversized or protocol-marked generated statement (#185). Preserve its sibling's slot,
 require both creators to contribute and keep at least two distinct choices.
 Only carry complete UTF-8 regions. Keep bounded research attempts and source digests in the audit fallback.
 Write new fixed-ballot acceptance receipts outside the historical evidence tree.

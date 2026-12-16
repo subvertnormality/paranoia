@@ -226,8 +226,10 @@ a green suite. If review is clear and only a future observation remains, name
 who will collect it, when and what would settle it. Repeating review cannot
 produce that evidence. For an omitted or stale result, run the missing check,
 then request a higher round on the same lineage with all current observations.
-Changed evidence can trigger a fresh census. Continue through the required cold
-final. Repair code only for a demonstrated defect. The project decides completion
+After a structurally clear 1.1.0 final on a committed, plan-bound branch,
+change only `diff_intent` to get a fresh cold final without repeating the
+three census lanes. Keep the commit, base, contract and review scope fixed.
+Repair code only for a demonstrated defect. The project decides completion
 and release.
 
 ## If the review clears but the outcome does not
@@ -238,7 +240,7 @@ override from the call and repository configuration and use the owning engine's
 release settings. Check that the same commit and contract are under review.
 
 - For missing, stale or conflicting observations, collect the missing evidence.
-  A changed packet can require a fresh census.
+  Include every observation again. The new final judges the complete packet.
 - If the reviewer misquoted a valid observation on a qualified clear final,
   keep the effective evidence, snapshot and settings. Use a higher label and
   omit already applied `exempt` additions. This allows one fresh final.

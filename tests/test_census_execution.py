@@ -1,13 +1,17 @@
 from contextvars import ContextVar
 from threading import Barrier
 
+import pytest
+
 from paranoia_local import census_execution as census
 
 
-def test_collect_joins_all_lanes_in_order_and_carries_context():
+@pytest.mark.parametrize("workers", [1, 3])
+def test_collect_joins_all_lanes_in_order_and_carries_context(monkeypatch, workers):
+    monkeypatch.setenv("PARANOIA_CENSUS_WORKERS", str(workers))
     trace = ContextVar("census_test_trace", default="missing")
     token = trace.set("review-context")
-    barrier = Barrier(3)
+    barrier = Barrier(workers)
     completed = []
 
     def run(lane):
@@ -25,10 +29,21 @@ def test_collect_joins_all_lanes_in_order_and_carries_context():
     finally:
         trace.reset(token)
     assert set(completed) == set(lanes)
+    if workers == 1:
+        assert completed == list(lanes)
     assert [row["lane"] for row in result.manifests] == list(lanes)
     assert result.member_coverage == {"class": ["member"]}
     assert [row.lane for row in result.lane_results] == list(lanes)
     assert trace.get() == "missing"
+
+
+def test_qualified_source_ids_are_injective():
+    manifest = {"findings": [{"id": "integrity:F1"}], "coverage": [], "class_assessments": []}
+    row = census.namespace_lane("integrity", manifest, [], [], {})
+    assert row.manifest["findings"][0]["id"] == "integrity:F1"
+    manifest["findings"].append({"id": "F1"})
+    with pytest.raises(census.rc.CensusError, match="collide"):
+        census.namespace_lane("integrity", manifest, [], [], {})
 
 
 def test_namespace_preserves_finding_coverage_and_assessment_bindings():

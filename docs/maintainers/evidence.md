@@ -109,8 +109,9 @@ renderers. Historical prompt measurements remain historical after authoring chan
 
 - Verification is on by default for real plan reviews. Codex live search or Claude `WebSearch`
   may discover candidate URLs, but provider summaries, snippets, and fetched bodies are never
-  evidence. The server must capture public HTTP(S) pages, extract them with Trafilatura, resume
-  binding with browsing disabled, and require a separate cold authority-and-entailment
+  evidence. The server must capture public HTTP(S) pages, extract them with Trafilatura,
+  use fresh Terra/Sonnet binding by default or resume with `session`, disable
+  browsing during binding, and require a separate cold authority-and-entailment
   attestation. Claude `WebFetch` must not be enabled in plan verification or arbitration
   research. No placeholder endpoint, optional plugin, or caller adapter may stand in for this
   primary path.
@@ -136,7 +137,7 @@ renderers. Historical prompt measurements remain historical after authoring chan
   bounded error; retain it when an expanded packet cannot be bound or attested.
   Bound the complete evidence phase by the derived maximum graph (currently 42 model calls,
   discovery + ten binding + ten attestation with one correction per initial call) as a pathology guard,
-  not a quality target. Whole-plan discovery and its correction each receive 900 seconds; binding
+  not a quality target. Whole-plan discovery and its correction each receive 3,600 seconds; binding
   and cold-attestation calls retain 300 seconds. Admit an initial call only when both its call-count
   and full role-specific latency reserve fit the remaining monotonic deadline. Before the first
   model call, reserve the complete maximum model/retry graph plus explicit non-model

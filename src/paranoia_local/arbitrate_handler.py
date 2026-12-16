@@ -45,8 +45,10 @@ Clock = Callable[[], str]
 # started when its own timeout cannot fit.
 CLEAN_TIMEOUT_SEC = 420
 DECIDE_TIMEOUT_SEC = 1800
-RESEARCH_GROUP_TIMEOUT_SEC = 1440
-WHOLE_TIMEOUT_SEC = 7200
+RESEARCH_DISCOVERY_SEC = 900
+RESEARCH_BINDING_MAX_SEC = 1200
+RESEARCH_GROUP_TIMEOUT_SEC = 2 * (RESEARCH_DISCOVERY_SEC + RESEARCH_BINDING_MAX_SEC) + 240
+WHOLE_TIMEOUT_SEC = 10_200
 TEARDOWN_RESERVE_SEC = 120
 
 SNAPSHOT_REF_PREFIX = "refs/paranoia/arbitrate"
@@ -1052,6 +1054,8 @@ def _option_line(value: str) -> str:
 
 def _omitted_options(info: Mapping[str, Any]) -> list[str]:
     return [
+        f"Omitted {name}/{item['slot']} (protocol marker)."
+        if item.get("reason") == "protocol-marker" else
         f"Omitted {name}/{item['slot']} ({item['characters']} characters, limit {item['limit']})."
         for name, attempt in info.get("attempts", {}).items()
         for item in attempt.get("omitted", [])
@@ -2359,11 +2363,11 @@ def _research_one(
                 rejected=rejected,
             ) from exc
         try:
-            admit("discovery", 240, attempts[-1])
+            admit("discovery", RESEARCH_DISCOVERY_SEC, attempts[-1])
             invoke(attempts[-1])
             review = discoverer.run(
                 discovery_prompt,
-                launch, model, effort, True, timeout=240,
+                launch, model, effort, True, timeout=RESEARCH_DISCOVERY_SEC,
             )
         except Exception as exc:
             _fail_pending_attempt(attempts[-1], exc)
@@ -2404,11 +2408,11 @@ def _research_one(
                 "discovery-validation-retry", correction_prompt, review.session_ref,
             ))
             try:
-                admit("discovery-validation-retry", 240, attempts[-1])
+                admit("discovery-validation-retry", RESEARCH_DISCOVERY_SEC, attempts[-1])
                 invoke(attempts[-1])
                 correction = discoverer.resume(
                     review.session_ref, correction_prompt,
-                    launch, model, effort, True, timeout=240,
+                    launch, model, effort, True, timeout=RESEARCH_DISCOVERY_SEC,
                 )
             except Exception as exc:
                 _fail_pending_attempt(attempts[-1], exc)
@@ -2482,6 +2486,8 @@ def _research_one(
                 rejected=rejected, claims=claims, captures=captures,
             ) from exc
         binding_prompt = prompts.compose(prompts.ARBITRATION_BINDING_INSTRUCTIONS, rendered)
+        # The correction reuses this full packet, even when its own prompt is short.
+        binding_timeout = min(RESEARCH_BINDING_MAX_SEC, 600 + len(rendered) // 500)
         attempts.append(_pending_research_attempt("binding", binding_prompt, session_ref))
         try:
             binder = engine.for_role(eng.ROLE_BINDING)
@@ -2497,11 +2503,11 @@ def _research_one(
                 rejected=rejected, claims=claims, captures=captures,
             ) from exc
         try:
-            admit("binding", 360, attempts[-1])
+            admit("binding", binding_timeout, attempts[-1])
             invoke(attempts[-1])
             binding = binder.resume(
                 session_ref, binding_prompt,
-                launch, model, effort, False, timeout=360,
+                launch, model, effort, False, timeout=binding_timeout,
             )
         except Exception as exc:
             _fail_pending_attempt(attempts[-1], exc)
@@ -2549,11 +2555,11 @@ def _research_one(
                 "binding-validation-retry", correction_prompt, binding.session_ref,
             ))
             try:
-                admit("binding-validation-retry", 360, attempts[-1])
+                admit("binding-validation-retry", binding_timeout, attempts[-1])
                 invoke(attempts[-1])
                 correction = binder.resume(
                     binding.session_ref, correction_prompt,
-                    launch, model, effort, False, timeout=360,
+                    launch, model, effort, False, timeout=binding_timeout,
                 )
             except Exception as exc:
                 _fail_pending_attempt(attempts[-1], exc)

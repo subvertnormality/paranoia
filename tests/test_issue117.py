@@ -10,6 +10,7 @@ import pytest
 from paranoia_local import class_closure as cc, engines, external_sources, handlers, plan_claims as pc, server, staged_protocol as sp
 from paranoia_local.runner import RunResult
 from tests.test_plan_claims import PLAN, _audit, _claim, _source
+from tests.test_issue115_history import restore_replay_cleanup_metadata
 
 MARKER = "=== EVIDENCE ATTESTATION JSON ==="
 FIELDS = {"claim_index", "evidence_index", "publisher_authority", "authority_reason",
@@ -92,6 +93,9 @@ def test_public_claude_attestation_correction(repo, tmp_path, monkeypatch, malfo
             envelope["result"] = replies.pop(0)
             envelope["session_id"] = "issue117-attestation"
         elif prompt.startswith("Bind every indexed candidate"):
+            assert argv[argv.index("--model") + 1] == "sonnet"
+            assert "--resume" not in argv
+            envelope["session_id"] = "issue117-binding"
             envelope["result"] = handlers.PLAN_BINDING_MARKER + "\n" + json.dumps({
                 "bindings": [{"claim_index": 0, "evidence_index": 0, "usable": True,
                               "location": source["location"], "passage": source["quote"]}]})
@@ -288,6 +292,7 @@ def check_historical_boundary(original, current, name):
     else:
         groups = [(original, current)]
         if name.startswith("plan_review_reliability"):
+            restore_replay_cleanup_metadata(current)
             groups.append((original["validation"], current["validation"]))
         for before, after in groups:
             left, right = before["allowed_later_source_diffs"], after["allowed_later_source_diffs"]
