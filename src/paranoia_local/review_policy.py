@@ -14,6 +14,7 @@ from .config import resolve
 
 BETA_RELEASE = "tiered-review-beta-1"
 POLICIES = ("tiered", "strongest")
+STRUCTURAL_PHASES = ("census", "correction", "final")
 DEFAULT_POLICY = "tiered"
 EFFORTS = ("low", "medium", "high")
 BETA_NOTICE = (
@@ -46,6 +47,7 @@ class StructuralRouting:
     effort_source: str | None
     #: Per model-family effort overrides: family -> (effort, source).
     family_efforts: Mapping[str, tuple[str, str]]
+    phase_models: Mapping[str, tuple[str, str]]
 
     @classmethod
     def resolve(
@@ -58,6 +60,8 @@ class StructuralRouting:
                 f"review_model_policy must be one of {list(POLICIES)}, got {policy!r}"
             )
         strongest = engine.default_model
+        configured_models = _phase_models(cfg.get("review_models"), "repository-config")
+        explicit_models = _phase_models(arguments.get("review_models"), "argument")
         return cls(
             engine.name, strongest,
             getattr(engine, "correction_model", None) or strongest,
@@ -67,6 +71,8 @@ class StructuralRouting:
             resolve("effort", arguments.get("effort"), dict(cfg), None),
             _source("effort", arguments.get("effort"), cfg),
             _family_efforts(arguments.get("effort_by_model"), cfg.get("effort_by_model")),
+            {**(configured_models if arguments.get("model") is None else {}),
+             **explicit_models},
         )
 
     @classmethod
@@ -74,7 +80,7 @@ class StructuralRouting:
         """Legacy direct callers: one caller-chosen model and effort for every phase."""
         return cls(
             engine_name, model, model, "strongest", "caller-pinned",
-            None, None, effort, "caller-pinned", {},
+            None, None, effort, "caller-pinned", {}, {},
         )
 
     @property
@@ -87,17 +93,22 @@ class StructuralRouting:
         """
         from .engines import default_effort
 
-        if self.model_override is not None:
-            return True
         final = self.select("final")
-        return final.effort != default_effort(final.model, fallback="high")
+        return (
+            final.source.startswith("custom-override/")
+            or final.model != self.strongest_model
+            or final.effort != default_effort(final.model, fallback="high")
+        )
 
     def select(self, phase: str) -> PhaseModel:
         """Pick the structural model for an authoritatively selected phase."""
         from .engines import default_effort, model_family
 
         tier = "correction" if phase == "correction" and self.policy == "tiered" else "strongest"
-        if self.model_override is not None:
+        if phase in self.phase_models:
+            model, origin = self.phase_models[phase]
+            source = f"review-models/{origin}"
+        elif self.model_override is not None:
             model, source = self.model_override, f"custom-override/{self.model_source}"
         else:
             model = self.correction_model if tier == "correction" else self.strongest_model
@@ -142,6 +153,21 @@ class StructuralRouting:
         if self.custom:
             parts.append("custom-override=yes (not beta-qualified)")
         return " ".join(parts)
+
+
+def _phase_models(value: Any, origin: str) -> dict[str, tuple[str, str]]:
+    if value is None:
+        return {}
+    if not isinstance(value, Mapping):
+        raise ValueError("review_models must map structural phases to model names")
+    models = {}
+    for phase, model in value.items():
+        if phase not in STRUCTURAL_PHASES:
+            raise ValueError(f"review_models key {phase!r} must be one of {STRUCTURAL_PHASES}")
+        if not isinstance(model, str) or not model.strip():
+            raise ValueError(f"review_models[{phase!r}] must be a nonempty model name")
+        models[phase] = (model, origin)
+    return models
 
 
 def _family_efforts(explicit: Any, configured: Any) -> dict[str, tuple[str, str]]:

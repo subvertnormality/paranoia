@@ -214,6 +214,15 @@ Paranoia keeps the history of one review in a **lineage**. The first round
 takes an inventory of findings (the **census**). Corrections check fixes.
 A fresh reviewer then checks the whole change (the **cold final**).
 
+After a clean cold final, a small plan edit or descendant commit can take the
+correction route. Paranoia reviews the diff and open classes, then requires
+another whole-artifact cold final. Larger changes and changes to stakes or the
+branch base use a fresh census. See the [routing and delta settings](docs/tool-reference.md#shared-review-arguments)
+and [changelog](CHANGELOG.md).
+
+To pick a census model independently of the cold final, set `review_models`
+in the review call or `.paranoia.toml`.
+
 | Signal | What to do |
 |---|---|
 | `CONVERGENCE: BLOCKED` | Read the reason. Repair a demonstrated problem, resolve a failure or follow the specific instructions below. |

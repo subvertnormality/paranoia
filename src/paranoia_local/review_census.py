@@ -16,6 +16,7 @@ from typing import Any, Iterable, Mapping, Sequence
 
 from . import review_transitions as transitions
 from . import class_closure as cc, staged_protocol as sp
+from . import review_delta
 
 CHECKLIST = sp.CHECKLIST
 LANES = sp.LANES
@@ -288,7 +289,7 @@ def attempt_trailer(attempts: Sequence[Attempt] | Sequence[dict[str, Any]]) -> s
 
 
 def normalize_state(raw: Any, *, stakes: str, snapshot: str,
-                    code_scope: str | None = None) -> dict[str, Any]:
+                    code_scope: str | None = None, delta: bool = False) -> dict[str, Any]:
     sd = digest(stakes)
     if not isinstance(raw, dict) or raw.get("version") != 1:
         return {
@@ -326,6 +327,9 @@ def normalize_state(raw: Any, *, stakes: str, snapshot: str,
                             for row in validated_debt)):
             _validate_acceptance(out["acceptance"])
             out.pop("acceptance")
+            out["snapshot_digest"] = snapshot
+        elif delta and cleared_baseline(out, stakes=stakes, snapshot=snapshot) is not None:
+            set_phase(out, "correction")
             out["snapshot_digest"] = snapshot
         else:
             set_phase(out, "census")
@@ -369,9 +373,31 @@ def accepted_clear(state: Mapping[str, Any]) -> bool:
     )
 
 
+def cleared_baseline(raw: Any, *, stakes: str, snapshot: str) -> Mapping[str, Any] | None:
+    if (not isinstance(raw, dict) or raw.get("version") != 1 or not accepted_clear(raw)
+            or raw.get("stakes_digest") != digest(stakes) or raw.get("snapshot_digest") == snapshot
+            or any(key in raw for key in ("staged_failure", "validation_debt", "format_debt"))):
+        return None
+    acceptance = raw["acceptance"]
+    baseline = acceptance.get("delta_baseline")
+    if baseline is None:
+        return None
+    _validate_acceptance(acceptance)
+    if "plan_text" in baseline and digest(
+        f"{baseline['plan_text']}\0{baseline['repository_snapshot']}"
+    ) != raw["snapshot_digest"]:
+        raise CensusError("/acceptance/delta_baseline: plan snapshot does not match acceptance")
+    if any(row["status"] == "open" and row["severity"] in sp.BLOCKING
+           for row in validate_persisted_debt(raw.get("debt"))):
+        return None
+    return baseline
+
+
 def _validate_acceptance(value: Any) -> None:
-    if not isinstance(value, Mapping) or set(value) - {"code_scope"} != ACCEPTANCE_KEYS:
+    if not isinstance(value, Mapping) or set(value) - {"code_scope", "delta_baseline"} != ACCEPTANCE_KEYS:
         raise CensusError("/acceptance: invalid persisted acceptance record")
+    if "delta_baseline" in value and not review_delta.valid_baseline(value["delta_baseline"]):
+        raise CensusError("/acceptance/delta_baseline: invalid persisted delta baseline")
     if "code_scope" in value and (
         not isinstance(value["code_scope"], str) or not re.fullmatch("[a-f0-9]{64}", value["code_scope"])
     ):

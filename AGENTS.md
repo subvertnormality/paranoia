@@ -86,6 +86,8 @@ The default Codex model is `gpt-6.3-astra` at high effort. The fixed arbitration
 attester uses that model at low effort.
 PLAN and arbitration default to fresh Terra/Sonnet for binding only.
 Tiered correction uses `gpt-6.2-sol`. Use CLI 0.177.1 or later for Astra 6.3.
+Structural `review_models` overrides are per phase. Bounded post-final deltas use the
+correction route and still require a whole-artifact cold final.
 Preserve the general evidence-profile CLI minimum. Explicitly disable web search
 on ordinary fresh and resumed calls when web_search is false.
 
