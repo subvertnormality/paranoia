@@ -34,7 +34,7 @@ from . import engines as eng, external_sources, git_objects, inert_git, inert_tr
 from . import review_triage
 from . import logs, orientation, patch_proposals as pp, plan_claims as pc, prompts, review_census as rc
 from . import staged_protocol as sp, census_execution as census
-from . import review_transitions as transitions, review_policy as rp
+from . import review_delta, review_transitions as transitions, review_policy as rp
 from . import proposal_disposition as pd
 from . import proposal_checkout
 from .config import load_repo_config, resolve
@@ -2396,6 +2396,9 @@ def _staged_structural_review(
     reviewed_head: str | None = None,
     code_scope: str | None = None,
     routing: rp.StructuralRouting | None = None,
+    delta_baseline: dict[str, Any] | None = None,
+    delta: str | None = None,
+    compact_lane_body: str | None = None,
 ) -> tuple[Review, str, list[dict[str, Any]]]:
     """Run census/correction/final and atomically settle it into the open lineage.
 
@@ -2430,6 +2433,7 @@ def _staged_structural_review(
         persisted_state = lineage.review_state
         state = rc.normalize_state(
             persisted_state, stakes=stakes, snapshot=snapshot, code_scope=code_scope,
+            delta=delta is not None,
         )
         control_source = (
             lineage.review_state
@@ -2492,10 +2496,14 @@ def _staged_structural_review(
             "first_round":lineage.debt.get("round", 0),
             "last_round":lineage.debt.get("round", 0),
         }]
-        body += "\n\nLEGACY REGISTER DEBT REQUIRING COLD RE-AUDIT:\n" + json.dumps(
+        legacy_context = "\n\nLEGACY REGISTER DEBT REQUIRING COLD RE-AUDIT:\n" + json.dumps(
             lineage.debt, ensure_ascii=False,
         )
+        body += legacy_context
+        if compact_lane_body is not None:
+            compact_lane_body += legacy_context
     phase = state["phase"]
+    is_delta = phase == "correction" and delta is not None
     active_classes = _active_class_rows(lineage, mode)
     try:
         prior_concessions = rc.prior_concessions(
@@ -2520,7 +2528,7 @@ def _staged_structural_review(
                 str(exc), role="correction-preflight", kind="validation",
             ) from exc
     active_ids = [c["class_id"] for c in active_classes]
-    legacy_claim_only_phase = _is_legacy_claim_only_phase(
+    legacy_claim_only_phase = not is_delta and _is_legacy_claim_only_phase(
         lineage, state, snapshot=snapshot,
     )
     if legacy_claim_only_phase:
@@ -2570,7 +2578,7 @@ def _staged_structural_review(
         ), []
     phase_decision = transitions.incoming(transitions.ReviewFacts.capture(
         state, (c.class_id for c in lineage.blocking()),
-    ), engine=engine.name)
+    ), engine=engine.name, delta=is_delta)
     rc.set_phase(state, phase_decision.phase, final_engine=phase_decision.final_engine)
     phase = phase_decision.phase
     # Beta routing: the model is chosen from the authoritative phase, never from round
@@ -2714,7 +2722,8 @@ def _staged_structural_review(
         lanes = sp.LANES[mode]
         lane_prompts = {
             lane:_staged_lane_prompt(
-                mode=mode, lane=lane, active_classes=active_classes, body=body,
+                mode=mode, lane=lane, active_classes=active_classes,
+                body=compact_lane_body if compact_lane_body is not None and lane != "integrity" else body,
                 prior_concessions_text=prior_concessions_text,
                 plan_contract=plan_contract,
             )
@@ -2876,6 +2885,7 @@ def _staged_structural_review(
         closure_candidate = (
             mode == cc.PLAN_MODE
             and role == "correction"
+            and not is_delta
             and plan_correction_units is not None
             and 1 <= len(plan_correction_units) <= 2
         )
@@ -2894,7 +2904,14 @@ def _staged_structural_review(
             stage_task["closed_class_history"] = _closed_class_history(
                 lineage, state.get("debt", []),
             )
-        if mode == cc.PLAN_MODE and role == "correction":
+        if is_delta:
+            stage_task["review_scope"] = "delta"
+            stage_task["artifact"] = "=== DIFF SINCE THE CLEAN COLD FINAL ===\n" + (
+                delta or "(no content changes)"
+            )
+            if branch_contract_section:
+                stage_task["artifact"] += "\n\n" + branch_contract_section
+        elif mode == cc.PLAN_MODE and role == "correction":
             stage_task["review_scope"] = (
                 "closure_candidate" if closure_candidate else "targeted"
             )
@@ -2905,6 +2922,15 @@ def _staged_structural_review(
         if closure_candidate:
             followup_instructions += (
                 "\n\n" + PLAN_CLOSURE_CANDIDATE_INSTRUCTIONS
+            )
+        if is_delta:
+            followup_instructions += (
+                "\n\nThis correction reviews the supplied diff against the last clean cold final, "
+                "its transitive effects, and any open debt or open/reopened class. Report new "
+                "findings in that scope. Inspect the repository only as needed for that work. "
+                "For plan citations use the current-plan line numbers on the added/context "
+                "side of each hunk. Leave any class decision that needs omitted plan context "
+                "to the mandatory whole-artifact cold final."
             )
         decision_instructions = sp.class_decision_instructions(
             mode, role, active_classes=active_classes,
@@ -2999,6 +3025,8 @@ def _staged_structural_review(
     rc.set_phase(state, successor.phase, final_engine=successor.final_engine)
     if phase == "final" and successor.phase == "clear":
         state["acceptance"] = routing.acceptance(snapshot=snapshot, phase_model=phase_model)
+        if delta_baseline is not None:
+            state["acceptance"]["delta_baseline"] = delta_baseline
         if code_scope is not None:
             state["acceptance"]["code_scope"] = code_scope
     if phase == "final" and review.session_ref:
@@ -3384,6 +3412,7 @@ def critique_branch(
     repo = _require_repo(arguments)
     cfg = load_repo_config(repo)
     routing = rp.StructuralRouting.resolve(engine, arguments, cfg)
+    delta_max_lines = review_delta.max_lines(arguments, cfg)
 
     base_ref = resolve("base_ref", arguments.get("base_ref"), cfg, "main")
     head_ref = arguments.get("head_ref", "HEAD")
@@ -3546,6 +3575,7 @@ def critique_branch(
             stakes_notice=_stakes_notice(no_stakes),
             propose_patch=proposal_requested, proposal_deadline=proposal_deadline,
             routing=routing, proposal_inert=proposal_inert,
+            delta_max_lines=delta_max_lines,
         )
 
     packet = orientation.build_orientation(
@@ -3600,6 +3630,7 @@ def _converge_branch_review(
     proposal_deadline: float | None = None,
     routing: rp.StructuralRouting | None = None,
     proposal_inert: str | None = None,
+    delta_max_lines: int = review_delta.DEFAULT_MAX_LINES,
 ) -> str:
     """Opt-in convergence path: pre-gather a deterministic packet so the reviewer skips
     the re-read/re-grep turns, and review it against an IMMUTABLE materialized worktree
@@ -3700,6 +3731,15 @@ def _converge_branch_review(
                         project_summary, focus, already, blocks, max_packet_chars, web_search,
                     ], ensure_ascii=False, separators=(",", ":")))
                 try:
+                    baseline = None if target.is_dirty else {
+                        "base": base_id, "head": head_id,
+                        "contract": branch_contract.digest if branch_contract else None,
+                    }
+                    prior = rc.cleared_baseline(
+                        closure.lineage.review_state, stakes=stakes, snapshot=structural_snapshot,
+                    ) if baseline is not None and delta_max_lines and closure.lineage else None
+                    delta = (review_delta.branch(repo, prior, baseline, delta_max_lines)
+                             if prior is not None and baseline is not None else None)
                     review, trailer, attempt_ledger = _staged_structural_review(
                         engine=engine, cwd=wt, model=model,
                         effort=effort, mode=cc.BRANCH_MODE, routing=routing,
@@ -3707,6 +3747,7 @@ def _converge_branch_review(
                         closure=closure, stakes=stakes,
                         snapshot=structural_snapshot,
                         code_scope=code_scope,
+                        delta_baseline=baseline, delta=delta,
                         round_no=review_round or 1, on_progress=on_progress,
                         web_search=web_search,
                         plan_lines=(
@@ -4016,6 +4057,7 @@ def critique_plan(
             pass
     cfg = load_repo_config(repo)
     routing = rp.StructuralRouting.resolve(engine, arguments, cfg)
+    delta_max_lines = review_delta.max_lines(arguments, cfg)
 
     # Discovery and attestation keep this model. Only binding uses a worker.
     model = resolve("model", arguments.get("model"), cfg, engine.default_model)
@@ -4150,6 +4192,8 @@ def critique_plan(
     snapshot: str | None = None
     structural_snapshot: str | None = None
     normalized_structural_state: dict[str, Any] | None = None
+    delta_baseline = None
+    delta = None
     staged_preflight_failed = False
     preflight_review: Review | None = None
     preflight_trailer: str | None = None
@@ -4170,13 +4214,21 @@ def critique_plan(
             parent,
         )
         structural_snapshot = rc.digest(f"{plan_text}\0{snapshot}")
+        delta_baseline = {
+            "plan_text": plan_text, "repository_snapshot": snapshot, "plan_path": plan_repo_path,
+        }
         if closure.lineage:
             try:
                 if closure.preflight_validation_error is not None:
                     raise closure.preflight_validation_error
+                prior = rc.cleared_baseline(
+                    closure.lineage.review_state, stakes=stakes or "", snapshot=structural_snapshot,
+                ) if delta_max_lines else None
+                if prior is not None:
+                    delta = review_delta.plan(repo, prior, delta_baseline, delta_max_lines)
                 normalized_structural_state = rc.normalize_state(
                     closure.lineage.review_state, stakes=stakes or "",
-                    snapshot=structural_snapshot,
+                    snapshot=structural_snapshot, delta=delta is not None,
                 )
                 control_source = (
                     closure.lineage.review_state
@@ -4356,7 +4408,7 @@ def critique_plan(
                     transitions.incoming(transitions.ReviewFacts.capture(
                         normalized_structural_state,
                         (c.class_id for c in closure.lineage.blocking()),
-                    ), engine=engine.name).phase
+                    ), engine=engine.name, delta=delta is not None).phase
                     if normalized_structural_state is not None and closure and closure.lineage
                     else "census"
                 )
@@ -4364,7 +4416,7 @@ def critique_plan(
                     0
                     if staged_preflight_failed
                     else 0
-                    if closure and closure.lineage and _is_legacy_claim_only_phase(
+                    if delta is None and closure and closure.lineage and _is_legacy_claim_only_phase(
                         closure.lineage,
                         normalized_structural_state,
                         snapshot=structural_snapshot,
@@ -4400,18 +4452,27 @@ def critique_plan(
                             session_ref=None, raw=pending_reason, returncode=124, error=True,
                         )
                 elif closure:
-                    staged_body = body + (
+                    repo_notice = (
                         "\n\nThe pinned repository evidence root is `repository/`. Treat that "
                         "prefix as the project root; no live Git or web tools are available."
                     )
+                    staged_stakes = f"=== REVIEW STAKES ===\n{stakes or ''}\n\n"
+                    compact_lane_body = None
+                    if claim_verification and (staged_phase == "census" or closure.lineage.debt):
+                        compact_lane_body = staged_stakes + _plan_body(
+                            plan_view, context, focus, already, repo_grounded=bool(repo),
+                            class_blocks=[*blocks[:-1], pc.review_context(claim_state, compact=True)],
+                        ) + repo_notice
                     try:
                         review, trailer, structural_attempts = _staged_structural_review(
                             engine=reviewer, cwd=review_cwd, model=model, effort=effort,
                             mode=cc.PLAN_MODE, routing=routing,
-                            body=f"=== REVIEW STAKES ===\n{stakes or ''}\n\n{staged_body}",
+                            body=staged_stakes + body + repo_notice,
+                            compact_lane_body=compact_lane_body,
                             closure=closure, stakes=stakes or "", snapshot=structural_snapshot,
                             round_no=arguments.get("round") or 1, on_progress=on_progress,
                             plan_lines=plan_view.line_count,
+                            delta_baseline=delta_baseline, delta=delta,
                             operator_context={"context": context, "focus": focus},
                         )
                     except rc.CensusError as error:

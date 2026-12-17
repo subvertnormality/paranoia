@@ -38,9 +38,11 @@ class ReviewFacts:
         )
 
 
-def incoming(facts: ReviewFacts, *, engine: str) -> PhaseDecision:
+def incoming(facts: ReviewFacts, *, engine: str, delta: bool = False) -> PhaseDecision:
     """Choose a role after authoritative normalization, never invent final ownership."""
     phase, owner = facts.phase, facts.final_engine
+    if phase == "correction" and delta:
+        return PhaseDecision("correction", None, "cleared-artifact-delta")
     if phase == "census" and facts.unbound_marker and facts.blocking_debt:
         return PhaseDecision("correction", None, "actionable-debt")
     if phase != "census" and facts.blocking_classes and not facts.blocking_debt:

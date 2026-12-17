@@ -118,10 +118,33 @@ _REVIEW_MODEL_POLICY = {
         "tiered: census and cold final use the strongest model (gpt-6.3-astra / "
         "claude-fable-5-2), targeted correction uses gpt-6.2-sol / claude-opus-5-5. "
         "strongest: every structural phase uses the strongest model. An explicit model pins "
-        "every structural phase as a custom override that cannot claim beta qualification. "
+        "each phase without a call-level review_models entry. A custom cold final "
+        "cannot claim beta qualification. "
         "Effort resolves per model family (effort_by_model, then effort, then release "
         "default) and blocks qualification only when it changes the cold final's release "
         "effort. Structural routing excludes claim verification, query, rebut and arbitrate."
+    ),
+}
+
+_REVIEW_MODELS = {
+    "type": "object",
+    "properties": {
+        phase: {"type": "string", "minLength": 1}
+        for phase in review_policy.STRUCTURAL_PHASES
+    },
+    "additionalProperties": False,
+    "description": (
+        "Per-phase models for tracked structural review. Precedence for each phase: "
+        "call review_models, call model, .paranoia.toml review_models, repository model, policy."
+    ),
+}
+
+_REVIEW_DELTA_MAX_LINES = {
+    "type": "integer",
+    "minimum": 0,
+    "description": (
+        "Maximum added plus deleted lines for a targeted post-final review. "
+        "Defaults to 400 or the repository's review_delta_max_lines. Zero disables delta review."
     ),
 }
 
@@ -282,6 +305,8 @@ TOOLS: list[Tool] = [
                     ),
                 },
                 "review_model_policy": _REVIEW_MODEL_POLICY,
+                "review_models": _REVIEW_MODELS,
+                "review_delta_max_lines": _REVIEW_DELTA_MAX_LINES,
                 "prior_proposal_disposition": pd.INPUT_SCHEMA,
                 "effort_by_model": _EFFORT_BY_MODEL,
                 "lineage": {
@@ -409,6 +434,8 @@ TOOLS: list[Tool] = [
                     ),
                 },
                 "review_model_policy": _REVIEW_MODEL_POLICY,
+                "review_models": _REVIEW_MODELS,
+                "review_delta_max_lines": _REVIEW_DELTA_MAX_LINES,
                 "prior_proposal_disposition": pd.INPUT_SCHEMA,
                 "effort_by_model": _EFFORT_BY_MODEL,
                 "binding_policy": {

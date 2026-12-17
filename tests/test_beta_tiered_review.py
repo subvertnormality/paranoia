@@ -16,10 +16,12 @@ import pytest
 from paranoia_local import class_closure as cc
 from paranoia_local import engines
 from paranoia_local import handlers
+from paranoia_local import plan_claims as pc
 from paranoia_local import review_census as rc
 from paranoia_local import review_policy as rp
 from paranoia_local import review_transitions as tr
 from tests.test_patch_proposals_integration import git, repository
+from tests.test_plan_claims import PLAN, _audit, _claim, _source
 from tests.test_review_census import _task_from_prompt, lane, payload, wire
 
 GOOD_PLAN = "The value is two.\n"
@@ -106,7 +108,7 @@ class Scripted:
         session = f"{role}-session-{len(self.calls) + 1}"
         self.calls.append({
             "role": role, "model": model, "effort": effort, "session": session,
-            "task": task,
+            "task": task, "prompt": prompt,
         })
         return engines.Review(text, session, text)
 
@@ -132,7 +134,9 @@ class Scripted:
             if not sources:
                 return wire({
                     "role": "census", "governing_findings": [],
-                    "debt_outcomes": [], "class_actions": {},
+                    "debt_outcomes": [{
+                        "debt_id": debt["id"], "status": "closed", "evidence": [self.anchor],
+                    } for debt in task["existing_debt"]], "class_actions": {},
                 })
             return wire({
                 "role": "census", "governing_findings": [{
@@ -172,8 +176,18 @@ class Scripted:
                     }],
                 }
             value["class_actions"][class_id] = None
+        elif defective and task.get("review_scope") == "delta":
+            value["governing_findings"] = [{
+                **defect, "classification": {"kind": "new_class", "definition": {
+                    "invariant": "The durable value is exactly two.", "severity": "MAJOR",
+                    "procedure": "Inspect the value statement and require two.",
+                    "members": ["value-statement"],
+                }},
+            }]
         if role == "final":
             value["coverage"] = payload(lane())["coverage"]
+            if self.mode == "branch" and "BRANCH CONTRACT AUTHORITY" in task["artifact"]:
+                value["outcome"] = {"criteria": [], "complete": False, "constraints_met": True}
             for row in value["coverage"]:
                 row["evidence"] = [self.anchor]
             if value["governing_findings"]:
@@ -272,6 +286,291 @@ def call_models(harness: Harness, start: int) -> set[tuple[str, str, str]]:
 
 
 @pytest.mark.parametrize("mode", ["branch", "plan"])
+@pytest.mark.parametrize("pin", [None, "call-pin"])
+def test_review_models_resolve_by_phase(tmp_path, monkeypatch, mode, pin):
+    h = Harness(tmp_path, monkeypatch, mode=mode, engine_name="codex")
+    (h.repo / ".paranoia.toml").write_text(
+        'review_models = {census = "repo-census", correction = "repo-correction"}\n'
+    )
+    args = {"review_models": {"census": "call-census"}, "model": pin,
+            "propose_patch": False}
+    census = h.review(**args)
+    assert call_models(h, 0) == {("census", "call-census", "high")}
+    assert "model-source=review-models/argument" in census
+
+    h.repair()
+    seen = len(h.provider.calls)
+    correction = h.review(**args)
+    assert call_models(h, seen) == {("correction", pin or "repo-correction", "high")}
+    assert ("model-source=custom-override/argument" if pin else
+            "model-source=review-models/repository-config") in correction
+
+    seen = len(h.provider.calls)
+    final = h.review(**args)
+    assert call_models(h, seen) == {("final", pin or ENGINES["codex"][1], "high")}
+    assert ("BETA-ACCEPTANCE: qualified" in final) == (pin is None)
+
+    seen = len(h.provider.calls)
+    final = h.review(**{**args, "review_models": {"final": "call-final"}})
+    assert call_models(h, seen) == {("final", "call-final", "high")}
+    assert "model-source=review-models/argument" in final
+    assert "BETA-ACCEPTANCE: qualified" not in final
+
+
+@pytest.mark.parametrize("mode", ["branch", "plan"])
+@pytest.mark.parametrize("invalid", [{"lane": "unknown"}, {"final": " "}, "final"])
+def test_review_models_reject_invalid_value_before_provider(tmp_path, monkeypatch, mode, invalid):
+    h = Harness(tmp_path, monkeypatch, mode=mode, engine_name="codex")
+    with pytest.raises(ValueError, match="review_models"):
+        h.review(review_models=invalid)
+    assert h.provider.calls == []
+
+
+def _clean_harness(tmp_path, monkeypatch, mode, *, config=None, **args):
+    h = Harness(tmp_path, monkeypatch, mode=mode, engine_name="codex")
+    if config is not None:
+        (h.repo / ".paranoia.toml").write_text(config)
+    h.repair()
+    h.review(propose_patch=False, **args)
+    assert verdict(h.review(propose_patch=False, **args)).startswith("CONVERGENCE: NOT-BLOCKED")
+    return h
+
+
+@pytest.mark.parametrize("mode", ["branch", "plan"])
+@pytest.mark.parametrize("reentry", ["delta", "large", "disabled", "stakes", "legacy", "staged_failure",
+                                    "validation_debt", "format_debt"])
+def test_review_reentry_after_clean_final(tmp_path, monkeypatch, mode, reentry):
+    config = "review_delta_max_lines = 1\n" if reentry == "large" else None
+    h = _clean_harness(tmp_path, monkeypatch, mode, config=config)
+    if reentry in {"legacy", "staged_failure", "validation_debt", "format_debt"}:
+        lineage = cc.load_lineage(h.state_root, h.lineage, stamp="test", mode=mode)
+        if reentry == "legacy":
+            lineage.review_state["acceptance"].pop("delta_baseline", None)
+        else:
+            lineage.review_state[reentry] = "previous review did not settle"
+        cc.save_lineage(h.state_root, lineage)
+
+    args = {"propose_patch": False, "review_models": {"correction": "delta-model"}}
+    if reentry == "disabled":
+        args["review_delta_max_lines"] = 0
+    if reentry == "stakes":
+        args["stakes"] = "recalibrated trusted local tool"
+    if mode == "branch":
+        h.write_code("value = 'broken'\n")
+    else:
+        h.provider.plan["text"] = BAD_PLAN
+
+    seen = len(h.provider.calls)
+    result = h.review(**args)
+    assert verdict(result).startswith("CONVERGENCE: BLOCKED")
+    if reentry == "delta":
+        assert call_models(h, seen) == {("correction", "delta-model", "high")}
+        task = h.provider.calls[-1]["task"]
+        assert task["review_scope"] == "delta"
+        assert ("-value = 2" if mode == "branch" else "-The value is two.") in task["artifact"]
+        assert "DISPLAYED PREFIXES" not in task["artifact"]
+    else:
+        assert call_models(h, seen) == {("census", ENGINES["codex"][1], "high")}
+        assert len(h.provider.calls[seen:]) == 4
+    assert h.state()["phase"] == "correction"
+    assert any(row["summary"] == "The durable value is not two." for row in h.state()["debt"])
+
+
+@pytest.mark.parametrize(("mode", "contract"), [
+    ("branch", None), ("branch", "Require the value two."), ("plan", None),
+])
+def test_clean_delta_waits_for_independent_full_final(tmp_path, monkeypatch, mode, contract):
+    args = {"plan_text": contract} if contract else {}
+    h = _clean_harness(tmp_path, monkeypatch, mode, **args)
+    if mode == "branch":
+        git(
+            h.repo, "-c", "commit.gpgsign=false", "commit", "--allow-empty", "-qm", "empty delta",
+        )
+    else:
+        h.provider.plan["text"] = GOOD_PLAN + "A small addition.\n"
+    monkeypatch.setattr(h.provider, "_defective", lambda cwd: False)
+
+    seen = len(h.provider.calls)
+    result = h.review(propose_patch=False, **args)
+    assert call_models(h, seen) == {("correction", ENGINES["codex"][2], "high")}
+    assert ("BRANCH CONTRACT AUTHORITY" in h.provider.calls[-1]["task"]["artifact"]) == bool(contract)
+    assert verdict(result).startswith("CONVERGENCE: BLOCKED")
+    assert h.state()["phase"] == "final"
+    assert "acceptance" not in h.state()
+
+    seen = len(h.provider.calls)
+    result = h.review(propose_patch=False, **args)
+    assert call_models(h, seen) == {("final", ENGINES["codex"][1], "high")}
+    assert h.provider.calls[-1]["task"]["checklist"] == list(rc.CHECKLIST)
+    assert h.provider.calls[-1]["session"] != h.provider.calls[-2]["session"]
+    assert verdict(result).startswith("CONVERGENCE: NOT-BLOCKED")
+
+
+@pytest.mark.parametrize("mode", ["branch", "plan"])
+def test_failed_delta_is_retried_with_full_census(tmp_path, monkeypatch, mode):
+    h = _clean_harness(tmp_path, monkeypatch, mode, config="review_delta_max_lines = 1\n")
+    if mode == "branch":
+        h.write_code("value = 'broken'\n")
+    else:
+        h.provider.plan["text"] = BAD_PLAN
+    run = h.provider._run
+
+    def fail_delta(prompt, *args, **kwargs):
+        assert _task_from_prompt(prompt)["review_scope"] == "delta"
+        return engines.Review("provider unavailable", None, "", returncode=1, error=True)
+
+    monkeypatch.setattr(h.provider, "_run", fail_delta)
+    result = h.review(propose_patch=False, review_delta_max_lines=2)
+    assert verdict(result).startswith("CONVERGENCE: BLOCKED")
+    assert h.state()["staged_failure"]["role"] == "correction"
+
+    monkeypatch.setattr(h.provider, "_run", run)
+    seen = len(h.provider.calls)
+    h.review(propose_patch=False, review_delta_max_lines=2)
+    assert call_models(h, seen) == {("census", ENGINES["codex"][1], "high")}
+    assert len(h.provider.calls[seen:]) == 4
+
+
+def test_branch_delta_reviews_mechanically_reopened_class(tmp_path, monkeypatch):
+    h = _clean_harness(tmp_path, monkeypatch, "branch")
+    lineage = cc.load_lineage(h.state_root, h.lineage, stamp="test", mode=cc.BRANCH_MODE)
+    class_id = "CLASS-001"
+    lineage.classes[class_id] = cc.TrackedClass(
+        class_id=class_id, invariant="The value is never broken.", severity="MAJOR",
+        first_round=1, status=cc.CLOSED, pattern="broken", pathspec="app.py",
+    )
+    cc.save_lineage(h.state_root, lineage)
+    h.write_code("value = 'broken'\n")
+
+    def report_recurrence(task, role, defective):
+        assert role == "correction" and task["review_scope"] == "delta" and defective
+        assert [(row["class_id"], row["status"]) for row in task["active_classes"]] == [
+            (class_id, cc.OPEN),
+        ]
+        return wire({
+            "role": role, "governing_findings": [{
+                **h.provider._defect(), "classification": {
+                    "kind": "existing_class", "class_id": class_id,
+                    "assessment_evidence": [h.provider.anchor],
+                },
+            }], "debt_outcomes": [], "class_outcomes": {}, "class_actions": {class_id: None},
+        })
+
+    monkeypatch.setattr(h.provider, "_decision", report_recurrence)
+    seen = len(h.provider.calls)
+    result = h.review(propose_patch=False)
+    assert call_models(h, seen) == {("correction", ENGINES["codex"][2], "high")}
+    assert verdict(result).startswith("CONVERGENCE: BLOCKED")
+    assert h.state()["debt"][-1]["class_ids"] == [class_id]
+
+
+@pytest.mark.parametrize("change", ["base", "non-descendant", "dirty", "binary", "contract"])
+def test_branch_delta_ineligible_changes_run_census(tmp_path, monkeypatch, change):
+    source = {"plan_text": "Require the value two."} if change == "contract" else {}
+    h = _clean_harness(tmp_path, monkeypatch, "branch", **source)
+    args = {"propose_patch": False}
+    if change == "base":
+        args["base_ref"] = git(h.repo, "rev-parse", "HEAD^1")
+    elif change == "non-descendant":
+        git(h.repo, "reset", "--hard", h.baseline)
+    elif change == "dirty":
+        args["include_uncommitted"] = True
+        (h.repo / "app.py").write_text("value = 'broken'\n")
+    elif change == "binary":
+        (h.repo / "binary").write_bytes(b"\x00binary")
+        git(h.repo, "add", "binary")
+    else:
+        # Contract authority is immutable within a lineage. The replacement
+        # contract starts a new lineage whose first review is the full census.
+        args.update(lineage="new-contract", round=1, plan_text="Double-check the value two.")
+    if change != "dirty":
+        h.write_code("value = 'bad'\n")
+    seen = len(h.provider.calls)
+    if change == "contract":
+        with pytest.raises(ValueError, match="contract"):
+            h.review(propose_patch=False, plan_text=args["plan_text"])
+        assert len(h.provider.calls) == seen
+    h.review(**args)
+    assert call_models(h, seen) == {("census", ENGINES["codex"][1], "high")}
+    assert len(h.provider.calls[seen:]) == 4
+
+
+@pytest.mark.parametrize("repo_change", [False, True])
+def test_plan_path_delta_allows_only_plan_file_change(tmp_path, monkeypatch, repo_change):
+    h = Harness(tmp_path, monkeypatch, mode="plan", engine_name="codex")
+    h.repair()
+    path = h.repo / "plan.md"
+    path.write_text(GOOD_PLAN)
+    args = {"plan_text": None, "plan_path": str(path), "propose_patch": False}
+    h.review(**args)
+    assert verdict(h.review(**args)).startswith("CONVERGENCE: NOT-BLOCKED")
+    path.write_text(BAD_PLAN)
+    h.provider.plan["text"] = BAD_PLAN
+    if repo_change:
+        (h.repo / "app.py").write_text("value = 'bad'\n")
+    seen = len(h.provider.calls)
+    h.review(**args)
+    assert call_models(h, seen) == (
+        {("census", ENGINES["codex"][1], "high")} if repo_change else
+        {("correction", ENGINES["codex"][2], "high")}
+    )
+
+
+@pytest.mark.parametrize("legacy_debt", [False, True])
+def test_plan_census_claim_register_only_integrity_gets_full_packets(tmp_path, monkeypatch, legacy_debt):
+    h = Harness(tmp_path, monkeypatch, mode="plan", engine_name="codex")
+    h.provider.plan["text"] = PLAN
+    monkeypatch.setattr(h.provider, "_defective", lambda cwd: False)
+    monkeypatch.setattr(engines, "require_evidence_profile", lambda engine: None)
+    state = pc.reconcile(
+        {}, pc.parse_audit(_audit(_claim()), PLAN), lineage_id=h.lineage, round_no=1,
+        plan_text=PLAN,
+    )
+    monkeypatch.setattr(handlers, "_verify_plan_claims", lambda *a, **kw: (state, "parsed"))
+    if legacy_debt:
+        h.review(propose_patch=False)
+        lineage = cc.load_lineage(h.state_root, h.lineage, stamp="test", mode=cc.PLAN_MODE)
+        assert lineage.review_state["phase"] == "final"
+        lineage.debt = {"round": 1, "reason": "legacy register requires a census"}
+        cc.save_lineage(h.state_root, lineage)
+        h.provider.calls.clear()
+    h.review(claim_verification=True, propose_patch=False, web_search=True)
+    prompts = {row["role"]: row["prompt"] for row in h.provider.calls}
+    claim_id, claim = next(iter(state["claims"].items()))
+    evidence = _source()
+    for role in ("census-integrity", "census-domain", "census-execution"):
+        assert all(value in prompts[role] for value in (
+            claim_id, claim["anchor"], claim["proposition"], claim["verdict"],
+        ))
+        for value in (evidence["quote"], evidence["url"], evidence["authority_basis"]):
+            assert (value in prompts[role]) == (role == "census-integrity")
+    assert claim_id not in prompts["census"]  # consolidation sees manifests only
+    h.review(claim_verification=True, propose_patch=False, web_search=True)
+    assert evidence["quote"] in h.provider.calls[-1]["task"]["artifact"]
+
+
+def test_plan_claim_blocked_cold_final_still_supplies_delta_baseline(tmp_path, monkeypatch):
+    h = Harness(tmp_path, monkeypatch, mode="plan", engine_name="codex")
+    h.provider.plan["text"] = PLAN
+    monkeypatch.setattr(h.provider, "_defective", lambda cwd: False)
+    monkeypatch.setattr(engines, "require_evidence_profile", lambda engine: None)
+    state = pc.reconcile(
+        {}, pc.parse_audit(_audit(_claim(verdict="unverified", evidence=[])), PLAN),
+        lineage_id=h.lineage, round_no=1, plan_text=PLAN,
+    )
+    monkeypatch.setattr(handlers, "_verify_plan_claims", lambda *a, **kw: (state, "parsed"))
+    args = {"claim_verification": True, "propose_patch": False, "web_search": True}
+    h.review(**args)
+    assert verdict(h.review(**args)).startswith("CONVERGENCE: BLOCKED")
+    assert h.state()["phase"] == "clear"
+    h.provider.plan["text"] += "A small addition.\n"
+    seen = len(h.provider.calls)
+    assert verdict(h.review(**args)).startswith("CONVERGENCE: BLOCKED")
+    assert call_models(h, seen) == {("correction", ENGINES["codex"][2], "high")}
+    assert h.state()["phase"] == "final"
+
+
+@pytest.mark.parametrize("mode", ["branch", "plan"])
 @pytest.mark.parametrize("engine_name", ["codex", "claude"])
 def test_tiered_lifecycle_routes_each_phase_and_proposes_by_default(
     tmp_path, monkeypatch, mode, engine_name,
@@ -310,7 +609,7 @@ def test_tiered_lifecycle_routes_each_phase_and_proposes_by_default(
     assert call_models(h, seen) == {("final", strongest, strongest_effort)}
     state = h.state()
     assert state["phase"] == "clear"
-    assert state["acceptance"] == {
+    assert {k: v for k, v in state["acceptance"].items() if k != "delta_baseline"} == {
         "version": 1, "release": rp.BETA_RELEASE, "engine": engine_name,
         "model": strongest, "effort": strongest_effort, "policy": "tiered",
         "custom_override": False, "snapshot_digest": state["snapshot_digest"],
@@ -692,8 +991,8 @@ def test_acceptance_is_dropped_when_the_snapshot_changes(tmp_path, monkeypatch):
     h.write_code("value = 2\n# comment\n")
     seen = len(h.provider.calls)
     out = h.review(propose_patch=False)
-    # A changed snapshot re-enters a broad census; the old acceptance cannot clear it.
-    assert call_models(h, seen) == {("census", "gpt-6.3-astra", "high")}
+    # A new snapshot cannot inherit the old acceptance even on the delta route.
+    assert call_models(h, seen) == {("correction", "gpt-6.2-sol", "high")}
     assert "acceptance" not in h.state()
     assert not verdict(out).startswith("CONVERGENCE: NOT-BLOCKED")
 

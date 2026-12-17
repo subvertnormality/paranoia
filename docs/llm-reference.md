@@ -176,10 +176,15 @@ check `PLAN-PREPARATION` and the audit's `preparation_ms`. If setup exceeded
 - Use the same lineage across rounds of one review. Choose distinct keys for
   plan and code. Use a higher integer after settlement, even on a blocked
   verdict. A label gap cannot choose the phase or avoid a checkpoint.
-- Leave `model` unset for qualified review. Tiered routing uses the strongest
-  models for census and final, and Sol or Opus for correction. If the
-  correction model is unavailable, try `review_model_policy: "strongest"`.
+- Tiered routing defaults to the strongest models for census and final, and
+  Sol or Opus for correction. Set `review_models.census` or `review_models.correction`
+  to change either while retaining the release cold final for qualified review.
+  If the correction model is unavailable, try `review_model_policy: "strongest"`.
   Check both arguments and [repository settings](#configuration-and-state).
+- Small edits after a clean cold final can run as a targeted correction against
+  the cleared version, including PLAN rounds still pending on claim closure.
+  Continue through the required whole-artifact cold final. The limit is 400
+  changed lines by default and is configurable as `review_delta_max_lines`.
 - Inspect proposed patches and test repairs. Use `propose_patch: false` for
   architecture or authority gaps, or a complete verified fix. Otherwise the
   default can request a patch after a blocked census or final.

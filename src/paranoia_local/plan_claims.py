@@ -1293,7 +1293,7 @@ def evidence_context(state_raw: Any, include_ids: Iterable[str] | None = None) -
     return _utf8_projection(json.dumps(records, ensure_ascii=False, separators=(",", ":")))
 
 
-def review_context(state_raw: Any) -> str:
+def review_context(state_raw: Any, *, compact: bool = False) -> str:
     """Give the structural reviewer external evidence without expanding its scope."""
     state = normalize_state(state_raw)
     lines = [
@@ -1334,6 +1334,13 @@ def review_context(state_raw: Any) -> str:
             )
         return "\n".join(lines)
     for claim_id, claim in state["claims"].items():
+        if compact:
+            lines.extend([
+                f"- CLAIM {claim_id} [{claim.get('verdict')}]",
+                f"  Plan wording: {claim.get('anchor')}",
+                f"  Atomic proposition: {claim.get('proposition')}",
+            ])
+            continue
         lines.extend([
             f"- CLAIM {claim_id} [{claim.get('kind')}/{claim.get('verdict')}]",
             f"  Plan wording: {claim.get('anchor')}",
@@ -1348,6 +1355,8 @@ def review_context(state_raw: Any) -> str:
                 f"    Location: {evidence.get('url')} ({evidence.get('location')})",
                 f"    Exact passage: {evidence.get('quote')}",
             ])
+    if compact:
+        return _utf8_projection("\n".join(lines))
     recent_retired = [
         item for item in state.get("retired", [])
         if item.get("retired_round") == state.get("rounds")

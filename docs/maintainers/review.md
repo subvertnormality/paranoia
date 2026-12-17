@@ -33,6 +33,13 @@ evidence. Do not claim savings or unchanged quality: a 2026-10-02 controlled com
 engine, one frozen target, n=3 per arm) found review quality not distinguishable from the prior
 default and cost per round roughly equal, which supports neither claim.
 
+`review_models` can override structural models phase by phase. A call-level global model
+pins phases without an explicit call-level phase model. Qualification follows the cold final.
+After a clean final, a bounded eligible delta uses the correction protocol and route. Preserve
+the required whole-artifact cold final and failure-to-census fallback. An older acceptance
+without a delta baseline cannot authorize delta review. Bind the compact PLAN claim context
+to the exact domain and execution lane prompts when checking census cache reuse.
+
 ## Plan authority and staged settlement
 
 When `critique_branch` receives an explicit plan contract, bind the exact loaded contract and

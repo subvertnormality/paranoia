@@ -46,6 +46,8 @@ A frozen CODE criterion FAIL blocks clearance independently of structural debt.
 | `effort` | `low`, `medium`, or `high` | Fable `medium`, Astra/Opus/Sol `high`. Other models use `high` (`query` `medium`). |
 | `web_search` | Boolean | `true` |
 | `review_model_policy` (`critique_branch`, `critique_plan`) | `tiered` or `strongest` | `tiered` |
+| `review_models` (`critique_branch`, `critique_plan`) | Object with model names keyed by `census`, `correction`, or `final` | Routing policy |
+| `review_delta_max_lines` (`critique_branch`, `critique_plan`) | Nonnegative integer, where `0` disables delta re-entry | `400` |
 | `effort_by_model` (`critique_branch`, `critique_plan`) | Object mapping `astra`, `sol`, `fable`, `opus` to `low`/`medium`/`high` | Release family defaults |
 
 Use Codex CLI 0.177.1 or later for the Astra 6.3 default and fixed arbitration
@@ -69,9 +71,13 @@ Effort for a routed phase resolves as: that model family's `effort_by_model` ent
 the global `effort`, then the release family default (Fable medium, Astra/Sol/Opus high).
 `effort_by_model` merges per family: an argument key beats the same `.paranoia.toml`
 `[effort_by_model]` key, and other configured keys still apply. Unknown families or
-values are rejected before any provider call. An explicit `model` pins every structural
-phase and is reported as `custom-override`; an effort setting is `custom-override` only
-when it changes the cold final's release effort, so `{"sol": "high"}` stays qualified. Claim discovery,
+values are rejected before any provider call. For each phase, model precedence is the
+call's `review_models` entry, the call's `model`, the repository's `review_models` entry,
+the repository's `model`, then `review_model_policy`. For example, use
+`review_models = { census = "gpt-6.2-sol", final = "gpt-6.3-astra" }` in `.paranoia.toml`.
+The `REVIEW-ROUTING` trailer reports the selected `model-source`. A global pin
+used by the cold final or a change to its release model or effort affects qualification.
+Changing the census or correction model alone keeps the release cold final. Claim discovery,
 attestation, one-shot review, `query` and `rebut` keep the call-level `model`/`effort`.
 Passage selection follows `binding_policy` and defaults to Terra or Sonnet. Model IDs are
 release-pinned and passed verbatim; an unsupported model is a visible staged execution
@@ -80,6 +86,21 @@ with CLI 0.169.0. If Astra works but Sol is unavailable,
 `review_model_policy: "strongest"` avoids Sol correction. If Astra is unavailable,
 upgrade or explicitly select a supported review model; that is a custom override
 without qualified acceptance and does not replace the fixed arbitration attester.
+
+After a clean cold final, a tracked review can use one correction call to assess a
+small delta and open or reopened classes. The next cold final still reviews the
+whole artifact. CODE requires committed heads, the same base, contract and stakes,
+and a descendant of the cleared head. PLAN uses a unified text diff under the same
+stakes and requires matching repository content outside the plan file being edited.
+The limit counts added plus removed lines, with at least one per changed CODE file.
+Above the limit or the patch-size ceiling (200,000 bytes in CODE, characters in PLAN), use a census. A census
+also handles missing baselines, changed review boundaries and staged failure,
+validation debt or format debt on re-entry. A different CODE contract starts a new
+lineage under the existing immutable contract rule.
+
+In a verified PLAN census, integrity gets the full claim register. Domain and
+execution get each claim's ID, anchor, proposition and verdict. Claim adjudication
+and the full register available to the cold final are unchanged.
 
 `engine` names the reviewer. `arbitrate` has no single `engine` or `model`
 argument because it always uses both vendors.
@@ -652,7 +673,8 @@ is call argument, repository config, then built-in default.
 
 Supported keys: `base_ref`, `project_summary`, `stakes`, `isolate`, `converge`,
 `class_closure`, `max_packet_chars`, `model`, `effort`, `review_model_policy`,
-`effort_by_model` (a table), and `web_search`.
+`review_models` (a table), `review_delta_max_lines`, `effort_by_model` (a table),
+and `web_search`.
 
 ```text
 paranoia-local --engine {codex|claude} [--log-dir DIR]

@@ -224,9 +224,10 @@ try this prompt.
 > observation in diff_intent, keep all other observations and review settings,
 > and show me the new final verdict and acceptance result.
 
-From 1.1.0, that correction goes straight to a fresh cold final when the
-saved review scope matches. A new commit or changed focus after clearance
-requires another census.
+That evidence update goes straight to a fresh cold final when the saved review
+scope matches. With 1.1.3, a small committed descendant change can use a delta
+correction first when the base, contract and stakes match. Changing focus alone
+after clearance still requires a census when it changes the saved review scope.
 
 [Prepare a plan-bound review](acceptance.md#carry-the-evidence-into-code)
 before starting the code lineage. The example above starts without a contract.
@@ -500,7 +501,8 @@ isolate = true
 
 Supported keys are `base_ref`, `project_summary`, `stakes`, `isolate`,
 `converge`, `class_closure`, `max_packet_chars`, `model`, `effort`,
-`review_model_policy`, `effort_by_model` (a table), and `web_search`.
+`review_model_policy`, `review_models` (a table), `review_delta_max_lines`,
+`effort_by_model` (a table), and `web_search`.
 
 For `critique_plan`, `lineage` and `class_closure` are call-only arguments and
 are never read from `.paranoia.toml`.
