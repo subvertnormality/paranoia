@@ -371,3 +371,20 @@ def test_slow_stream_cannot_outlive_capture_deadline(monkeypatch):
     )
     assert not got.usable
     assert "deadline expired" in got.error
+
+
+def test_capture_with_spaces_in_url_records_error_instead_of_raising():
+    bad = candidate("https://www.example.com/Laws/Consolidated Law/1981/Order 1981")
+    result = es.capture(bad)
+    assert result.text is None
+    assert result.error is not None
+    assert "URL can't contain control characters" in result.error
+
+
+def test_capture_all_records_unencodable_url_without_aborting_group():
+    bad = candidate("https://www.example.com/Laws/Consolidated Law/1981/Order 1981")
+    got = es.capture_all([bad], workers=1)
+    assert len(got) == 1
+    assert got[0].text is None
+    assert got[0].candidate.url == bad.url
+    assert got[0].error is not None and "URL can't contain control characters" in got[0].error
