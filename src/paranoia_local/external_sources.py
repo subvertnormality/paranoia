@@ -7,6 +7,7 @@ governing evidence; provider summaries and WebFetch output never do.
 from __future__ import annotations
 
 import hashlib
+import http.client
 import ipaddress
 import json
 import os
@@ -500,7 +501,7 @@ def capture(
             error=_bounded_error(exc),
             fallback_attempted=fallback_attempted,
         )
-    except (SourceError, urllib.error.URLError, OSError, ValueError) as exc:
+    except (SourceError, urllib.error.URLError, http.client.InvalidURL, OSError, ValueError) as exc:
         return Capture(
             candidate=candidate,
             final_url=final_url,
