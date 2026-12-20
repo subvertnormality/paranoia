@@ -563,9 +563,13 @@ the same bound packet and independently assess its authority and entailment.
 
 `research.diagnostics` and the report's binding diagnostics share per-claim status:
 `capture-not-completed`, `capture-failed`, `binding-budget-excluded`,
-`binding-not-completed`, `model-rejected`, or `bound`. The binder supplies a reason
+`binding-not-completed`, `model-rejected`, `binding-invalid`, or `bound`. The binder supplies a reason
 through 600 characters for rejection; legacy replies without a reason visibly say
-`no reason supplied`. These diagnostics include failed research lanes but the
+`no reason supplied`. `binding-invalid` means the binder's validation retry still
+returned a usable binding whose location (400 characters) or passage (1,200
+characters) broke its bound. That claim stays unbound with the server's
+validation reason; the text is never truncated into evidence, and the
+researcher's other bindings proceed. These diagnostics include failed research lanes but the
 numeric summary still counts completed runs only. They never alter the independent
 arbitration verdict, source authority or two-round/call limits.
 

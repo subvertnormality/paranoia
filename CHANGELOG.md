@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.5
+
+- Stop one over-length arbitration binding from failing the whole arbitration (#197). When the binder's validation retry still returns a usable binding whose location exceeds 400 characters or whose passage exceeds 1,200, that claim stays unbound as `binding-invalid` with the reason and the researcher's other bindings proceed. The text is never truncated into evidence. Other retry validation errors still fail the researcher.
+
 ## 1.1.4
 
 - Stop treating criterion labels in Markdown table rows as declarations (#198). A frozen contract whose table cites `C103:` in two rows no longer fails the duplicate check before round 1. A table-only ID still blocks outcome credit as ambiguous.

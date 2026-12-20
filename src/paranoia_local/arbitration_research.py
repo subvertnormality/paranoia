@@ -42,6 +42,14 @@ class ResearchError(ValueError):
     pass
 
 
+class InvalidBindingReason(str):
+    """Server-owned reason for a usable binding dropped on the final attempt (#197).
+
+    Only the parser constructs it, so a model-written rejection reason with the
+    same text still reports as ``model-rejected``.
+    """
+
+
 @dataclass(frozen=True)
 class DiscoveryClaim:
     kind: str
@@ -388,7 +396,16 @@ def parse_binding_result(
     claims: Sequence[DiscoveryClaim],
     captures: Sequence[sources.Capture],
     scopes: Sequence[tuple[int, int] | None] | None = None,
+    *,
+    drop_invalid: bool = False,
 ) -> tuple[tuple[sources.BoundSource | None, ...], tuple[str | None, ...]]:
+    """Parse one binding reply.
+
+    With ``drop_invalid`` (the final validation retry), a usable binding whose
+    location or passage breaks its bound leaves that claim unbound with an
+    ``InvalidBindingReason``; the text is never truncated into evidence.
+    Every other validation error still rejects the whole reply.
+    """
     value = _json_after(text, BINDING_MARKER)
     if not isinstance(value, dict) or set(value) != {"bindings"}:
         raise ResearchError("binding must contain exactly a bindings array")
@@ -422,8 +439,14 @@ def parse_binding_result(
         capture = captures[index]
         if not capture.usable or not capture.text:
             raise ResearchError("binding marked an unavailable capture usable")
-        location = _one_line(item["location"], "location", 400)
-        passage = _one_line(item["passage"], "passage", 1200)
+        try:
+            location = _one_line(item["location"], "location", 400)
+            passage = _one_line(item["passage"], "passage", 1200)
+        except ResearchError as exc:
+            if not drop_invalid:
+                raise
+            reasons[index] = InvalidBindingReason(str(exc))
+            continue
         scope = scopes[index] if scopes is not None else None
         if not sources.passage_matches(passage, scoped_text(capture, scope)):
             raise ResearchError(f"binding passage for claim {index} is not in captured text")
@@ -457,6 +480,8 @@ def binding_diagnostics(
             status, reason = "binding-not-completed", "binding did not complete"
         elif bound[index] is not None:
             status, reason = "bound", "passage matched supplied captured text"
+        elif index < len(reasons) and isinstance(reasons[index], InvalidBindingReason):
+            status, reason = "binding-invalid", str(reasons[index])
         else:
             status = "model-rejected"
             reason = reasons[index] if index < len(reasons) else None

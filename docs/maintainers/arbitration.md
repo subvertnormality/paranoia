@@ -18,6 +18,11 @@ diagnostics consistently across reports and audits from actual completed rows;
 distinguish empty discovery, unbound captures, binding-budget exclusions and capture
 failures without changing evidence authority or the independent verdict.
 
+Issue #197: on the binding validation retry only, a usable row whose location or
+passage breaks its bound leaves that claim unbound as `binding-invalid` with the
+server's reason. Never truncate it into evidence. Every other reply-level
+validation error on the retry still fails the researcher.
+
 ## Proposal cleanliness and disposition
 
 Issue #139 follows docs/lfs-proposal-cleanliness-139-plan.md. Proposal cleanliness

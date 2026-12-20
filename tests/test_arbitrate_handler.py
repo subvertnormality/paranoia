@@ -5004,7 +5004,8 @@ def test_open_research_repair_window_and_peer_survive_log_failure(repo, tmp_path
 
     if bad == "location":
         invalid = bind(dict(binding, location="bad\ud800"))
-        responses = [discovery(claim), invalid, bind(binding) if repair else bind(dict(binding, location="bad\ud800"))]
+        # A bad location on the retry is dropped (#197); a bad reason still rejects the reply.
+        responses = [discovery(claim), invalid, bind(binding) if repair else bind(dict(binding, reason="bad\ud800"))]
         phase = "binding"
     else:
         invalid = discovery({**claim, bad: [] if bad == "kind" else "bad\ud800"})
@@ -5082,3 +5083,113 @@ def test_open_typo_before_generation(repo, tmp_path, typo):
                           engines=ENGINES, run_agent=open_agent(voter, creators), log_dir=tmp_path)
     assert "unknown arbitration argument" in report
     assert not creators and not voter.calls
+
+
+def _two_claim_binding_run(monkeypatch, first_item, retry_item):
+    """Run one researcher whose binder keeps one over-bound binding (#197)."""
+    long_text = "The API retries twice. " + "x" * 1300
+    claims = [
+        ("The API retries twice.", "https://docs.example.com/retry", long_text),
+        ("The API times out in 30 seconds.", "https://docs.example.com/timeout",
+         "The API times out in 30 seconds."),
+    ]
+    discovery = ar.DISCOVERY_MARKER + "\n" + json.dumps({"claims": [{
+        "kind": "behavior", "proposition": proposition,
+        "candidate": {
+            "url": url, "title": "API docs", "publisher": "Example",
+            "source_kind": "primary", "authority_basis": "Example defines the API",
+            "relation": "supports_claim",
+        },
+    } for proposition, url, _text in claims]})
+    valid = {"claim_index": 1, "usable": True, "location": "Timeouts",
+             "passage": "The API times out in 30 seconds."}
+
+    def binding(item):
+        return ar.BINDING_MARKER + "\n" + json.dumps({"bindings": [item, valid]})
+
+    engine = ScriptedResearchEngine("claude", [
+        eng.Review(discovery, "discovery-session", "raw discovery"),
+        eng.Review(binding(first_item), "binding-session", "raw first binding"),
+        eng.Review(binding(retry_item), "correction-session", "raw second binding"),
+    ])
+    texts = {url: text for _proposition, url, text in claims}
+
+    def capture_all(candidates, **kwargs):
+        return [es.Capture(
+            item, item.url, 200, "text/html", "a" * 64, "b" * 64, texts[item.url],
+        ) for item in candidates]
+
+    monkeypatch.setattr(ah.external_sources, "capture_all", capture_all)
+    packet = ah.Packet("Choose.", "Local tool.", "", [], {"a": "A", "b": "B"},
+                       "skipped", "skipped")
+    return engine, ah._research_one(
+        engine=engine, model="m", packet=packet, options=("A", "B"),
+        forbidden=("a", "b"), effort="medium",
+    )
+
+
+@pytest.mark.parametrize(("field", "value", "message"), [
+    ("location", "L" * 401, "location exceeds 400 characters"),
+    ("passage", "The API retries twice. " + "x" * 1200, "passage exceeds 1200 characters"),
+    ("location", "bad\ud800", "location must be valid UTF-8 text"),
+])
+def test_retry_drops_one_over_bound_binding_and_keeps_the_rest(
+    monkeypatch, field, value, message,
+):
+    bad = {"claim_index": 0, "usable": True, "location": "Retries",
+           "passage": "The API retries twice.", field: value}
+    engine, run = _two_claim_binding_run(monkeypatch, bad, bad)
+
+    assert run.calls == 3
+    assert [item["phase"] for item in run.attempts] == [
+        "discovery", "binding", "binding-validation-retry",
+    ]
+    assert run.attempts[1]["error"] == message
+    assert run.bound[0] is None
+    assert run.bound[1] is not None
+    assert run.bound[1].passage == "The API times out in 30 seconds."
+    rows = ar.binding_diagnostics(run.claims, run.captures, run.bound, run.binding_reasons)
+    assert [row["status"] for row in rows] == ["binding-invalid", "bound"]
+    assert rows[0]["reason"] == message
+    assert [row["status"] for row in ah._research_diagnostics([run])] == [
+        "binding-invalid", "bound",
+    ]
+    packets = ar.packets([(run.claims, run.bound)])
+    assert len(packets) == 1
+    assert value not in ar.render(packets)
+
+
+def test_first_binding_over_bound_still_spends_the_correction(monkeypatch):
+    bad = {"claim_index": 0, "usable": True, "location": "L" * 401,
+           "passage": "The API retries twice."}
+    good = {**bad, "location": "Retries"}
+    _engine, run = _two_claim_binding_run(monkeypatch, bad, good)
+
+    assert run.calls == 3
+    assert run.attempts[1]["error"] == "location exceeds 400 characters"
+    assert run.bound[0] is not None and run.bound[0].location == "Retries"
+    assert [row["status"] for row in ar.binding_diagnostics(
+        run.claims, run.captures, run.bound, run.binding_reasons,
+    )] == ["bound", "bound"]
+
+
+def test_model_reason_cannot_claim_the_binding_invalid_status(monkeypatch):
+    bad = {"claim_index": 0, "usable": True, "location": "L" * 401,
+           "passage": "The API retries twice."}
+    rejected = {"claim_index": 0, "usable": False, "location": None, "passage": None,
+                "reason": "location exceeds 400 characters"}
+    _engine, run = _two_claim_binding_run(monkeypatch, bad, rejected)
+
+    assert [row["status"] for row in ar.binding_diagnostics(
+        run.claims, run.captures, run.bound, run.binding_reasons,
+    )] == ["model-rejected", "bound"]
+
+
+def test_retry_structural_binding_error_still_fails_the_research(monkeypatch):
+    bad = {"claim_index": 0, "usable": True, "location": "L" * 401,
+           "passage": "The API retries twice."}
+    structural = {**bad, "location": "Retries", "usable": "yes"}
+    with pytest.raises(ah.ResearchFailure) as caught:
+        _two_claim_binding_run(monkeypatch, bad, structural)
+    assert caught.value.record["phase"] == "binding-validation-retry"
+    assert caught.value.record["message"] == "binding usable must be boolean"
