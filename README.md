@@ -3,8 +3,6 @@
 Ask a second coding agent to review your work. If you build with Claude Code,
 Codex can check the change. If you build with Codex, Claude Code can review it.
 For a design decision, both can propose alternatives and vote independently.
-The [arbitration report](docs/tool-reference.md#arbitrate) identifies
-generated alternatives omitted for exceeding 1,200 characters or containing protocol markers.
 
 **Paranoia Local** is a Model Context Protocol (MCP) server. Your coding agent
 (the **host**) launches it on your machine. It starts a signed-in **reviewer**
