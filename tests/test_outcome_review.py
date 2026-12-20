@@ -793,3 +793,46 @@ def test_oversized_quote_needs_shorter_observation():
     rows, _ = supported(assessment()["criteria"], "C1: check app.", "C1: a " + "b"*1999)
     assert "Shorten C1" in rows[0]["gap"]
     assert rows[0]["status"] == "UNVERIFIED"
+
+
+# Issue #198: rows 48-54 of the frozen W-IDENTITY plan contract (parallax#136), verbatim.
+_ISSUE_198_TABLE = """### 4.0 Where each clause is evaluated (P5)
+
+| Clause | Evaluated | On |
+|---|---|---|
+| C101, C102 | lane | the outcome ledger and the refolded generation 5 (§4.5, §4.6) |
+| C103: outcome, A1 placement, A0, scale | lane | the W1 branch against the baseline branch (§4.9) |
+| C103: A3, A6; the P4 differential | #124 | `scripts/w1_evaluate.py downstream` (§4.12) |
+| C104 | lane on C3 g7; #124 on its final C3 | §4.10 |
+| C105 | lane, and again by `downstream` | §4.11 |
+
+Nothing in this lane derives C3, A3 or A6.
+"""
+
+
+def test_table_row_labels_are_not_declarations():
+    rc.validate_criterion_declarations(_ISSUE_198_TABLE)
+    assert rc._criterion_ids(_ISSUE_198_TABLE, "") == []
+    plan = "C1: first.\nC2: second.\n| C1: read | lane |\n  | C1: write | #124 |"
+    rc.validate_criterion_declarations(plan)
+    assert rc._criterion_ids(plan, "") == ["C1", "C2"]
+
+
+def test_branch_review_accepts_table_rows_before_freeze(make_case):
+    h = make_case("branch")
+    h.review(round=1, plan_text="C1: read two.\n" + _ISSUE_198_TABLE, propose_patch=False)
+    assert h.provider.calls
+
+
+def test_table_row_reference_still_blocks_credit_when_undeclared():
+    assert rc._criterion_ids("C1: first.\n| C2: second | lane |", "") == []
+
+
+@pytest.mark.parametrize("plan, lines", [
+    ("C103: first.\nC103: second.", "1 and 2"),
+    ("| C103: read | lane |\nC103: first.\nC103: second.", "2 and 3"),
+    ("C103: first.\n- C103: second.", "1 and 2"),
+])
+def test_duplicate_prose_declarations_are_still_refused(plan, lines):
+    with pytest.raises(ValueError, match=f"Duplicate frozen ID C103 on lines {lines}"):
+        rc.validate_criterion_declarations(plan)

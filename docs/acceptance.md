@@ -84,7 +84,9 @@ when the operator requires it.
 
 Put each card's criteria and evaluations in its own agreed plan when cards
 are reviewed separately. Use unique IDs within each plan and identify
-dependencies by card name and promised behavior. Give each executor the
+dependencies by card name and promised behavior. A Markdown table row cites
+criteria and never declares one, so declare each ID on its own prose line.
+Give each executor the
 relevant starting state, input, expected result, independent reference and
 control. Follow the [CODE handoff](#carry-the-evidence-into-code) for that plan.
 
