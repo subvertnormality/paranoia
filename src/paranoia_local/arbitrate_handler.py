@@ -2580,7 +2580,7 @@ def _research_one(
             seen.add(ref)
             try:
                 bound, binding_reasons = research_core.parse_binding_result(
-                    binding.text, claims, captures, prepared.scopes,
+                    binding.text, claims, captures, prepared.scopes, drop_invalid=retry,
                 )
                 break
             except research_core.ResearchError as exc:
