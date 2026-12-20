@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.4
+
+- Stop treating criterion labels in Markdown table rows as declarations (#198). A frozen contract whose table cites `C103:` in two rows no longer fails the duplicate check before round 1. A table-only ID still blocks outcome credit as ambiguous.
+
 ## 1.1.3
 
 - Configure census, correction and cold-final models separately in tracked reviews with `review_models`.

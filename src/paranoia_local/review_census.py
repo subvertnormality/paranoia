@@ -1251,9 +1251,15 @@ def _criterion_text(contract: str) -> str:
     return re.sub(r'(?<!\w)(?:"[^"|\n]*"|“[^”|\n]*”|`[^`|\n]*`)(?!\w)', quoted, contract)
 
 
+def _declaration_text(text: str) -> str:
+    # A Markdown table row cites criteria; it never declares one (#198). Blank the
+    # row so line coordinates hold. Its IDs stay visible to the ambiguity check.
+    return "\n".join("" if line.lstrip().startswith("|") else line for line in text.split("\n"))
+
+
 def validate_criterion_declarations(contract: str) -> None:
     seen: dict[str, int] = {}
-    for number, line in enumerate(_criterion_text(contract).split("\n"), 1):
+    for number, line in enumerate(_declaration_text(_criterion_text(contract)).split("\n"), 1):
         for label in _CRITERION.findall(line):
             if label in seen:
                 raise ValueError(f"Duplicate frozen ID {label} on lines {seen[label]} and {number}. "
@@ -1264,7 +1270,7 @@ def validate_criterion_declarations(contract: str) -> None:
 def _criterion_ids(contract: str, intent: str) -> list[str]:
     """A caller may identify an existing flat numbered list, never renumber it."""
     contract = _criterion_text(contract)
-    named = _CRITERION.findall(contract)
+    named = _CRITERION.findall(_declaration_text(contract))
     # A differently formatted ID must not silently shrink the inventory.
     # Only letters and numbers join tokens. Markdown can use underscores for emphasis.
     possible = re.findall(rf"(?<![^\W_]){_NAMED_ID}(?![^\W_])", contract)
