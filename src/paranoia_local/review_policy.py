@@ -19,7 +19,7 @@ DEFAULT_POLICY = "tiered"
 EFFORTS = ("low", "medium", "high")
 BETA_NOTICE = (
     f"BETA ({BETA_RELEASE}): tracked reviews route census/final to the strongest model and "
-    "targeted correction to Sol/Opus 5.5, require a cold final before NOT-BLOCKED, and "
+    "targeted correction to Sol/Opus 5.6, require a cold final before NOT-BLOCKED, and "
     "request unapplied repair proposals after blocked census/final by default."
 )
 

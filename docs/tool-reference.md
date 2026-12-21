@@ -62,7 +62,7 @@ Structural model routing applies only to tracked staged `critique_branch` and
 | Phase | Codex model / effort | Claude model / effort |
 |---|---|---|
 | Census lanes and consolidation | `gpt-6.3-astra` / high | `claude-fable-5-2` / medium |
-| Correction (`tiered`) | `gpt-6.2-sol` / high | `claude-opus-5-5` / high |
+| Correction (`tiered`) | `gpt-6.2-sol` / high | `claude-opus-5-6` / high |
 | Correction (`strongest`) | `gpt-6.3-astra` / high | `claude-fable-5-2` / medium |
 | Cold final | `gpt-6.3-astra` / high | `claude-fable-5-2` / medium |
 | Proposal and its validation retry | Source review's model and effort | Source review's model and effort |
@@ -236,7 +236,7 @@ Rules:
 - `claim_verification: true` requires `web_search: true` on bundled engines.
 - `binding_policy` is call-only. The default is `economy`. `session` resumes discovery.
   `fresh` starts the selected model per batch. `balanced` starts
-  `gpt-6.2-sol` or `claude-opus-5-5` at high effort. `economy` starts
+  `gpt-6.2-sol` or `claude-opus-5-6` at high effort. `economy` starts
   `gpt-6.1-terra` or the CLI alias `sonnet` at medium effort.
   These choices override the call model for initial binding only. A fresh
   worker's invalid output gets one fresh correction on the selected reviewer.
@@ -373,7 +373,7 @@ Both modes retain the terminal reframe safeguard.
 | `subject` | string | — | Short label for the record |
 | `clean` | boolean | `true` | Neutralize framing with Claude Opus and cross-vendor attestation |
 | `models` | object | Provider defaults | Optional `{codex, claude}` model overrides |
-| `cleaner_model` | string | `claude-opus-5` | Cleaner override |
+| `cleaner_model` | string | `claude-opus-5-6` | Cleaner override |
 | `order_seed` | string | Generated | Reproduce labels and ordering from an earlier run |
 | `retain_snapshot` | boolean | `false` | Create `refs/paranoia/arbitrate/<stamp>-<first 12 hex characters of commit ID>` to survive Git GC |
 | `binding_policy` | string | `economy` | Research passage selection for open and closed arbitration. Ignored after validation with `research: false`. |
@@ -737,7 +737,7 @@ argument on review/query/rebut calls. For arbitrate's Claude creator/research/de
 mapping with its claude key. For exhausted economy or balanced binding workers,
 also set `binding_policy: fresh` to use that available reviewer for binding.
 This leaves the fixed cleaner and attester unchanged.
-For Fable exhaustion, claude-opus-5 is a possible alternative, not a promise of
+For Fable exhaustion, claude-opus-5-6 is a possible alternative, not a promise of
 availability. Model choice remains explicit and audited; no review is cleared by
 quota failure or by changing the model.
 

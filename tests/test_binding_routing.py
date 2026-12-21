@@ -13,7 +13,7 @@ from tests.test_issue150 import Provider, capture_fixture, fixture, public
     ("codex", "fresh", "test", "high"),
     ("codex", "balanced", "gpt-6.2-sol", "high"),
     ("codex", "economy", "gpt-6.1-terra", "medium"),
-    ("claude", "balanced", "claude-opus-5-5", "high"),
+    ("claude", "balanced", "claude-opus-5-6", "high"),
     ("claude", "economy", "sonnet", "medium"),
 ])
 @pytest.mark.parametrize("invalid", [False, True])

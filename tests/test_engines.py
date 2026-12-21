@@ -198,6 +198,7 @@ def test_codex_terminal_error_remains_a_failure() -> None:
     ("gpt-6.2-astra", "high"),
     ("gpt-6.2-sol", "high"),
     ("gpt-6-astra", "high"),
+    ("claude-opus-5-6", "high"),
     ("claude-opus-5", "high"),
     ("gpt-5.6-sol", "high"),
 ])

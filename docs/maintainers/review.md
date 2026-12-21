@@ -21,7 +21,7 @@ design record and remains the bounded contract for this behaviour; it supersedes
 coerced to a boolean); false makes zero proposal calls; explicit true keeps its preflight
 rejection. Proposals run only after a blocked census or blocked cold final, resuming that
 source session with its actual model/effort. Structural roles route by durable phase
-(`review_model_policy`, default `tiered`: census/final strongest, correction `gpt-6.2-sol`/Opus 5.5
+(`review_model_policy`, default `tiered`: census/final strongest, correction `gpt-6.2-sol`/Opus 5.6
 at high; `gpt-6.2-sol` needs Codex CLI 0.169.0 or later); effort resolves per model family
 (`effort_by_model`, then global `effort`, then release family default). Structural routing
 excludes claim roles, query, rebut and arbitrate. Verified PLAN has a separate,
