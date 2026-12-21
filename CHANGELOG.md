@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.7
+
+- Record a malformed URL or HTTP reply as one failed capture instead of losing every source captured alongside it (#195, #196, #203). `capture()` now catches `http.client.HTTPException`, which covers `InvalidURL`, `BadStatusLine`, `LineTooLong` and `IncompleteRead`.
+
 ## 1.1.6
 
 - Use Claude Opus 5.6 (`claude-opus-5-6`) for the Claude roles that ran on an older Opus: tiered targeted correction and `balanced` passage binding (from Opus 5.5) and the arbitration cleaner (from Opus 5). Census, cold final, query, rebut and decider defaults stay on Fable 5.2, and `economy` binding stays on Sonnet.
