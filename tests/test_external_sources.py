@@ -1,5 +1,6 @@
 from email.message import Message
 import hashlib
+import http.client
 import threading
 import time
 import urllib.error
@@ -373,7 +374,8 @@ def test_slow_stream_cannot_outlive_capture_deadline(monkeypatch):
     assert "deadline expired" in got.error
 
 
-def test_capture_with_spaces_in_url_records_error_instead_of_raising():
+def test_capture_with_spaces_in_url_records_error_instead_of_raising(monkeypatch):
+    monkeypatch.setattr(es, "_validate_public_url", lambda _url: None)
     bad = candidate("https://www.example.com/Laws/Consolidated Law/1981/Order 1981")
     result = es.capture(bad)
     assert result.text is None
@@ -381,10 +383,61 @@ def test_capture_with_spaces_in_url_records_error_instead_of_raising():
     assert "URL can't contain control characters" in result.error
 
 
-def test_capture_all_records_unencodable_url_without_aborting_group():
+def test_capture_all_records_unencodable_url_without_aborting_group(monkeypatch):
+    monkeypatch.setattr(es, "_validate_public_url", lambda _url: None)
     bad = candidate("https://www.example.com/Laws/Consolidated Law/1981/Order 1981")
     got = es.capture_all([bad], workers=1)
     assert len(got) == 1
     assert got[0].text is None
     assert got[0].candidate.url == bad.url
     assert got[0].error is not None and "URL can't contain control characters" in got[0].error
+
+
+@pytest.mark.parametrize("failure", [
+    http.client.BadStatusLine("junk"),
+    http.client.LineTooLong("header line"),
+    http.client.IncompleteRead(b"partial", 5),
+], ids=lambda failure: type(failure).__name__)
+@pytest.mark.parametrize("stage", ["open", "read"])
+def test_malformed_http_reply_fails_only_its_own_source(monkeypatch, failure, stage):
+    monkeypatch.setattr(es, "_validate_public_url", lambda _url: None)
+    bad = candidate("https://bad.example.com/page")
+    good = candidate("https://good.example.com/page")
+
+    class Reply:
+        status = 200
+        headers = Message()
+
+        def __init__(self, url):
+            self.url = url
+            self.body = [b"Useful evidence."]
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return None
+
+        def geturl(self):
+            return self.url
+
+        def read1(self, _size):
+            if self.url == bad.url:
+                raise failure
+            return self.body.pop() if self.body else b""
+
+    Reply.headers["Content-Type"] = "text/plain"
+
+    def opener(request, _timeout):
+        if stage == "open" and request.full_url == bad.url:
+            raise failure
+        return Reply(request.full_url)
+
+    got = es.capture_all(
+        [bad, good], capture_one=lambda row: es.capture(row, opener=opener), workers=1,
+    )
+    assert [row.candidate.url for row in got] == [bad.url, good.url]
+    assert got[0].text is None
+    assert got[0].error == es._bounded_error(failure)
+    assert got[1].usable
+    assert got[1].text == "Useful evidence."

@@ -501,7 +501,7 @@ def capture(
             error=_bounded_error(exc),
             fallback_attempted=fallback_attempted,
         )
-    except (SourceError, urllib.error.URLError, http.client.InvalidURL, OSError, ValueError) as exc:
+    except (SourceError, urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as exc:
         return Capture(
             candidate=candidate,
             final_url=final_url,
