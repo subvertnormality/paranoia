@@ -62,7 +62,7 @@ def test_repair_routes(vendor, policy, tmp_path):
     result = lane(engine, policy)
     expected = {
         "economy": ("gpt-6.1-terra" if vendor == "codex" else "sonnet", "medium"),
-        "balanced": ("gpt-6.2-sol" if vendor == "codex" else "claude-opus-5-5", "high"),
+        "balanced": ("gpt-6.2-sol" if vendor == "codex" else "claude-opus-5-6", "high"),
     }.get(policy, ("chosen", "low"))
     assert [call[:4] for call in engine.calls] == [
         (None, "chosen", "low", True), (ref, *expected, False), (ref, "chosen", "low", False)]

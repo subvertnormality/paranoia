@@ -72,7 +72,7 @@ Tracked review selects the structural model from the durable phase
 chosen by `review_transitions.incoming` under the lineage latch, never from round labels
 or caller prose. With the default `tiered` policy, census lanes, consolidation and the
 cold final use the engine's strongest model at high effort for Astra or medium for Fable. Correction uses
-`gpt-6.2-sol` / `claude-opus-5-5` at high effort. `strongest` keeps every structural phase
+`gpt-6.2-sol` / `claude-opus-5-6` at high effort. `strongest` keeps every structural phase
 on the strongest model. Effort resolves per model family: an `effort_by_model` entry,
 then the global `effort`, then the release family default. Validation retries keep their role's model, effort and session.
 Claim discovery and attestation keep the call-level model. Passage selection

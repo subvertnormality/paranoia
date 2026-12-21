@@ -2348,7 +2348,7 @@ def _research_one(
                 worker = "gpt-6.1-terra" if engine.name == "codex" else "sonnet"
                 level = "medium"
             elif binding_policy == "balanced":
-                worker = "gpt-6.2-sol" if engine.name == "codex" else "claude-opus-5-5"
+                worker = "gpt-6.2-sol" if engine.name == "codex" else "claude-opus-5-6"
                 level = "high"
         return dict(_pending_research_attempt(phase, prompt, ref),
                     model=worker, effort=level, binding_policy=binding_policy)

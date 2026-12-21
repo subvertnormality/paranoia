@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.6
+
+- Use Claude Opus 5.6 (`claude-opus-5-6`) for the Claude roles that ran on an older Opus: tiered targeted correction and `balanced` passage binding (from Opus 5.5) and the arbitration cleaner (from Opus 5). Census, cold final, query, rebut and decider defaults stay on Fable 5.2, and `economy` binding stays on Sonnet.
+
 ## 1.1.5
 
 - Stop one over-length arbitration binding from failing the whole arbitration (#197). When the binder's validation retry still returns a usable binding whose location exceeds 400 characters or whose passage exceeds 1,200, that claim stays unbound as `binding-invalid` with the reason and the researcher's other bindings proceed. The text is never truncated into evidence. Other retry validation errors still fail the researcher.

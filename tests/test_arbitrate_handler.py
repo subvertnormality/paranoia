@@ -1437,7 +1437,7 @@ def test_cleaner_and_attester_are_text_only_and_cross_vendor(repo: Path, tmp_pat
 
 def test_cleaner_model_is_opus_not_the_engine_default(repo: Path, tmp_path: Path):
     """Resolving through ClaudeEngine.default_model would silently give Fable."""
-    assert eng.CLEANER_MODEL == "claude-opus-5"
+    assert eng.CLEANER_MODEL == "claude-opus-5-6"
     assert eng.CLEANER_MODEL != eng.get_engine("claude").default_model
 
 

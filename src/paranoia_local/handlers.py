@@ -5725,7 +5725,7 @@ class _CapturedClaimEngine:
 
     def _binding_route(self, model: str, effort: str) -> tuple[str, str]:
         if self.binding_policy == "balanced":
-            return ("gpt-6.2-sol" if self.engine.name == "codex" else "claude-opus-5-5"), "high"
+            return ("gpt-6.2-sol" if self.engine.name == "codex" else "claude-opus-5-6"), "high"
         if self.binding_policy == "economy":
             return ("gpt-6.1-terra" if self.engine.name == "codex" else "sonnet"), "medium"
         return model, effort

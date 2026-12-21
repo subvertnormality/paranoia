@@ -211,11 +211,11 @@ def _cleaning_and_attestation_bound(
         cleaner, prompt=cleaner_prompt, reply=cleaner_reply, rejection=None,
         execution=(
             ah._execution_identity(
-                engines.CLEANER_ENGINE, engines.CLEANER_MODEL,
+                engines.CLEANER_ENGINE, "claude-opus-5",
                 route="deterministic-cleaner",
             )
             if deterministic_cleaner else _external_execution(
-                engines.CLEANER_ENGINE, engines.CLEANER_MODEL,
+                engines.CLEANER_ENGINE, "claude-opus-5",
             )
         ),
     ):

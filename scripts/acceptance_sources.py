@@ -30,7 +30,7 @@ def matches_class_source(relative: str, historical: bytes, current: bytes) -> bo
     return (
         relative == "src/paranoia_local/__init__.py"
         and historical.endswith(old)
-        and current == historical.removesuffix(old) + b'__version__ = "1.1.5"\n'
+        and current == historical.removesuffix(old) + b'__version__ = "1.1.6"\n'
     )
 
 

@@ -49,7 +49,7 @@ def test_claude_quota_is_diagnostic_only_across_cli_routes(resume, channel):
     assert "Claude model quota exhausted (fable)" in hint
     assert "model=" in hint and "models={'claude':" in hint
     assert "does not change fixed cleaner/attester" in hint
-    assert "claude-opus-5" in hint
+    assert "claude-opus-5-6" in hint
     assert review == before and review.returncode == 1 and review.error
     assert len(calls) == 1
     assert calls[0][calls[0].index("--model") + 1] == engine.default_model

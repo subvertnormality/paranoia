@@ -62,7 +62,7 @@ def _before_outcome_review(root):
         historical[path] = subprocess.check_output(["git", "show", f"{base}:{path}"], cwd=root)
         binding.update(hashlib.sha256(historical[path]).digest())
         binding.update(hashlib.sha256((root / path).read_bytes()).digest())
-    assert binding.hexdigest() == "153b6cdf9f517201a7ba8d2642ec5c0f77116d23b1ca27fcdca17f61e77b3ec9"
+    assert binding.hexdigest() == "d116539cf11ec50231f2889cca156a9c36b295896b49d22e0875baa621e6ff6c"
     return historical
 
 
@@ -208,6 +208,13 @@ def test_native_proposal_disposition_acceptance(name, current):
                     1,
                 ).replace(b'ATTESTER_MODEL = "gpt-6.3-astra"', b'ATTESTER_MODEL = "gpt-6-astra"', 1)
                 source = source.replace(b'correction_model = "gpt-6.2-sol"', b'correction_model = "gpt-6.1-sol"', 1)
+                for current, frozen in (
+                    (b'correction_model = "claude-opus-5-6"', b'correction_model = "claude-opus-5-5"'),
+                    (b'CLEANER_MODEL = "claude-opus-5-6"', b'CLEANER_MODEL = "claude-opus-5"'),
+                    (b"For Fable exhaustion, claude-opus-5-6 is", b"For Fable exhaustion, claude-opus-5 is"),
+                ):
+                    assert source.count(current) == 1
+                    source = source.replace(current, frozen, 1)
                 source = source.replace(
                     b'# `.paranoia.toml` sets `effort`. Other model families keep the tool\'s own default.\n'
                     b'MODEL_FAMILY_EFFORT = {"fable": "medium", "astra": "high", "opus": "high", "sol": "high"}',
@@ -244,6 +251,8 @@ def test_native_proposal_disposition_acceptance(name, current):
                 source = source.replace(b"claude-fable-5-2", b"claude-fable-5-1")
                 source = source.replace(b"gpt-6.3-astra", b"gpt-6-astra")
                 source = source.replace(b"gpt-6.2-sol", b"gpt-6.1-sol")
+                source = source.replace(b"default claude-opus-5-6)", b"default claude-opus-5)", 1)
+                source = source.replace(b"claude-opus-5-6", b"claude-opus-5-5")
                 source = source.replace(b"Fable uses medium,", b"Fable and Astra use medium,", 1)
                 source = source.replace(
                     b"Astra, Opus and Sol use high. Any other model",

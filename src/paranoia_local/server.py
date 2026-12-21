@@ -116,7 +116,7 @@ _REVIEW_MODEL_POLICY = {
         f"BETA ({review_policy.BETA_RELEASE}) structural model routing for tracked staged "
         "reviews (default tiered; precedence: argument, .paranoia.toml, release default). "
         "tiered: census and cold final use the strongest model (gpt-6.3-astra / "
-        "claude-fable-5-2), targeted correction uses gpt-6.2-sol / claude-opus-5-5. "
+        "claude-fable-5-2), targeted correction uses gpt-6.2-sol / claude-opus-5-6. "
         "strongest: every structural phase uses the strongest model. An explicit model pins "
         "each phase without a call-level review_models entry. A custom cold final "
         "cannot claim beta qualification. "
@@ -595,7 +595,7 @@ TOOLS: list[Tool] = [
                     "properties": {"codex": {"type": "string"}, "claude": {"type": "string"}},
                     "description": "Per-vendor model overrides. There is no single `engine`/`model` override: arbitration needs both vendors.",
                 },
-                "cleaner_model": {"type": "string", "description": "Override the cleaner model (default claude-opus-5)."},
+                "cleaner_model": {"type": "string", "description": "Override the cleaner model (default claude-opus-5-6)."},
                 "order_seed": {"type": "string", "description": "Replay a previous run's ORDER-SEED for labels and order on the same ballot. Generation may vary."},
                 "retain_snapshot": {
                     "type": "boolean",

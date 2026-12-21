@@ -117,7 +117,7 @@ def claude_quota_guidance(review: Review, engine_name: str) -> str | None:
                 "calls use model='<available-claude-model>'; arbitrate's Claude creator/research/decider "
                 "uses models={'claude': '<available-claude-model>'}. "
                 "That decider override does not change fixed cleaner/attester models. "
-                "For Fable exhaustion, claude-opus-5 is a possible alternative, "
+                "For Fable exhaustion, claude-opus-5-6 is a possible alternative, "
                 "not a guarantee of availability."
             )
     return None
@@ -655,7 +655,7 @@ CLAUDE_DENY_TOOLS = ["Write", "Edit", "NotebookEdit"]
 class ClaudeEngine(Engine):
     name = "claude"
     default_model = "claude-fable-5-2"
-    correction_model = "claude-opus-5-5"
+    correction_model = "claude-opus-5-6"
     binary = "claude"
 
     def _evidence_tools(self) -> str:
@@ -781,7 +781,7 @@ _ENGINES: dict[str, type[Engine]] = {
 # `default_model`: the cleaner must be Opus, and resolving it through the engine
 # default would silently give it Fable instead.
 CLEANER_ENGINE = "claude"
-CLEANER_MODEL = "claude-opus-5"
+CLEANER_MODEL = "claude-opus-5-6"
 ATTESTER_ENGINE = "codex"
 ATTESTER_MODEL = "gpt-6.3-astra"
 

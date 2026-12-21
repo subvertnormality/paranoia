@@ -326,7 +326,7 @@ def _negative(
     if not isinstance(cleaner_reply, str) or not shared._attempt_bound(
         cleaner, prompt=cleaner_prompt, reply=cleaner_reply, rejection=None,
         execution=shared._external_execution(
-            engines.CLEANER_ENGINE, engines.CLEANER_MODEL,
+            engines.CLEANER_ENGINE, "claude-opus-5",
         ),
     ):
         raise ValueError("negative acceptance cleaner attempt does not replay")
