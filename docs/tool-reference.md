@@ -12,7 +12,7 @@ available models and the current review state.
 
 ## How a caller finds the workflow
 
-For the [1.1.2 release](../README.md#1-install-the-server), check the installed
+For the [1.1.8 release](../README.md#1-install-the-server), check the installed
 package version with `.venv/bin/python -m pip show paranoia-local`.
 Tiered review retains its separate beta designation.
 
@@ -229,7 +229,8 @@ runs before structural review by default.
 Rules:
 
 - Provide exactly one of `plan_text` and `plan_path`.
-- Use a unique, mode-qualified lineage such as `project-issue-42-plan`. A plan
+- Use a unique, mode-qualified lineage such as `project-issue-42-plan`. Path
+  separators, drive syntax and glob characters are rejected before state access. A plan
   lineage cannot be shared with branch review.
 - `lineage` and `class_closure` are call-only values; `.paranoia.toml` does not
   supply them for plan reviews.
@@ -524,8 +525,8 @@ one balanced `DOCUMENT` and `TEXT` block with an HTML payload; multipart or malf
 envelopes fail closed. Capture metadata identifies the payload byte offsets and
 FILENAME, while digests bind the entire response and complete extracted text.
 
-Extraction workers have a 512 MiB memory limit (POSIX address space or Windows
-Job Object committed memory), run within the original capture deadline, and are
+Extraction workers have a 512 MiB limit on address space on Linux, address-space
+growth on macOS, or committed memory on Windows. They run within the original capture deadline and are
 killed and reaped on timeout or output overflow. Missing containment fails that
 source. PDF limits are 500 pages and 20,000,000 decoded bytes per page. No OCR,
 document scripts or external image decoder is used.

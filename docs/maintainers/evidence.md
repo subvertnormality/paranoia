@@ -42,6 +42,12 @@ must fit within the measured live dispatch, with millisecond rounding accounted 
 
 ## SEC and filing extraction
 
+The capture connection uses the validated socket addresses for each request
+and redirect. Keep HTTP Host, HTTPS certificate and SNI checks bound to the
+original hostname. The server capture transport connects directly and ignores
+ambient HTTP proxies. Darwin containment budgets address-space growth from the
+worker's measured initial size. Keep Linux and Windows containment unchanged.
+
 ### SEC request identity policy
 
 Issue #141 defines the optional `PARANOIA_SEC_USER_AGENT` for exact sec.gov and its

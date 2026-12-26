@@ -422,6 +422,15 @@ def lineage_dir(root: Path) -> Path:
 
 
 def _paths(root: Path, lineage_id: str) -> tuple[Path, Path]:
+    # State files also participate in a quarantine glob. Keep the key a literal
+    # filename component on every supported host, even when running on Unix.
+    if (not isinstance(lineage_id, str) or not lineage_id or not lineage_id.isprintable()
+            or lineage_id != lineage_id.strip() or lineage_id.endswith(".")
+            or ".corrupt-" in lineage_id.casefold()
+            or any(ch in lineage_id for ch in '/\\:*?"<>|[]')
+            or re.fullmatch(r"(?:CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[1-9¹²³])",
+                            lineage_id.partition(".")[0].rstrip().upper())):
+        raise ValueError("lineage must be a literal filename key without path or glob syntax")
     d = lineage_dir(root)
     return d / f"{lineage_id}.json", d / f"{lineage_id}.pending"
 

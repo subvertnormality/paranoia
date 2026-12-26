@@ -79,6 +79,8 @@ quota. A full review can run several calls and take minutes.
 Set `web_search: false` on each call that should run without browsing.
 Plan claim verification and arbitration research also fetch external sources
 and require search. See [network access](docs/how-it-works.md#safety-model).
+The server connects directly to validated public addresses when capturing
+evidence. Tracked reviews use literal lineage keys such as `project-42-plan`.
 
 Verified plan reviews and arbitration research use Terra with Codex and Sonnet with Claude to
 select passages from captured sources. Your plan reviewer still checks the
@@ -112,8 +114,8 @@ the next round. A fresh final judges the updated evidence.
 
 ### 1. Install the server
 
-To install [Paranoia 1.1.2](https://github.com/subvertnormality/paranoia/releases/tag/v1.1.2),
-run `git switch --detach v1.1.2` after `cd paranoia` below. Otherwise the
+To install [Paranoia 1.1.8](https://github.com/subvertnormality/paranoia/releases/tag/v1.1.8),
+run `git switch --detach v1.1.8` after `cd paranoia` below. Otherwise the
 commands install the current default branch.
 
 Run these commands in Bash on Linux, macOS or WSL. Keep this folder in place.

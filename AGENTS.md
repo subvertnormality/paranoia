@@ -192,6 +192,9 @@ the complete evidence budget and keep the client timeout above the whole-call ca
 PLAN binding budget recovery shares the existing discovery correction, capture
 ceiling and non-model reserve. Keep unchanged captures and claim scope intact.
 
+Keep network capture on vetted socket addresses with hostname-based TLS checks.
+Reject nonliteral lineage keys at the shared state path boundary.
+
 For releases, match the package metadata and `paranoia_local.__version__`
 to the tag. Verify the built distributions outside the source checkout.
 For open arbitration preserve [generation limits and receipts](docs/maintainers/arbitration.md#generation-and-receipts).

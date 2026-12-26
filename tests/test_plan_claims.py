@@ -2245,7 +2245,7 @@ def test_default_redirect_rejection_reaches_durable_capture_provenance(
     monkeypatch.setattr(
         external_sources.urllib.request,
         "build_opener",
-        lambda handler: Opener(handler),
+        lambda handler, *others: Opener(handler),
     )
     engine = _RoleScript({
         "evidence-discovery": [_audit(_claim(evidence=[source]))],

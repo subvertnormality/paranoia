@@ -144,7 +144,7 @@ review context or eligible rebuttal. Reviewers don't see triage records.
 
 ## Installation
 
-For a pinned [1.1.2 installation](../README.md#1-install-the-server), use
+For a pinned [1.1.8 installation](../README.md#1-install-the-server), use
 the tag's guides. Check the connected server's tools before sending requests.
 
 Follow [setup](../README.md#quickstart) in the environment that runs the host.
@@ -173,7 +173,8 @@ check `PLAN-PREPARATION` and the audit's `preparation_ms`. If setup exceeded
   `web_search` defaults to true. File hints don't confine reviewer access.
 - State realistic `stakes` including trust, concurrency, network access, scale,
   impact of a false clear or false block, and exclusions. Keep them stable.
-- Use the same lineage across rounds of one review. Choose distinct keys for
+- Use the same lineage across rounds of one review. Use a literal filename
+  key without path or glob syntax. Choose distinct keys for
   plan and code. Use a higher integer after settlement, even on a blocked
   verdict. A label gap cannot choose the phase or avoid a checkpoint.
 - Tiered routing defaults to the strongest models for census and final, and

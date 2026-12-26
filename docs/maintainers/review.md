@@ -42,6 +42,10 @@ to the exact domain and execution lane prompts when checking census cache reuse.
 
 ## Plan authority and staged settlement
 
+Validate explicit lineage keys at the shared state path boundary before
+inspecting, creating or globbing state files. Keep ordinary keys literal
+and preserve the existing directory and file naming scheme.
+
 When `critique_branch` receives an explicit plan contract, bind the exact loaded contract and
 its server-computed full digest to the reviewed Git snapshot, staged state, census cache, every
 review role, and the audit record. Keep `plan:` anchors unavailable when no contract was supplied.

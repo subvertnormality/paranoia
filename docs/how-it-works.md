@@ -391,7 +391,9 @@ retry has the same limit as its original call. See [`arbitration_plan.md`](arbit
   Set `web_search: false` per request to disable browsing. This still sends
   evidence to the reviewer provider.
 - Separately, the server captures public HTTP(S) evidence for enabled plan
-  claim verification and arbitration research. For structural-only plans
+  claim verification and arbitration research. Capture connects directly to
+  vetted public addresses at each hop and ignores environment proxy settings.
+  HTTPS still validates the original host. For structural-only plans
   disable `claim_verification`. For repository-only arbitration disable
   `research`. Disable `web_search` as well to turn off reviewer browsing.
 
