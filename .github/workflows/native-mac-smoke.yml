@@ -1,0 +1,26 @@
+name: Native macOS extraction smoke
+on: push
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - run: python -m pip install . pytest pytest-asyncio
+      - run: python -m pytest -q tests/test_filing_sources.py tests/test_external_sources.py
+      - name: Capture the official Python documentation
+        run: |
+          python - <<'PY'
+          from paranoia_local.external_sources import capture, CandidateSource
+          for scheme in ("https", "http"):
+              url = f"{scheme}://www.python.org/downloads/release/python-3110/"
+              result = capture(CandidateSource(url, "Python release", "PSF", "primary",
+                                               "Release publisher", "supports_claim"))
+              print(result.status, result.final_url, len(result.text or ""), result.error)
+              assert result.usable and "October 24, 2022" in result.text
+          PY
