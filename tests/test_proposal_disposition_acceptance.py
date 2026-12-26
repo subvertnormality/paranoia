@@ -62,7 +62,7 @@ def _before_outcome_review(root):
         historical[path] = subprocess.check_output(["git", "show", f"{base}:{path}"], cwd=root)
         binding.update(hashlib.sha256(historical[path]).digest())
         binding.update(hashlib.sha256((root / path).read_bytes()).digest())
-    assert binding.hexdigest() == "d116539cf11ec50231f2889cca156a9c36b295896b49d22e0875baa621e6ff6c"
+    assert binding.hexdigest() == "64bc09d74bbdfeb71cdbdae53ffaa26df62eb2467140c53bb237092099ab6cfb"
     return historical
 
 
@@ -180,6 +180,11 @@ def test_native_proposal_disposition_acceptance(name, current):
             relative = f"src/paranoia_local/{path}"
             source = historical[relative] if relative in historical else (ROOT / relative).read_bytes()
             if path == "class_closure.py":
+                # The older proposal run predates the shared literal-key boundary.
+                start = source.index(b"    # State files also participate")
+                stop = source.index(b"    d = lineage_dir(root)", start)
+                assert hashlib.sha256(source[start:stop]).hexdigest() == "4ee7c3b3d9a2d5dcc132bceae3c0a840c119b0f5ee3f7444be12e254f700a881"
+                source = source[:start] + source[stop:]
                 # Reconstruct only the two class instructions and their docstring.
                 source = source.replace(
                     b"Report all severities every round. If a ",

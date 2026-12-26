@@ -128,6 +128,24 @@ def test_worker_memory_limit_is_enforced_in_a_real_child():
     assert b"MemoryError" in result.stderr
 
 
+def test_worker_can_allocate_below_the_memory_limit_in_a_real_child():
+    code = "from paranoia_local.source_extraction import contain; job=contain(); bytearray(32 * 1024 * 1024)"
+    result = subprocess.run([sys.executable, "-c", code], capture_output=True, timeout=10)
+    assert result.returncode == 0, result.stderr.decode(errors="replace")
+
+
+def test_worker_containment_failure_stops_before_extraction(monkeypatch, capsys):
+    def refused():
+        raise OSError("containment refused")
+
+    monkeypatch.setattr(worker, "contain", refused)
+    monkeypatch.setattr(worker, "extract", lambda *args: pytest.fail("extraction ran"))
+    with pytest.raises(SystemExit) as caught:
+        worker.main()
+    assert caught.value.code == 1
+    assert "containment refused" in capsys.readouterr().err
+
+
 def test_pdf_decoded_stream_limit_is_enforced_before_text_extraction(monkeypatch):
     import zlib
     from pypdf.generic import EncodedStreamObject

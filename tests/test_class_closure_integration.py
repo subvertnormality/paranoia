@@ -93,6 +93,31 @@ def state_root(tmp_path: Path) -> Path:
     return tmp_path / "state"
 
 
+@pytest.mark.parametrize("lineage", ["", "team/branch", "team\\branch", "team:branch",
+                                     "team[branch]", "NUL", "team.corrupt-old"])
+def test_branch_rejects_nonliteral_lineage_before_provider(repo, tmp_path, lineage, monkeypatch):
+    engine = FakeEngine()
+    state = cc.lineage_dir(state_root(tmp_path))
+    exists = Path.exists
+
+    def inspect(path):
+        assert state not in path.parents, "state inspected before lineage validation"
+        return exists(path)
+
+    monkeypatch.setattr(Path, "exists", inspect)
+    with pytest.raises(ValueError, match="literal filename"):
+        run_round(repo, engine, tmp_path, lineage=lineage)
+    assert not engine.calls
+    assert not exists(state)
+
+
+@pytest.mark.parametrize("operation", [cc.open_latch, cc.clear_latch])
+def test_latch_boundary_rejects_nonliteral_lineage(tmp_path, operation):
+    with pytest.raises(ValueError, match="literal filename"):
+        operation(state_root(tmp_path), "team/branch")
+    assert not cc.lineage_dir(state_root(tmp_path)).exists()
+
+
 # ── the known-positive this whole design exists to reproduce ──────────────────
 
 

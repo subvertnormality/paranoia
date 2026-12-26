@@ -79,6 +79,8 @@ quota. A full review can run several calls and take minutes.
 Set `web_search: false` on each call that should run without browsing.
 Plan claim verification and arbitration research also fetch external sources
 and require search. See [network access](docs/how-it-works.md#safety-model).
+The server connects directly to validated public addresses when capturing
+evidence. Tracked reviews use literal lineage keys such as `project-42-plan`.
 
 Verified plan reviews and arbitration research use Terra with Codex and Sonnet with Claude to
 select passages from captured sources. Your plan reviewer still checks the

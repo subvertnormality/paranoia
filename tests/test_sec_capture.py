@@ -131,7 +131,7 @@ def test_identity_frozen_across_redirects_and_retry(monkeypatch, persistent):
             if len(requests) == 1 or persistent:
                 raise _http_error(request.full_url, 403)
             return Response(b"Official text", "text/plain", url=request.full_url)
-    def build(handler):
+    def build(handler, *others):
         handlers.append(handler)
         return Opener(handler)
     monkeypatch.setattr(es.urllib.request, "build_opener", build)

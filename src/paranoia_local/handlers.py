@@ -252,7 +252,7 @@ def _reserve_branch_contract(
     legacy_fallback: bool = False,
 ) -> _BranchContract | None | tuple[_BranchContract | None, bool]:
     """Decide contract authority under the latch; optionally hand ownership to review."""
-    state_path = cc.lineage_dir(state_root) / f"{lineage_id}.json"
+    state_path, _ = cc._paths(state_root, lineage_id)
     existed = state_path.exists()
     keep_latch = False
     owns_latch = False
@@ -7144,7 +7144,7 @@ class _PlanClassClosure(_ClosureRound):
 
 def _lineage_id(repo: Path, base_ref: str, head_ref: str | None, is_dirty: bool,
                 explicit: str | None) -> str:
-    if explicit:
+    if explicit is not None:
         return explicit
     if is_dirty or not head_ref or head_ref == "HEAD":
         # `symbolic-ref` reads the ref HEAD POINTS AT rather than resolving it to an
