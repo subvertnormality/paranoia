@@ -1,6 +1,7 @@
 from email.message import Message
 import hashlib
 import http.client
+import io
 import threading
 import time
 import urllib.error
@@ -120,7 +121,7 @@ def test_default_urllib_opener_receives_timeout_as_keyword(monkeypatch):
             seen["timeout"] = timeout
             return Response(b"Authoritative plain text", "text/plain")
 
-    monkeypatch.setattr(es.urllib.request, "build_opener", lambda handler: Opener())
+    monkeypatch.setattr(es.urllib.request, "build_opener", lambda handler, *others: Opener())
     got = es.capture(candidate())
     assert got.usable
     assert 0 < seen["timeout"] <= es.CONNECT_TIMEOUT_SEC + es.READ_TIMEOUT_SEC
@@ -201,7 +202,7 @@ def test_default_redirect_handler_retains_rejected_target_and_response_metadata(
 
     monkeypatch.setattr(es, "_validate_public_url", validate)
     monkeypatch.setattr(
-        es.urllib.request, "build_opener", lambda handler: Opener(handler),
+        es.urllib.request, "build_opener", lambda handler, *others: Opener(handler),
     )
     got = es.capture(original)
     assert not got.usable
@@ -324,7 +325,7 @@ def test_default_403_retry_uses_fresh_redirect_handler(monkeypatch):
                 raise _http_error("https://docs.example.com/forbidden", 403)
             return Response(b"Authoritative text", "text/plain")
 
-    def build_opener(handler):
+    def build_opener(handler, *others):
         handlers.append(handler)
         return Opener(handler)
 
@@ -334,6 +335,56 @@ def test_default_403_retry_uses_fresh_redirect_handler(monkeypatch):
     assert got.fallback_attempted
     assert len(handlers) == 2
     assert handlers[0] is not handlers[1]
+
+
+@pytest.mark.parametrize("flow", ["direct", "redirect", "403"])
+def test_default_capture_connects_to_vetted_address_with_original_tls_host(monkeypatch, flow):
+    url = "https://docs.example.com/page"
+    target = "https://manual.example.com/entry"
+    resolutions = []
+    dials = []
+    endpoints = {"docs.example.com": ("1.1.1.1", 443), "manual.example.com": ("8.8.8.8", 443)}
+
+    def resolve(host, port, *, type):
+        assert (host, port) not in resolutions
+        resolutions.append((host, port))
+        return [(es.socket.AF_INET, type, 0, "", endpoints[host])]
+
+    class Socket:
+        def settimeout(self, timeout):
+            assert 0 < timeout <= es.CONNECT_TIMEOUT_SEC + es.READ_TIMEOUT_SEC
+
+        def connect(self, address):
+            dials.append(address)
+
+    def open_request(self, connection_factory, request):
+        connection = connection_factory(request.host, timeout=request.timeout)
+        assert isinstance(connection, http.client.HTTPSConnection)
+        assert connection.host == request.host and connection.host in endpoints
+        assert isinstance(connection._create_connection((connection.host, 443)), Socket)
+        code = 200
+        headers = Message()
+        headers["Content-Type"] = "text/plain"
+        if len(dials) == 1 and flow == "redirect":
+            code = 302
+            headers["Location"] = target
+        if len(dials) == 1 and flow == "403":
+            code = 403
+        response = es.urllib.response.addinfourl(
+            io.BytesIO(b"Public docs"), headers, request.full_url, code,
+        )
+        response.msg = str(code)
+        return response
+
+    monkeypatch.setenv("https_proxy", "http://proxy.example.invalid:9999")
+    monkeypatch.setattr(es.socket, "getaddrinfo", resolve)
+    monkeypatch.setattr(es.socket, "socket", lambda *args: Socket())
+    monkeypatch.setattr(es._PublicHTTPHandler, "do_open", open_request)
+    result = es.capture(candidate(url))
+    assert result.usable, result.error
+    hosts = ["docs.example.com"] + (["manual.example.com"] if flow == "redirect" else [])
+    assert resolutions == [(host, 443) for host in hosts]
+    assert dials == [endpoints[host] for host in (hosts * 2 if flow == "403" else hosts)]
 
 
 def test_403_fallback_rejects_non_public_final_url(monkeypatch):
