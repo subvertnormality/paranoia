@@ -12,7 +12,7 @@ available models and the current review state.
 
 ## How a caller finds the workflow
 
-For the [1.1.2 release](../README.md#1-install-the-server), check the installed
+For the [1.1.8 release](../README.md#1-install-the-server), check the installed
 package version with `.venv/bin/python -m pip show paranoia-local`.
 Tiered review retains its separate beta designation.
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.8
+
+- Fix evidence extraction on macOS by applying the 512 MiB address-space growth limit above the worker's starting size (#205).
+- Reject invalid lineage keys before accessing review state (#44).
+- Connect evidence capture directly to vetted public addresses at each hop and verify HTTPS against the original hostname. Server capture bypasses environment proxies (#45).
+
 ## 1.1.7
 
 - Record a malformed URL or HTTP reply as one failed capture instead of losing every source captured alongside it (#195, #196, #203). `capture()` now catches `http.client.HTTPException`, which covers `InvalidURL`, `BadStatusLine`, `LineTooLong` and `IncompleteRead`.

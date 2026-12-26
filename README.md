@@ -114,8 +114,8 @@ the next round. A fresh final judges the updated evidence.
 
 ### 1. Install the server
 
-To install [Paranoia 1.1.2](https://github.com/subvertnormality/paranoia/releases/tag/v1.1.2),
-run `git switch --detach v1.1.2` after `cd paranoia` below. Otherwise the
+To install [Paranoia 1.1.8](https://github.com/subvertnormality/paranoia/releases/tag/v1.1.8),
+run `git switch --detach v1.1.8` after `cd paranoia` below. Otherwise the
 commands install the current default branch.
 
 Run these commands in Bash on Linux, macOS or WSL. Keep this folder in place.
