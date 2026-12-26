@@ -1,0 +1,49 @@
+name: Native macOS 1.1.8 worker smoke
+on: push
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: macos-15-intel
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Exercise the production Darwin worker and live text capture
+        env:
+          PYTHONPATH: src
+        run: |
+          python - <<'PY'
+          import json
+          import platform
+          import subprocess
+          import sys
+          from pathlib import Path
+          from paranoia_local import __version__, source_extraction
+          from paranoia_local.external_sources import CandidateSource, capture
+          print(platform.platform(), platform.machine(), sys.version, flush=True)
+          assert platform.system() == "Darwin" and __version__ == "1.1.8"
+          worker = Path(source_extraction.__file__).resolve()
+          extracted = subprocess.run(
+              [sys.executable, "-I", str(worker), "text/plain", "1000"],
+              input=b"Native Darwin extraction succeeded.", capture_output=True, timeout=10
+          )
+          assert extracted.returncode == 0, extracted.stderr
+          assert json.loads(extracted.stdout)["text"] == "Native Darwin extraction succeeded."
+          for size, succeeds in ((32 * 1024 * 1024, True),
+                                 (2 * source_extraction.MEMORY_BYTES, False)):
+              test = "from paranoia_local.source_extraction import contain; job=contain(); bytearray(" + str(size) + ")"
+              result = subprocess.run([sys.executable, "-c", test], capture_output=True, timeout=10)
+              if succeeds:
+                  assert result.returncode == 0, result.stderr
+              else:
+                  assert result.returncode != 0 and b"MemoryError" in result.stderr, result.stderr
+              print("allocation", size, "observed exit", result.returncode, flush=True)
+          url = "https://www.rfc-editor.org/rfc/rfc9110.txt"
+          result = capture(CandidateSource(url, "HTTP Semantics", "RFC Editor",
+                                           "primary", "RFC publisher", "supports_claim"))
+          print(result.status, result.final_url, len(result.text or ""), result.error, flush=True)
+          assert result.usable and "HTTP Semantics" in result.text
+          PY
