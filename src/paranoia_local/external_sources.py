@@ -190,21 +190,85 @@ def numbered_text(text: str) -> str:
     return numbered_lines(text.splitlines())
 
 
-def _validate_public_url(url: str) -> None:
+_Endpoint = tuple[int, int, int, tuple]
+
+
+def _validate_public_url(url: str) -> tuple[_Endpoint, ...]:
     parsed = urlparse(url)
     host = parsed.hostname
     if parsed.scheme not in {"http", "https"} or not host or parsed.username or parsed.password:
         raise SourceError("source URL must be public HTTP(S) without userinfo")
     try:
-        addresses = {item[4][0] for item in socket.getaddrinfo(host, parsed.port or 443)}
+        port = parsed.port if parsed.port is not None else (443 if parsed.scheme == "https" else 80)
+        records = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
     except OSError as exc:
         raise SourceError(f"cannot resolve source host: {exc}") from exc
-    if not addresses:
+    if not records:
         raise SourceError("source host resolved to no addresses")
-    for raw in addresses:
-        address = ipaddress.ip_address(raw)
-        if not address.is_global:
+    endpoints = []
+    for family, kind, protocol, _, sockaddr in records:
+        address = ipaddress.ip_address(sockaddr[0])
+        if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped is not None:
+            address = address.ipv4_mapped
+        if (family not in {socket.AF_INET, socket.AF_INET6}
+                or not address.is_global or address.is_multicast):
             raise SourceError(f"source host resolves to non-public address {address}")
+        endpoints.append((family, kind, protocol, sockaddr))
+    return tuple(endpoints)
+
+
+def _connect_public(
+    endpoints: tuple[_Endpoint, ...], deadline: float, clock: Callable[[], float],
+) -> socket.socket:
+    error: OSError | None = None
+    for family, kind, protocol, sockaddr in endpoints:
+        remaining = deadline - clock()
+        if remaining <= 0:
+            raise TimeoutError("source capture deadline expired before connection")
+        try:
+            connection = socket.socket(family, kind, protocol)
+            try:
+                connection.settimeout(remaining)
+                connection.connect(sockaddr)
+            except BaseException:
+                connection.close()
+                raise
+            return connection
+        except OSError as exc:
+            error = exc
+    raise error or SourceError("source request has no vetted address")
+
+
+class _PublicHTTPHandler(urllib.request.HTTPHandler, urllib.request.HTTPSHandler):
+    """Keep urllib's original host and TLS checks while dialing vetted addresses."""
+
+    def __init__(
+        self, vetted: dict[str, tuple[_Endpoint, ...]], deadline: float,
+        clock: Callable[[], float],
+    ) -> None:
+        super().__init__()
+        self.vetted = vetted
+        self.deadline = deadline
+        self.clock = clock
+
+    def _open_public(self, request, connection_class):
+        endpoints = self.vetted.get(request.full_url, ())
+
+        def make_connection(host, **kwargs):
+            connection = connection_class(host, **kwargs)
+            # HTTPConnection and HTTPSConnection both use this socket factory.
+            connection._create_connection = lambda *_, **_options: _connect_public(
+                endpoints, self.deadline, self.clock,
+            )
+            return connection
+
+        return self.do_open(make_connection, request)
+
+    def http_open(self, request):
+        return self._open_public(request, http.client.HTTPConnection)
+
+    def https_open(self, request):
+        return self._open_public(request, http.client.HTTPSConnection)
 
 
 def _is_sec_host(url: str) -> bool:
@@ -231,11 +295,13 @@ def _retry_description(url: str, sec_user_agent: str | None) -> str:
 
 class _SafeRedirect(urllib.request.HTTPRedirectHandler):
     def __init__(self, *, browser_compatible: bool = False,
-                 sec_user_agent: str | None = None) -> None:
+                 sec_user_agent: str | None = None,
+                 validate: Callable[[str], object] | None = None) -> None:
         super().__init__()
         self.count = 0
         self.browser_compatible = browser_compatible
         self.sec_user_agent = sec_user_agent
+        self.validate = validate or _validate_public_url
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[no-untyped-def]
         self.count += 1
@@ -244,7 +310,7 @@ class _SafeRedirect(urllib.request.HTTPRedirectHandler):
         if self.count > MAX_REDIRECTS:
             raise RedirectRejected(target, int(code), content_type, "too many redirects")
         try:
-            _validate_public_url(target)
+            self.validate(target)
             user_agent = _request_user_agent(
                 target, browser_compatible=self.browser_compatible,
                 sec_user_agent=self.sec_user_agent,
@@ -412,7 +478,12 @@ def capture(
             capture_deadline = min(capture_deadline, deadline)
         if capture_deadline <= started:
             raise SourceError("source capture deadline expired before request")
-        _validate_public_url(candidate.url)
+        vetted: dict[str, tuple[_Endpoint, ...]] = {}
+
+        def vet(url: str) -> None:
+            vetted[url] = _validate_public_url(url)
+
+        vet(candidate.url)
         remaining = capture_deadline - clock()
         if remaining <= 0:
             raise SourceError("source capture deadline expired before request")
@@ -442,8 +513,12 @@ def capture(
             if opener is None:
                 handler = _SafeRedirect(
                     browser_compatible=browser_compatible, sec_user_agent=sec_user_agent,
+                    validate=vet,
                 )
-                built_opener = urllib.request.build_opener(handler)
+                built_opener = urllib.request.build_opener(
+                    handler, _PublicHTTPHandler(vetted, capture_deadline, clock),
+                    urllib.request.ProxyHandler({}),
+                )
 
                 def open_call(req: urllib.request.Request, timeout: float):
                     return built_opener.open(req, timeout=timeout)
@@ -467,7 +542,8 @@ def capture(
             final_url = response.geturl()
             status = int(getattr(response, "status", 200))
             content_type = response.headers.get_content_type().lower()
-            _validate_public_url(final_url)
+            if opener is not None or final_url not in vetted:
+                _validate_public_url(final_url)
             if content_type not in {"text/html", "application/xhtml+xml", "text/plain", "application/pdf"}:
                 raise SourceError(f"unsupported content type {content_type!r}")
             body = _read_body(response, deadline=capture_deadline, clock=clock, max_bytes=max_bytes)
