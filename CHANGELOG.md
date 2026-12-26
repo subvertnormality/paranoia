@@ -5,6 +5,7 @@
 - Fix evidence extraction on macOS by applying the 512 MiB address-space growth limit above the worker's starting size (#205).
 - Reject invalid lineage keys before accessing review state (#44).
 - Connect evidence capture directly to vetted public addresses at each hop and verify HTTPS against the original hostname. Server capture bypasses environment proxies (#45).
+- Require pypdf 7.1.x while the strict PDF worker depends on its PNG predictor helpers.
 
 ## 1.1.7
 

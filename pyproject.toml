@@ -15,7 +15,8 @@ dependencies = [
     # MCP 2.0 renamed Tool.inputSchema and is not API-compatible with this server.
     "mcp>=1.2.0,<2",
     "trafilatura>=2.0,<3",
-    "pypdf>=7.1,<8",
+    # Strict PNG prediction uses the helpers exposed by pypdf 7.1.
+    "pypdf>=7.1,<7.2",
     "jsonschema>=4.23,<5",
 ]
 
