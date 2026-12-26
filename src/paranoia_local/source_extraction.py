@@ -188,11 +188,47 @@ def _pdf_extract(body: bytes, max_chars: int) -> tuple[str, dict]:
         logging.disable(previous[3])
 
 
+def _darwin_address_space() -> int:
+    """Read the current process's virtual size in bytes using MACH_TASK_BASIC_INFO."""
+    import ctypes as c
+
+    class MachTaskBasicInfo(c.Structure):
+        _fields_ = [
+            ("virtual_size", c.c_uint64),
+            ("resident_size", c.c_uint64),
+            ("resident_size_max", c.c_uint64),
+            ("user_time", c.c_int32 * 2),
+            ("system_time", c.c_int32 * 2),
+            ("policy", c.c_int32),
+            ("suspend_count", c.c_int32),
+        ]
+
+    system = c.CDLL(None)
+    task = c.c_uint32.in_dll(system, "mach_task_self_")
+    task_info = system.task_info
+    task_info.argtypes = [c.c_uint32, c.c_int, c.c_void_p, c.POINTER(c.c_uint32)]
+    task_info.restype = c.c_int
+    info = MachTaskBasicInfo()
+    expected_count = c.sizeof(info) // c.sizeof(c.c_int32)
+    count = c.c_uint32(expected_count)
+    status = task_info(task, 20, c.byref(info), c.byref(count))
+    if status or count.value != expected_count or not info.virtual_size:
+        raise OSError("cannot read the extraction worker's Darwin address-space size")
+    return info.virtual_size
+
+
 def contain() -> object:
     if os.name == "posix":
         import resource
 
-        resource.setrlimit(resource.RLIMIT_AS, (MEMORY_BYTES, MEMORY_BYTES))
+        limit = MEMORY_BYTES
+        if sys.platform == "darwin":
+            # macOS places a large shared region in the initial address space.
+            limit += _darwin_address_space()
+            for inherited in resource.getrlimit(resource.RLIMIT_AS):
+                if inherited != resource.RLIM_INFINITY:
+                    limit = min(limit, inherited)
+        resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
         return None
     if os.name != "nt":
         raise RuntimeError("source extraction containment unavailable on this platform")
